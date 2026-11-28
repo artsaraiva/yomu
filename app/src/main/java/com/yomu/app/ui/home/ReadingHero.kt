@@ -110,7 +110,7 @@ private fun ReadingOn(onStop: () -> Unit) {
         Gesture("Hold", " for language, text size and more", "Hold 読 for language, text size and more") {
             Box(Modifier.border(2.dp, Color(colors.inkMuted), CircleShape).padding(4.dp)) { YomuMark(32.dp) }
         }
-        Gesture("Tap a bubble", " to see the Japanese", "Tap a bubble to see the Japanese") {
+        Gesture("Tap a bubble", " to see the original text", "Tap a bubble to see the original text") {
             val bubble = RoundedCornerShape(50)
             Box(Modifier.size(32.dp, 26.dp).background(Color.White, bubble).border(2.dp, Color(colors.ink), bubble))
         }
