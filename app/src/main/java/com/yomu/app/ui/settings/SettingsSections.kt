@@ -1,8 +1,6 @@
 package com.yomu.app.ui.settings
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -12,85 +10,26 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.ui.theme.*
-import com.yomu.core.TargetLanguage
-
-@Composable
-fun TranslationSettings(viewModel: SettingsViewModel, saveToRecent: SaveToRecentViewModel, onBack: () -> Unit) {
-    val state by viewModel.uiState.collectAsState()
-    val saving by saveToRecent.enabled.collectAsState()
-    LaunchedEffect(Unit) { viewModel.refreshSlots() }
-    SettingsPage(SettingsSection.Translation.title, SettingsSection.Translation.description, onBack) {
-        TargetLanguagePanel(state.targetLanguage, state::languageUnavailable, viewModel::setTargetLanguage)
-        state.languageOffer?.let {
-            LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
-        }
-        SwitchPanel(
-            "Page recall",
-            "Shows a page already translated while reading at once, instead of translating it again.",
-            state.pageRecall,
-            viewModel::setPageRecall
-        )
-        SwitchPanel(
-            "Save pages to Recent",
-            "Lists every page you translate in Recent on Home. When off, new pages aren't saved.",
-            saving,
-            saveToRecent::setEnabled
-        )
-    }
-}
-
-@Composable
-private fun TargetLanguagePanel(
-    selected: TargetLanguage,
-    unavailable: (TargetLanguage) -> String?,
-    onChange: (TargetLanguage) -> Unit
-) {
-    PaperSurface(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
-            SettingRow("Language", "The language pages are translated into. English only models write English alone.") {
-                Column(Modifier.selectableGroup()) {
-                    TargetLanguage.entries.forEach { language ->
-                        val reason = unavailable(language)
-                        Row(
-                            Modifier.fillMaxWidth().selectable(
-                                language == selected, enabled = reason == null, role = Role.RadioButton, onClick = { onChange(language) }
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(selected = language == selected, onClick = null, enabled = reason == null)
-                            Column {
-                                Text(
-                                    language.promptName,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = if (reason == null) LocalContentColor.current else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                reason?.let {
-                                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
 /** One on/off setting on its own surface; the whole row toggles it. */
 @Composable
 internal fun SwitchPanel(title: String, description: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
-    PaperSurface(Modifier.fillMaxWidth()) {
-        Row(
-            Modifier.fillMaxWidth().toggleable(enabled, role = Role.Switch, onValueChange = onChange).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
-                Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(16.dp))
-            Switch(checked = enabled, onCheckedChange = null)
+    PaperSurface(Modifier.fillMaxWidth()) { SwitchRow(title, description, enabled, onChange) }
+}
+
+/** One on/off setting inside a surface the caller supplies; the whole row toggles it. */
+@Composable
+internal fun SwitchRow(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Spacer(Modifier.width(16.dp))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -113,51 +52,4 @@ internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, typ
         onCancel = viewModel::cancelDownload,
         onDelete = viewModel::deleteModel
     )
-}
-
-@Composable
-fun TypesettingSettings(viewModel: SettingsViewModel, onBack: () -> Unit) {
-    val state by viewModel.uiState.collectAsState()
-    SettingsPage(SettingsSection.Typesetting.title, SettingsSection.Typesetting.description, onBack) {
-        PaperSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                SettingRow("Font size", "${(state.fontSizeScale * 100).toInt()}% of the fitted size") {
-                    Slider(
-                        value = state.fontSizeScale,
-                        onValueChange = viewModel::setFontSizeScale,
-                        colors = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                        valueRange = 0.5f..2.0f,
-                        steps = 14,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AppearanceSettings(viewModel: SettingsViewModel, onBack: () -> Unit) {
-    val state by viewModel.uiState.collectAsState()
-    var themeConfirmation by remember { mutableStateOf<String?>(null) }
-    SettingsPage(SettingsSection.Appearance.title, SettingsSection.Appearance.description, onBack) {
-        PaperSurface(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                SettingRow("Theme", "Paper colours for the app and the overlay.") {
-                    Column {
-                        listOf("system" to "Follow system", "day" to "Day paper", "night" to "Night paper").forEach { (mode, label) ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                RadioButton(selected = state.theme == mode, onClick = {
-                                    viewModel.setTheme(mode)
-                                    themeConfirmation = "$label selected"
-                                })
-                                Text(label, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        themeConfirmation?.let { PaperSuccess(it) { themeConfirmation = null } }
-    }
 }

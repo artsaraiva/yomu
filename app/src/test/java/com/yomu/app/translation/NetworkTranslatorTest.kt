@@ -122,7 +122,7 @@ class NetworkTranslatorTest {
         for ((code, cause) in expected) {
             val message = translator.readerMessage(code)
             assertEquals(code, "$cause \u2014 or pick a phone model in the model picker on Home", message?.text)
-            assertEquals(code, ReaderAction("Tap to open Translator", NetworkTranslatorEntries.PROVIDERS), message?.action)
+            assertEquals(code, ReaderAction("Tap to open Translator", NetworkTranslatorEntries.SERVER_SETUP), message?.action)
         }
         assertNull("not one of its codes", translator.readerMessage(ERROR_MODEL_MISSING))
     }
@@ -134,7 +134,7 @@ class NetworkTranslatorTest {
         assertEquals("Set up your server", entry.name)
         assertEquals("A server you run, or a hosted API you have a key for", entry.subtitle)
         assertFalse(entry.checked)
-        assertEquals(TranslatorPick.Open(NetworkTranslatorEntries.PROVIDERS), entry.pick())
+        assertEquals(TranslatorPick.Open(NetworkTranslatorEntries.SERVER_SETUP), entry.pick())
     }
 
     @Test
@@ -216,7 +216,7 @@ class NetworkTranslatorTest {
             listOf(ERROR_SERVER_UNREACHABLE, ERROR_SERVER_FAILED).forEach { code -> translator.readerMessage(code)?.action?.let { add(it.destination) } }
         }
 
-        assertEquals(setOf(AppDestination("settings/providers")), opened)
+        assertEquals(setOf(AppDestination("settings/translator/server")), opened)
         assertEquals(opened, setOf(NetworkTranslatorModule.provideServerSetupScreen().destination))
     }
 

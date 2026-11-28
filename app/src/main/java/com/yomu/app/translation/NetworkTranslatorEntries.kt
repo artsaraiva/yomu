@@ -10,9 +10,9 @@ import com.yomu.core.ERROR_SERVER_UNREACHABLE
 /** The network translator's picker group, Home action and failure messages (ADR-0023, #534), all read from [ServerSettingsStore]. */
 internal object NetworkTranslatorEntries {
     /** The server's setup: the Translator page's server side in Settings (#548), a screen of its own in first-run setup. */
-    val PROVIDERS = AppDestination("settings/providers")
+    val SERVER_SETUP = AppDestination("settings/translator/server")
 
-    private const val PROVIDERS_SUMMARY = "A server you run, or a hosted API you have a key for"
+    private const val SERVER_SETUP_SUMMARY = "A server you run, or a hosted API you have a key for"
 
     /**
      * The server models from the last Connect, or the typed name when the server keeps no list; the stored model is
@@ -20,14 +20,14 @@ internal object NetworkTranslatorEntries {
      */
     fun pickerEntries(store: ServerSettingsStore, active: Boolean): List<TranslatorPickerEntry> {
         if (!store.isSetUp()) {
-            return listOf(TranslatorPickerEntry("Set up your server", PROVIDERS_SUMMARY, checked = false) { TranslatorPick.Open(PROVIDERS) })
+            return listOf(TranslatorPickerEntry("Set up your server", SERVER_SETUP_SUMMARY, checked = false) { TranslatorPick.Open(SERVER_SETUP) })
         }
         return models(store).map { model -> TranslatorPickerEntry(model, null, active && model == store.model()) { pick(store, model) } }
     }
 
     /** While the reader chose the server but it isn't set up, such as after its address changed, Home points to its setup. */
     fun homeAction(store: ServerSettingsStore, chosen: Boolean): TranslatorHomeAction? =
-        TranslatorHomeAction("Set up server", PROVIDERS).takeIf { chosen && !store.isSetUp() }
+        TranslatorHomeAction("Set up server", SERVER_SETUP).takeIf { chosen && !store.isSetUp() }
 
     // A server failure is never retried on the phone (ADR-0023), so each names its cause and where to pick a phone model.
     val readerMessages: Map<String, ReaderMessage> = mapOf(
@@ -38,7 +38,7 @@ internal object NetworkTranslatorEntries {
         ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://",
         ERROR_SERVER_FAILED to "Your server couldn't translate the page"
     ).mapValues { (_, cause) ->
-        ReaderMessage("$cause — or pick a phone model in the model picker on Home", ReaderAction("Tap to open Translator", PROVIDERS))
+        ReaderMessage("$cause — or pick a phone model in the model picker on Home", ReaderAction("Tap to open Translator", SERVER_SETUP))
     }
 
     private fun models(store: ServerSettingsStore): List<String> = store.serverModels().orEmpty().ifEmpty { listOf(store.model()) }
