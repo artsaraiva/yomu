@@ -163,6 +163,8 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
 @Composable
 private fun ThemeRow(theme: String, onChange: (String) -> Unit) {
     val outline = MaterialTheme.colorScheme.outline
+    // Ink on raised paper: the paper colours leave no tinted container that reads as chosen.
+    val colors = LocalYomuColors.current
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Theme", style = MaterialTheme.typography.titleSmall)
         Row(
@@ -173,11 +175,11 @@ private fun ThemeRow(theme: String, onChange: (String) -> Unit) {
                 val selected = theme == mode
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp)
-                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .background(if (selected) Color(colors.ink) else Color.Transparent)
                         .selectable(selected, role = Role.RadioButton, onClick = { onChange(mode) }),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (selected) Color(colors.paperRaised) else Color.Unspecified)
                 }
             }
         }
@@ -191,7 +193,8 @@ private fun AboutSheet(onDismiss: () -> Unit) {
         Text(
             "Yomu v${appVersion()}",
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            // Lined up with the rows' titles, which leave room for a check.
+            modifier = Modifier.padding(start = 52.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
         )
         PaperSheetRow("Source code and licence", "Free software under the GNU AGPL-3.0", checked = false) { uri.openUri(REPOSITORY) }
         PaperSheetRow("Report a problem", "Opens a new issue on GitHub", checked = false) { uri.openUri("$REPOSITORY/issues/new") }
