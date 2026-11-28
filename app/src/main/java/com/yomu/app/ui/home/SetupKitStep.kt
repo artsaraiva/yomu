@@ -54,7 +54,7 @@ internal fun KitStep(
     ActiveStep(2, KIT_TITLE, KIT_CAPTION) {
         KitProgress(kit)
         when {
-            state.setupError -> PaperError("Download failed. Check your connection and storage.", onDownload)
+            state.setupError -> PaperError("Couldn't download. Check your connection and storage.", onDownload)
             kit.running -> Unit
             waitingOn != null -> TranslatorEntries(waitingOn, onPickEntry)
             else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

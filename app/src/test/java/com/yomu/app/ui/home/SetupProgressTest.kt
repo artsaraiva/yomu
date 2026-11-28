@@ -105,7 +105,7 @@ class SetupProgressTest {
 
         assertEquals("40.00 MB", rows[0].detail())
         assertEquals("Qwen2.5 1.5B Instruct · 900.00 MB", rows[2].detail())
-        assertEquals("Qwen2.5 1.5B Instruct · Failed", rows[2].copy(state = SetupModelState.Failed).detail())
+        assertEquals("Qwen2.5 1.5B Instruct · Couldn't download", rows[2].copy(state = SetupModelState.Failed).detail())
         assertEquals("Qwen2.5 1.5B Instruct · Too big for this phone", rows[2].copy(state = SetupModelState.TooBig).detail())
     }
 
@@ -117,7 +117,7 @@ class SetupProgressTest {
         assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(1 * mb, 900 * mb)).spokenState())
         assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(800 * mb, 900 * mb)).spokenState())
         assertEquals("Downloaded", row.copy(state = SetupModelState.Done).spokenState())
-        assertEquals("Failed", row.copy(state = SetupModelState.Failed).spokenState())
+        assertEquals("Couldn't download", row.copy(state = SetupModelState.Failed).spokenState())
         assertEquals("Too big for this phone", row.copy(state = SetupModelState.TooBig).spokenState())
     }
 

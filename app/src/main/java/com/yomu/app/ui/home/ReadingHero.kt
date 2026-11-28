@@ -35,7 +35,7 @@ import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSurface
 
-private val STEPS = listOf("Start, and share your screen", "Open your manga app", "Tap 読 on a page")
+private val STEPS = listOf("Tap Start reading and share your screen", "Open your manga app", "Tap 読 on a page")
 
 /**
  * Home's reading control. While reading is off it is the one accent action on Home, over the three steps to a first

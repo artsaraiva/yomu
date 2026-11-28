@@ -2,11 +2,10 @@ package com.yomu.app.ui.settings
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
-import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
 
 /** The two sides of the Translator page (#548); the one that takes the next page is the translator (ADR-0023). */
-enum class TranslatorSide(val label: String) { Phone("On this phone"), Server("My server") }
+enum class TranslatorSide(val label: String) { Phone("On this phone"), Server("Your server") }
 
 /** The side the page opens on: the one whose translator takes the next page. */
 internal fun activeSide(translatesOnServer: Boolean): TranslatorSide = if (translatesOnServer) TranslatorSide.Server else TranslatorSide.Phone
@@ -63,7 +62,7 @@ internal fun phoneModels(
 /** The two tags on a model's card: how fast it is and the languages it writes. */
 internal fun modelTags(deliverable: SlotDeliverable): List<String> = listOfNotNull(
     deliverable.speed.label,
-    deliverable.multilingual?.let { if (it) "${TargetLanguage.entries.size} languages" else "English only" }
+    deliverable.languageLabel
 )
 
 internal fun downloadedLine(deliverable: SlotDeliverable, inUse: Boolean, languageBlock: String?): String = listOfNotNull(

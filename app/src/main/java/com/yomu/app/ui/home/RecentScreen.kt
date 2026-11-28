@@ -23,7 +23,7 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
             title = { Text("Clear recent translations?") },
-            text = { Text("This removes your saved translations from this device.") },
+            text = { Text("This removes your saved translations from this phone.") },
             confirmButton = { TextButton(colors = quiet, onClick = { confirmClear = false; viewModel.clearHistory() }) { Text("Clear") } },
             dismissButton = { TextButton(colors = quiet, onClick = { confirmClear = false }) { Text("Keep") } }
         )

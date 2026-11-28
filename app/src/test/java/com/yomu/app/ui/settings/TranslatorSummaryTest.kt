@@ -33,6 +33,6 @@ class TranslatorSummaryTest {
     fun `the server's model is named while the server translates`() {
         val state = phone.copy(selectedIds = mapOf(ModelType.LLM to "qwen"), serverModel = "qwen3:8b")
 
-        assertEquals("qwen3:8b · your server", state.translatorSummary())
+        assertEquals("qwen3:8b · Your server", state.translatorSummary())
     }
 }

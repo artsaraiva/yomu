@@ -32,7 +32,7 @@ data class SlotDeliverable(
     /** Null for the reading models, which write no language. */
     val multilingual: Boolean? = null
 ) {
-    val languageLabel: String? get() = multilingual?.let { if (it) "Multilingual" else "English only" }
+    val languageLabel: String? get() = multilingual?.let { if (it) "${TargetLanguage.entries.size} languages" else "English only" }
 
     /** Read off the download size unless the entry states its own, so a reader is told the same thing on every device. */
     val speed: DeliverableSpeed
@@ -265,7 +265,7 @@ class ModelSlotSelection @Inject constructor(
             Constants.HAYAI_OCR_MODEL_ID to "Apache-2.0 (Hayai)"
         )
 
-        const val NO_MULTILINGUAL_FIT = "No Multilingual model fits this device"
+        const val NO_MULTILINGUAL_FIT = "No model for other languages fits this phone"
 
         /** Why [deliverable] can't translate into [language], or null when it can. Reading models write no language. */
         fun languageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? =

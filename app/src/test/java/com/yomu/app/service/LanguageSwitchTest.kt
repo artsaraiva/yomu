@@ -238,11 +238,11 @@ class LanguageSwitchTest {
         val allFit = { _: SlotDeliverable -> true }
 
         assertEquals(
-            "No Multilingual model fits this device",
+            "No model for other languages fits this phone",
             ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry, qwenEntry), onServer = false, fits = noneFit)
         )
         assertEquals(
-            "No Multilingual model fits this device",
+            "No model for other languages fits this phone",
             ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry), onServer = false, fits = allFit)
         )
         assertNull(ModelSlotSelection.languageUnavailable(TargetLanguage.ENGLISH, listOf(catEntry), onServer = false, fits = noneFit))

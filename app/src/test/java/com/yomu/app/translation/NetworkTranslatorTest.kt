@@ -163,7 +163,7 @@ class NetworkTranslatorTest {
 
         assertEquals("Translate on your server?", confirm.title)
         assertTrue(confirm.message, confirm.message.contains("sent to $ADDRESS"))
-        assertEquals("Send to my server", confirm.confirmLabel)
+        assertEquals("Send to your server", confirm.confirmLabel)
         assertEquals("nothing changes until accepted", "qwen2.5:7b", store.model())
         assertFalse(store.noticeAccepted())
 

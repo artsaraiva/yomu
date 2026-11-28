@@ -55,7 +55,7 @@ internal object NetworkTranslatorEntries {
         "Translate on your server?",
         "The text of each page you translate will be sent to $address. The page itself stays on your phone, " +
             "and you can pick a phone model here again at any time.",
-        "Send to my server"
+        "Send to your server"
     ) {
         if (address != store.address()) {
             TranslatorPick.Refused

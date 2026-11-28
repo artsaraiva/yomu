@@ -94,7 +94,8 @@ private fun TranslatorRows(
             deliverableStatus(statuses[deliverable.id], null, selected, deliverable.id == state.translationPendingId),
             deliverable.sizeBytes.toFileSizeString(),
             deliverable.speed.label,
-            deliverable.languageLabel,
+            // A blocked model says why instead; "English only" beside "Can't write French" says it twice.
+            deliverable.languageLabel.takeIf { languageBlock == null },
             "Needs more memory".takeUnless { fits },
             languageBlock
         ).joinToString(" · ")
@@ -102,7 +103,7 @@ private fun TranslatorRows(
             onPickModel(deliverable.id, state.needsSlowWarning(deliverable))
         }
     }
-    PaperSheetRow("More models in Settings", null, checked = false, onClick = onMoreModels)
+    PaperSheetRow("More models", null, checked = false, onClick = onMoreModels)
     state.translatorGroups.forEach { group ->
         Divider(Modifier.padding(horizontal = 16.dp))
         GroupHeader(group.name)

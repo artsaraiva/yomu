@@ -43,7 +43,7 @@ fun Context.pageReportShareIntent(record: PageRecord): Intent {
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     // The chooser passes the read grant on only through ClipData.
     send.clipData = ClipData.newRawUri(null, uri)
-    return Intent.createChooser(send, "Report last page").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    return Intent.createChooser(send, "Report page").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 /**

@@ -22,7 +22,7 @@ data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, 
     /** The line under the row's name: its size, or what went wrong. Only the translator names its model, the one a reader chooses. */
     fun detail(): String {
         val status = when (state) {
-            SetupModelState.Failed -> "Failed"
+            SetupModelState.Failed -> "Couldn't download"
             SetupModelState.TooBig -> "Too big for this phone"
             else -> deliverable.sizeBytes.toFileSizeString()
         }
@@ -34,7 +34,7 @@ data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, 
         SetupModelState.Missing -> "Not downloaded"
         is SetupModelState.Downloading -> "Downloading"
         SetupModelState.Done -> "Downloaded"
-        SetupModelState.Failed -> "Failed"
+        SetupModelState.Failed -> "Couldn't download"
         SetupModelState.TooBig -> "Too big for this phone"
     }
 

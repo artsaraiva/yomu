@@ -186,10 +186,10 @@ internal fun deliverableStatus(status: ModelStatus?, progress: Int?, selected: B
 internal fun deliverableDetail(deliverable: SlotDeliverable, fits: Boolean, languageBlock: String? = null): String = listOfNotNull(
     deliverable.sizeBytes.toFileSizeString(),
     deliverable.speed.label,
-    deliverable.languageLabel,
+    deliverable.languageLabel.takeIf { languageBlock == null },
     deliverable.licence,
     "Experimental".takeIf { deliverable.experimental },
-    if (fits) "Fits this device" else "Needs more memory",
+    if (fits) "Fits this phone" else "Needs more memory",
     languageBlock
 ).joinToString(" · ")
 

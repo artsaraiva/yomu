@@ -57,7 +57,7 @@ fun HomeScreen(
         }
         item { ReadingHero(state, onRequestScreenCapture, viewModel::stopService, viewModel::openSetup) }
         if (state.serviceError) item {
-            PaperError("Couldn't start reading. Try the reading control again.", viewModel::dismissServiceError)
+            PaperError("Couldn't start reading. Tap Start reading to try again.", viewModel::dismissServiceError)
         }
         if (state.readingStatus != ReadingStatus.NotReady) item {
             ReadingChoices(

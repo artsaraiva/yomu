@@ -61,7 +61,7 @@ data class SettingsUiState(
 
     /** The Translator row's line on the Settings root: what translates the next page and where it runs. */
     fun translatorSummary(): String {
-        serverModel?.let { return "$it · your server" }
+        serverModel?.let { return "$it · Your server" }
         val options = deliverables[ModelType.LLM].orEmpty()
         val selected = options.firstOrNull { it.id == selectedIds[ModelType.LLM] }?.name
         val pending = options.firstOrNull { it.id == pendingIds[ModelType.LLM] }?.let { "${it.name} when downloaded" }

@@ -28,7 +28,7 @@ fun NameGlossarySettings(viewModel: NameGlossaryViewModel, onBack: () -> Unit) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
     SettingsPage(SettingsSection.NameGlossary.title, SettingsSection.NameGlossary.description, onBack) {
-        SwitchPanel("Use the glossary", "When off, pages translate as if the list were empty. Your names are kept.", enabled, viewModel::setEnabled)
+        SwitchPanel("Use these names", "When off, pages translate as if the list were empty. Your names are kept.", enabled, viewModel::setEnabled)
         PaperButton("Add name", { editing = GlossaryEntry("", "") })
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {

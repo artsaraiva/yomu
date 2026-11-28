@@ -9,9 +9,9 @@ import kotlin.math.abs
 
 /** The Advanced page's sections, in the order it lists them (#549). */
 internal enum class AdvancedSection(val title: String, val appliedNote: String? = null) {
-    BubbleFinding("Bubble finding", "Applied on the next capture"),
+    BubbleFinding("Bubble finding", "Applied on the next page"),
     TextReading("Text reading"),
-    Generation("Generation", "Applied on the next capture"),
+    Generation("Generation", "Applied on the next page"),
     Performance("Performance", "Applied on the next page"),
     LiveUsage("Live usage")
 }
