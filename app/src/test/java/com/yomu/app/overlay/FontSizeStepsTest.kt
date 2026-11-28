@@ -10,7 +10,7 @@ class FontSizeStepsTest {
         assertEquals(0.9f, FontSizeSteps.smaller(1.0f), 1e-6f)
     }
 
-    /** The Typesetting slider stores values between the steps; a step lands on the next ten, not ten further. */
+    /** The old Typesetting slider stored values between the steps; a step lands on the next ten, not ten further. */
     @Test
     fun aScaleBetweenStepsMovesToTheNextTen() {
         assertEquals(1.4f, FontSizeSteps.larger(1.37f), 1e-6f)

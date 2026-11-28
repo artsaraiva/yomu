@@ -92,7 +92,7 @@ fun HomeScreen(
                 }
             }
             if (!saving) item {
-                Text("Saving is off, so new pages aren't added. You can switch it back on under Settings > Translation.", style = MaterialTheme.typography.bodySmall)
+                Text("Saving is off, so new pages aren't added. You can switch it back on in Settings under Keep pages in Recent.", style = MaterialTheme.typography.bodySmall)
             }
             when {
                 state.historyLoading -> item { PaperLoading("Loading recent translations…") }

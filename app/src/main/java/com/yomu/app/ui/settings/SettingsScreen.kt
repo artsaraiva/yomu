@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yomu.app.overlay.FontSizeSteps
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.ui.home.Minus
 import com.yomu.app.ui.theme.*
@@ -141,16 +142,18 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("Text size", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-        IconButton(onClick = { onChange(TextSize.step(scale, up = false)) }, enabled = TextSize.canStep(scale, up = false)) {
+        val smaller = FontSizeSteps.smaller(scale)
+        val larger = FontSizeSteps.larger(scale)
+        IconButton(onClick = { onChange(smaller) }, enabled = smaller < scale) {
             Icon(Minus, contentDescription = "Smaller text")
         }
         Text(
-            TextSize.label(scale),
+            FontSizeSteps.label(scale),
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
         )
-        IconButton(onClick = { onChange(TextSize.step(scale, up = true)) }, enabled = TextSize.canStep(scale, up = true)) {
+        IconButton(onClick = { onChange(larger) }, enabled = larger > scale) {
             Icon(Icons.Default.Add, contentDescription = "Larger text")
         }
     }

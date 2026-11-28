@@ -11,7 +11,7 @@ import javax.inject.Inject
 
 /**
  * The Save pages to Recent switch (#454), written through to [SaveToRecentStore] as the reader flips it.
- * Settings > Translation flips it and Home shows what it means, each with its own instance kept current.
+ * The Settings root flips it and Home shows what it means, each with its own instance kept current.
  */
 @HiltViewModel
 class SaveToRecentViewModel @Inject constructor(private val prefs: SharedPreferences) : ViewModel() {
