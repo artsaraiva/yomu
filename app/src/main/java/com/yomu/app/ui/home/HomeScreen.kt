@@ -2,7 +2,6 @@ package com.yomu.app.ui.home
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
@@ -17,7 +16,6 @@ import com.yomu.app.ui.settings.SaveToRecentViewModel
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.theme.*
-import kotlinx.coroutines.launch
 
 private const val RECENT_ON_HOME = 3
 
@@ -37,8 +35,6 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val saving by saveToRecent.enabled.collectAsState()
-    val scroll = rememberLazyListState()
-    val scope = rememberCoroutineScope()
     val openRecent = rememberOpenRecent()
     // Home leaves composition while Settings is open, and returning there doesn't resume the activity.
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
@@ -46,7 +42,6 @@ fun HomeScreen(
         TranslatorConfirmDialog(it.confirm, { viewModel.acceptTranslatorConfirm()?.let(onOpenDestination) }, viewModel::declineTranslatorConfirm)
     }
     LazyColumn(
-        state = scroll,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -99,9 +94,7 @@ fun HomeScreen(
                 state.historyError -> item { PaperError("Couldn't load recent translations.", viewModel::loadRecentHistory) }
                 // Not while saving is off: the next translation won't appear, and the note above says why.
                 state.translations.isEmpty() -> if (saving) item {
-                    PaperEmpty("Your next translation will appear here.", "Back to reading") {
-                        scope.launch { scroll.animateScrollToItem(0) }
-                    }
+                    PaperEmpty("Your next translation will appear here.")
                 }
                 else -> item { RecentCard(state.translations.take(RECENT_ON_HOME), openRecent::open) }
             }
