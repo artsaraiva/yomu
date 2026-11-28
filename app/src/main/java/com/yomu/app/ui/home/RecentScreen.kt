@@ -40,7 +40,6 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                 if (state.translations.isNotEmpty()) TextButton(colors = quiet, onClick = { confirmClear = true }) { Text("Clear") }
             }
         }
-        state.confirmation?.let { message -> item { PaperSuccess(message, viewModel::dismissConfirmation) } }
         if (state.clearError) item {
             PaperError("Couldn't clear Recent. Your translations are still saved.", viewModel::clearHistory)
         }

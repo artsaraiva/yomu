@@ -56,7 +56,6 @@ fun HomeScreen(
             }
         }
         item { ReadingHero(state, onRequestScreenCapture, viewModel::stopService, viewModel::openSetup) }
-        state.confirmation?.let { message -> item { PaperSuccess(message, viewModel::dismissConfirmation) } }
         if (state.serviceError) item {
             PaperError("Couldn't start reading. Try the reading control again.", viewModel::dismissServiceError)
         }

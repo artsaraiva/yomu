@@ -29,17 +29,16 @@ internal object NetworkTranslatorEntries {
     fun homeAction(store: ServerSettingsStore, chosen: Boolean): TranslatorHomeAction? =
         TranslatorHomeAction("Set up server", SERVER_SETUP).takeIf { chosen && !store.isSetUp() }
 
-    // A server failure is never retried on the phone (ADR-0023), so each names its cause and where to pick a phone model.
+    // A server failure is never retried on the phone (ADR-0023), so each names its cause and what the reader can do;
+    // the Translator page it opens has both the server's settings and the phone's models.
     val readerMessages: Map<String, ReaderMessage> = mapOf(
-        ERROR_SERVER_UNREACHABLE to "Can't reach your server",
-        ERROR_SERVER_KEY_REJECTED to "Your server rejected the key",
-        ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model",
-        ERROR_SERVER_TIMEOUT to "Your server took too long",
-        ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://",
-        ERROR_SERVER_FAILED to "Your server couldn't translate the page"
-    ).mapValues { (_, cause) ->
-        ReaderMessage("$cause — or pick a phone model in the model picker on Home", ReaderAction("Tap to open Translator", SERVER_SETUP))
-    }
+        ERROR_SERVER_UNREACHABLE to "Can't reach your server. Check it, or switch to a phone model.",
+        ERROR_SERVER_KEY_REJECTED to "Your server rejected the key. Check the key in Translator.",
+        ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model. Pick another model in Translator.",
+        ERROR_SERVER_TIMEOUT to "Your server took too long. Try again, or switch to a phone model.",
+        ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://. Change it in Translator.",
+        ERROR_SERVER_FAILED to "Your server couldn't translate the page. Try again, or switch to a phone model."
+    ).mapValues { (_, text) -> ReaderMessage(text, ReaderAction("Tap to open Translator", SERVER_SETUP)) }
 
     private fun models(store: ServerSettingsStore): List<String> = store.serverModels().orEmpty().ifEmpty { listOf(store.model()) }
 

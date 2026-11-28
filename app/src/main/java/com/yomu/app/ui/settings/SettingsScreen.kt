@@ -36,7 +36,7 @@ import com.yomu.app.ui.theme.*
 enum class SettingsSection(val route: String, val title: String, val description: String) {
     Translator("settings/translator", "Translator", "A model on this phone, or your own server."),
     NameGlossary("settings/name-glossary", "Names", "Names Yomu always translates the same way."),
-    Advanced("settings/advanced", "Advanced", "Bubble finding, text reading, sampler, memory.")
+    Advanced("settings/advanced", "Advanced", "Bubble finding, text reading, speed and memory.")
 }
 
 private const val REPOSITORY = "https://github.com/artsaraiva/yomu"

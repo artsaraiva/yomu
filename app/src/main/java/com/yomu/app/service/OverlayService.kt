@@ -437,13 +437,13 @@ class OverlayService : Service() {
             val job = coroutineContext.job
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, "Download a model in Settings")
+                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.")
                 return@launch
             }
 
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, "No active MediaProjection")
+                failTranslation(job, "Screen sharing stopped. Stop and start reading again.")
                 return@launch
             }
 
@@ -451,7 +451,7 @@ class OverlayService : Service() {
             val bitmap = captureBitmap()
             Log.i(TAG, "Capture result isNull=${bitmap == null}")
             if (bitmap == null) {
-                failTranslation(job, "Capture returned no frame")
+                failTranslation(job, "Couldn't capture the screen. Try again.")
                 return@launch
             }
             // A page that ends without a result must not leave the one before it to be reported.

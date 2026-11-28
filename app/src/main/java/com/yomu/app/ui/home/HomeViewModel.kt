@@ -281,8 +281,6 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch { recentHistory.clear() }
     }
 
-    fun dismissConfirmation() = _uiState.update { it.copy(confirmation = null) }
-
     fun dismissServiceError() = _uiState.update { it.copy(serviceError = false) }
 
     fun stopService() {

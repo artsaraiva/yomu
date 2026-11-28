@@ -31,7 +31,8 @@ internal class RecentHistory(
     suspend fun clear() {
         try {
             historyDao.clearHistory()
-            state.update { it.copy(confirmation = "Recent translations cleared", clearError = false) }
+            // No confirmation card: the emptied list already says it, and the card would follow the reader back to Home.
+            state.update { it.copy(clearError = false) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {

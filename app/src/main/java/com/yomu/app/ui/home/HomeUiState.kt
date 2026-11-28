@@ -60,8 +60,7 @@ data class HomeUiState(
     val historyLoading: Boolean = true,
     val historyError: Boolean = false,
     val clearError: Boolean = false,
-    val serviceError: Boolean = false,
-    val confirmation: String? = null
+    val serviceError: Boolean = false
 ) {
     val readingStatus: ReadingStatus
         get() = resolveReadingStatus(readiness == Readiness.Ready && setupComplete, isServiceRunning)

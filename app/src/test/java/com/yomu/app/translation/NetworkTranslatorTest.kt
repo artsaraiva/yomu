@@ -109,19 +109,19 @@ class NetworkTranslatorTest {
     }
 
     @Test
-    fun `it names each server failure, points to a phone model on Home, and opens the Translator page`() {
+    fun `it names each server failure with what to do, and opens the Translator page`() {
         val expected = mapOf(
-            ERROR_SERVER_UNREACHABLE to "Can't reach your server",
-            ERROR_SERVER_KEY_REJECTED to "Your server rejected the key",
-            ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model",
-            ERROR_SERVER_TIMEOUT to "Your server took too long",
-            ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://",
-            ERROR_SERVER_FAILED to "Your server couldn't translate the page"
+            ERROR_SERVER_UNREACHABLE to "Can't reach your server. Check it, or switch to a phone model.",
+            ERROR_SERVER_KEY_REJECTED to "Your server rejected the key. Check the key in Translator.",
+            ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model. Pick another model in Translator.",
+            ERROR_SERVER_TIMEOUT to "Your server took too long. Try again, or switch to a phone model.",
+            ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://. Change it in Translator.",
+            ERROR_SERVER_FAILED to "Your server couldn't translate the page. Try again, or switch to a phone model."
         )
 
-        for ((code, cause) in expected) {
+        for ((code, text) in expected) {
             val message = translator.readerMessage(code)
-            assertEquals(code, "$cause \u2014 or pick a phone model in the model picker on Home", message?.text)
+            assertEquals(code, text, message?.text)
             assertEquals(code, ReaderAction("Tap to open Translator", NetworkTranslatorEntries.SERVER_SETUP), message?.action)
         }
         assertNull("not one of its codes", translator.readerMessage(ERROR_MODEL_MISSING))
