@@ -7,7 +7,7 @@ import com.yomu.core.TargetLanguage
 
 /** The language sheet Home's Language row and the Settings root both open; a language no model can write says why. */
 @Composable
-fun LanguageSheet(
+internal fun LanguageSheet(
     selected: TargetLanguage,
     unavailable: (TargetLanguage) -> String?,
     onChoose: (TargetLanguage) -> Unit,

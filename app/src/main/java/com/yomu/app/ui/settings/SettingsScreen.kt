@@ -70,7 +70,7 @@ fun SettingsScreen(
             GroupDivider()
             SwitchRow("Reuse translated pages", "A page you already translated shows at once.", state.pageRecall, viewModel::setPageRecall)
             GroupDivider()
-            SwitchRow("Keep pages in Recent", "Saved on this phone only.", saving, saveToRecent::setEnabled)
+            SwitchRow("Keep pages in Recent", "Saved on this phone only. When off, new pages aren't saved.", saving, saveToRecent::setEnabled)
         }
         SettingsGroup("Translation") {
             SettingsEntry(SettingsSection.Translator.title, state.translatorSummary(), onClick = { onOpen(SettingsSection.Translator) })

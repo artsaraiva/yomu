@@ -47,7 +47,7 @@ fun PaperSheet(title: String, onDismiss: () -> Unit, content: @Composable Column
 
 /** One choice in a [PaperSheet]: a check beside the [checked] one, and [detail] under the title when there is one. */
 @Composable
-fun PaperSheetRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
