@@ -49,13 +49,25 @@ data class SettingsUiState(
     val generationRecoveryWarning: String? = null,
     /** Says the stored translation model was recovered to the default, or null; shown beside the model slot. */
     val modelRecoveryWarning: String? = null,
-    /** Whether a server model takes the next page, which lifts the phone models' English-only rule (ADR-0023). */
-    val translatesOnServer: Boolean = false,
+    /** The server model that takes the next page, or null while the phone translates (ADR-0023). */
+    val serverModel: String? = null,
     /** Whether the phone's own model takes the next page; while it doesn't, deleting it leaves reading on (#536). */
     val phoneTranslates: Boolean = true,
     /** The server's pick waiting on the reader to agree before any page's text leaves the phone (ADR-0023), or null. */
     val translatorConfirm: TranslatorPick.Confirm? = null
 ) {
+    /** Whether a server model takes the next page, which lifts the phone models' English-only rule (ADR-0023). */
+    val translatesOnServer: Boolean get() = serverModel != null
+
+    /** The Translator row's line on the Settings root: what translates the next page and where it runs. */
+    fun translatorSummary(): String {
+        serverModel?.let { return "$it · your server" }
+        val options = deliverables[ModelType.LLM].orEmpty()
+        val selected = options.firstOrNull { it.id == selectedIds[ModelType.LLM] }?.name
+        val pending = options.firstOrNull { it.id == pendingIds[ModelType.LLM] }?.let { "${it.name} when downloaded" }
+        return listOfNotNull(selected ?: "No model selected", "on this phone".takeIf { selected != null }, pending).joinToString(" · ")
+    }
+
     val generationOverridden: Boolean
         get() = GenerationBound.entries.any { it.read(generation) != it.read(generationDefaults) }
 
