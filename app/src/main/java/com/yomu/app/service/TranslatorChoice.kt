@@ -94,6 +94,13 @@ class TranslatorChoice @Inject constructor(
     /** Whether the phone's own model takes the next page, and so is needed (#536). */
     fun phoneTranslates(): Boolean = translation.phoneTranslates()
 
+    /**
+     * The name of the translator that takes the next page when it is neither the phone nor the reader's server, such
+     * as one a module registered beside them (#565); null while either of those has the pages.
+     */
+    fun activeOtherTranslator(): String? = translation.activeTranslator()
+        .takeUnless { it.id == Translator.ON_DEVICE_ID || it.id == Translator.NETWORK_ID }?.displayName
+
     /** The server model that takes the next page, or null while the on-device translator does. */
     fun activeServerModel(): String? = forPage().serverModel
 

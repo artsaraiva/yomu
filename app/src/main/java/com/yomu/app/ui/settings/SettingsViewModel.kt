@@ -255,6 +255,7 @@ class SettingsViewModel @Inject constructor(
         targetLanguage = slotSelection.targetLanguage(),
         serverModel = translatorChoice.activeServerModel(),
         activeTranslator = translatorChoice.forPage().translator,
+        otherTranslator = translatorChoice.activeOtherTranslator(),
         phoneTranslates = translatorChoice.phoneTranslates(),
         selectedIds = ModelType.entries.mapNotNull { type -> slotSelection.selectedId(type)?.let { type to it } }.toMap(),
         pendingIds = ModelType.entries.mapNotNull { type -> slotSelection.pendingId(type)?.let { type to it } }.toMap()
