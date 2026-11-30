@@ -214,6 +214,23 @@ class TranslatorChoiceTest {
     }
 
     @Test
+    fun `a page's model name is that of the translator that takes it`() = runTest {
+        val phoneModel = slots.deliverables(ModelType.LLM).first { it.id == slots.selectedId(ModelType.LLM) }.name
+        assertEquals("the phone", phoneModel, choice.modelName(choice.forPage()))
+
+        setUpServer()
+        pickOnServer("gemma3:4b")
+        assertEquals("the server", "gemma3:4b", choice.modelName(choice.forPage()))
+
+        translation.selectTranslator(third)
+        assertEquals("another translator", "Third", choice.modelName(choice.forPage()))
+
+        translation.selectOnDevice()
+        slots.delete(LlmModelCatalog.DEFAULT.id)
+        assertNull("the phone with no model", choice.modelName(choice.forPage()))
+    }
+
+    @Test
     fun `turning to a registered side gives its translator the pages only once it can run`() {
         assertTrue(choice.selectRegistered("third"))
         assertEquals("third", translation.activeTranslator().id)
