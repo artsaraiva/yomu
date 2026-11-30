@@ -3,6 +3,7 @@ package com.yomu.app.ui.settings
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.DeliverableSpeed
+import com.yomu.app.translation.Translator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -109,31 +110,59 @@ class TranslatorModelsTest {
         assertEquals("1 model needs more memory than this phone has", tooBigLabel(1))
     }
 
+    private val phone = Translator.ON_DEVICE_ID
+    private val server = Translator.NETWORK_ID
+    private val registered = mapOf("third" to "Third")
+
+    @Test
+    fun `registered sides sit between the phone and the server, and none leaves the two`() {
+        assertEquals(listOf(phone, "third", "fourth", server), pageSides(listOf("third", "fourth")))
+        assertEquals(listOf(phone, server), pageSides(emptyList()))
+        assertEquals(listOf("On this phone", "Third", "Your server"), pageSides(listOf("third")).map { sideLabel(it, registered) })
+    }
+
     @Test
     fun `the page opens on the side that takes the next page`() {
-        assertEquals(TranslatorSide.Phone, activeSide(translatesOnServer = false))
-        assertEquals(TranslatorSide.Server, activeSide(translatesOnServer = true))
+        val sides = pageSides(listOf("third"))
+
+        assertEquals(phone, openingSide(phone, sides))
+        assertEquals(server, openingSide(server, sides))
+        assertEquals("third", openingSide("third", sides))
+        assertEquals("a translator with no side of its own", phone, openingSide("fourth", sides))
     }
 
     @Test
     fun `a side that doesn't have the pages yet says who does and what hands them over`() {
-        assertNull(sideNote(TranslatorSide.Phone, phoneTranslates = true, translatesOnServer = false, serverReady = false))
-        assertNull(sideNote(TranslatorSide.Server, phoneTranslates = false, translatesOnServer = true, serverReady = true))
+        assertNull(sideNote(phone, activeTranslator = phone, serverReady = false))
+        assertNull(sideNote(server, activeTranslator = server, serverReady = true))
         assertEquals(
             "Your server translates the pages until you pick a model here.",
-            sideNote(TranslatorSide.Phone, phoneTranslates = false, translatesOnServer = true, serverReady = true)
+            sideNote(phone, activeTranslator = server, serverReady = true)
         )
         assertEquals(
             "Another translator has the pages until you pick a model here.",
-            sideNote(TranslatorSide.Phone, phoneTranslates = false, translatesOnServer = false, serverReady = false)
+            sideNote(phone, activeTranslator = "fourth", serverReady = false)
         )
         assertEquals(
             "Pages translate on this phone until your server is connected and a model is picked.",
-            sideNote(TranslatorSide.Server, phoneTranslates = true, translatesOnServer = false, serverReady = false)
+            sideNote(server, activeTranslator = phone, serverReady = false)
         )
         assertEquals(
             "Your server is ready, and pages still translate on this phone.",
-            sideNote(TranslatorSide.Server, phoneTranslates = true, translatesOnServer = false, serverReady = true)
+            sideNote(server, activeTranslator = phone, serverReady = true)
         )
+    }
+
+    @Test
+    fun `a registered translator is named wherever it has the pages`() {
+        assertNull(sideNote("third", activeTranslator = "third", serverReady = false, registered))
+        assertEquals("Third translates the pages until you pick a model here.", sideNote(phone, "third", serverReady = false, registered))
+        assertEquals(
+            "Third translates the pages until your server is connected and a model is picked.",
+            sideNote(server, "third", serverReady = false, registered)
+        )
+        assertEquals("Your server is ready, and Third still translates the pages.", sideNote(server, "third", serverReady = true, registered))
+        assertEquals("This phone translates the pages until Third can take them.", sideNote("third", phone, serverReady = false, registered))
+        assertEquals("Your server translates the pages until Third can take them.", sideNote("third", server, serverReady = true, registered))
     }
 }

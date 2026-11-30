@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.NetworkTranslatorEntries
+import com.yomu.app.translation.Translator
 import com.yomu.app.ui.home.HomeViewModel
 import com.yomu.app.ui.home.SetupScreen
 import com.yomu.app.ui.theme.PaperLoading
@@ -36,7 +37,6 @@ import com.yomu.app.ui.settings.NameGlossarySettings
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SettingsViewModel
 import com.yomu.app.ui.settings.TranslatorSettings
-import com.yomu.app.ui.settings.TranslatorSide
 import com.yomu.core.TargetLanguage
 
 private const val SETTINGS_ROOT = "settings/root"
@@ -53,7 +53,8 @@ fun AppNavigation(
     onLanguageRequestHandled: () -> Unit = {},
     routeRequest: String? = null,
     onRouteRequestHandled: () -> Unit = {},
-    translatorScreens: Set<TranslatorScreen> = emptySet()
+    translatorScreens: Set<TranslatorScreen> = emptySet(),
+    translatorPageSides: Set<TranslatorPageSide> = emptySet()
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsState()
@@ -139,10 +140,11 @@ fun AppNavigation(
                 // Inside Settings the server's screen is the Translator page turned to its server side (#548); setup,
                 // which has its own step for the phone's model, shows the screen its module brings instead.
                 val server = NetworkTranslatorEntries.SERVER_SETUP
-                mapOf(server.route to TranslatorSide.Server, PHONE_MODELS to TranslatorSide.Phone).forEach { (route, side) ->
+                val sides = translatorPageSides.toList()
+                mapOf(server.route to Translator.NETWORK_ID, PHONE_MODELS to Translator.ON_DEVICE_ID).forEach { (route, side) ->
                     composable(route) { entry ->
                         val parent = remember(entry) { navController.getBackStackEntry(SETTINGS) }
-                        TranslatorSettings(hiltViewModel(parent), hiltViewModel(), side) { navController.popBackStack() }
+                        TranslatorSettings(hiltViewModel(parent), hiltViewModel(), sides, side, openDestination) { navController.popBackStack() }
                     }
                 }
                 // The screens translators bring, which their picker entries, Settings rows and failures open (#534).
@@ -156,7 +158,7 @@ fun AppNavigation(
                         val settings: SettingsViewModel = hiltViewModel(parent)
                         val onBack: () -> Unit = { navController.popBackStack() }
                         when (section) {
-                            SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), openOn = null, onBack)
+                            SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), sides, openOn = null, openDestination, onBack)
                             SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack)
                             SettingsSection.Advanced -> AdvancedSettings(settings, onBack)
                         }

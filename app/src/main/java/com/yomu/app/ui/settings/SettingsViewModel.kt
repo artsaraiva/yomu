@@ -107,6 +107,16 @@ class SettingsViewModel @Inject constructor(
     /** The Translator page turned to the server: it takes the next page once set up; the first time waits in [SettingsUiState.translatorConfirm]. */
     fun useServer() = settle(translatorChoice.selectServer())
 
+    /** The Translator page turned to [side], a translator's id: the phone, the server, or a side a translator added (#567). */
+    fun useSide(side: String) = when (side) {
+        Translator.ON_DEVICE_ID -> usePhone()
+        Translator.NETWORK_ID -> useServer()
+        else -> {
+            translatorChoice.selectRegistered(side)
+            refreshSlots()
+        }
+    }
+
     fun acceptTranslatorConfirm() {
         val waiting = _uiState.value.translatorConfirm ?: return
         settle(translatorChoice.pick(Translator.NETWORK_ID, waiting.accept))
@@ -244,6 +254,7 @@ class SettingsViewModel @Inject constructor(
         // With the slots, since a download that never completes can return the language to English.
         targetLanguage = slotSelection.targetLanguage(),
         serverModel = translatorChoice.activeServerModel(),
+        activeTranslator = translatorChoice.forPage().translator,
         otherTranslator = translatorChoice.activeOtherTranslator(),
         phoneTranslates = translatorChoice.phoneTranslates(),
         selectedIds = ModelType.entries.mapNotNull { type -> slotSelection.selectedId(type)?.let { type to it } }.toMap(),

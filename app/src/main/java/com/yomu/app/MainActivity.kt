@@ -20,6 +20,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import com.yomu.app.service.OverlayService
 import com.yomu.app.ui.navigation.AppNavigation
+import com.yomu.app.ui.navigation.TranslatorPageSide
 import com.yomu.app.ui.navigation.TranslatorScreen
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,6 +29,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var sharedPreferences: SharedPreferences
     @Inject lateinit var translatorScreens: Set<@JvmSuppressWildcards TranslatorScreen>
+    @Inject lateinit var translatorPageSides: Set<@JvmSuppressWildcards TranslatorPageSide>
 
     /** A language the overlay's switch asked for, waiting for Home to offer the model it needs (#338). */
     private var languageRequest by mutableStateOf<TargetLanguage?>(null)
@@ -113,7 +115,8 @@ class MainActivity : ComponentActivity() {
                     onLanguageRequestHandled = { languageRequest = null },
                     routeRequest = routeRequest,
                     onRouteRequestHandled = { routeRequest = null },
-                    translatorScreens = translatorScreens
+                    translatorScreens = translatorScreens,
+                    translatorPageSides = translatorPageSides
                 )
             }
         }
