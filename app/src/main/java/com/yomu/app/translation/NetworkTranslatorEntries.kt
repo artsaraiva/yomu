@@ -10,9 +10,9 @@ import com.yomu.core.ERROR_SERVER_UNREACHABLE
 /** The network translator's picker group, Home action and failure messages (ADR-0023, #534), all read from [ServerSettingsStore]. */
 internal object NetworkTranslatorEntries {
     /** The server's setup: the Translator page's server side in Settings (#548), a screen of its own in first-run setup. */
-    val PROVIDERS = AppDestination("settings/providers")
+    val SERVER_SETUP = AppDestination("settings/translator/server")
 
-    private const val PROVIDERS_SUMMARY = "A server you run, or a hosted API you have a key for"
+    private const val SERVER_SETUP_SUMMARY = "A server you run, or a hosted API you have a key for"
 
     /**
      * The server models from the last Connect, or the typed name when the server keeps no list; the stored model is
@@ -20,26 +20,25 @@ internal object NetworkTranslatorEntries {
      */
     fun pickerEntries(store: ServerSettingsStore, active: Boolean): List<TranslatorPickerEntry> {
         if (!store.isSetUp()) {
-            return listOf(TranslatorPickerEntry("Set up your server", PROVIDERS_SUMMARY, checked = false) { TranslatorPick.Open(PROVIDERS) })
+            return listOf(TranslatorPickerEntry("Set up your server", SERVER_SETUP_SUMMARY, checked = false) { TranslatorPick.Open(SERVER_SETUP) })
         }
         return models(store).map { model -> TranslatorPickerEntry(model, null, active && model == store.model()) { pick(store, model) } }
     }
 
     /** While the reader chose the server but it isn't set up, such as after its address changed, Home points to its setup. */
     fun homeAction(store: ServerSettingsStore, chosen: Boolean): TranslatorHomeAction? =
-        TranslatorHomeAction("Set up server", PROVIDERS).takeIf { chosen && !store.isSetUp() }
+        TranslatorHomeAction("Set up server", SERVER_SETUP).takeIf { chosen && !store.isSetUp() }
 
-    // A server failure is never retried on the phone (ADR-0023), so each names its cause and where to pick a phone model.
+    // A server failure is never retried on the phone (ADR-0023), so each names its cause and what the reader can do;
+    // the Translator page it opens has both the server's settings and the phone's models.
     val readerMessages: Map<String, ReaderMessage> = mapOf(
-        ERROR_SERVER_UNREACHABLE to "Can't reach your server",
-        ERROR_SERVER_KEY_REJECTED to "Your server rejected the key",
-        ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model",
-        ERROR_SERVER_TIMEOUT to "Your server took too long",
-        ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://",
-        ERROR_SERVER_FAILED to "Your server couldn't translate the page"
-    ).mapValues { (_, cause) ->
-        ReaderMessage("$cause — or pick a phone model in the model picker on Home", ReaderAction("Tap to open Translator", PROVIDERS))
-    }
+        ERROR_SERVER_UNREACHABLE to "Can't reach your server. Check it, or switch to a phone model.",
+        ERROR_SERVER_KEY_REJECTED to "Your server rejected the key. Check the key in Translator.",
+        ERROR_SERVER_MODEL_NOT_FOUND to "Your server doesn't have this model. Pick another model in Translator.",
+        ERROR_SERVER_TIMEOUT to "Your server took too long. Try again, or switch to a phone model.",
+        ERROR_SERVER_HTTPS_REQUIRED to "Your server's address needs https://. Change it in Translator.",
+        ERROR_SERVER_FAILED to "Your server couldn't translate the page. Try again, or switch to a phone model."
+    ).mapValues { (_, text) -> ReaderMessage(text, ReaderAction("Tap to open Translator", SERVER_SETUP)) }
 
     private fun models(store: ServerSettingsStore): List<String> = store.serverModels().orEmpty().ifEmpty { listOf(store.model()) }
 
@@ -56,7 +55,7 @@ internal object NetworkTranslatorEntries {
         "Translate on your server?",
         "The text of each page you translate will be sent to $address. The page itself stays on your phone, " +
             "and you can pick a phone model here again at any time.",
-        "Send to my server"
+        "Send to your server"
     ) {
         if (address != store.address()) {
             TranslatorPick.Refused

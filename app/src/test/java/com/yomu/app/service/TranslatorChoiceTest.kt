@@ -85,7 +85,7 @@ class TranslatorChoiceTest {
 
     @Test
     fun `an entry that opens a screen or is refused leaves the phone in use`() {
-        assertEquals(TranslatorPick.Open(NetworkTranslatorEntries.PROVIDERS), choice.pick(Translator.NETWORK_ID, entry("Set up your server").pick))
+        assertEquals(TranslatorPick.Open(NetworkTranslatorEntries.SERVER_SETUP), choice.pick(Translator.NETWORK_ID, entry("Set up your server").pick))
         assertEquals(TranslatorPick.Refused, choice.pick(Translator.NETWORK_ID) { TranslatorPick.Refused })
 
         assertEquals(Translator.ON_DEVICE_ID, translation.activeTranslator().id)
@@ -115,7 +115,7 @@ class TranslatorChoiceTest {
         // Connect again, as the server's setup does, and the server no longer lists the chosen model.
         store.saveServerModels(listOf("llama3.1:8b"))
         store.saveModel("")
-        assertEquals(TranslatorHomeAction("Set up server", AppDestination("settings/providers")), choice.homeAction())
+        assertEquals(TranslatorHomeAction("Set up server", AppDestination("settings/translator/server")), choice.homeAction())
 
         translation.selectOnDevice()
         assertNull("the phone is chosen again", choice.homeAction())

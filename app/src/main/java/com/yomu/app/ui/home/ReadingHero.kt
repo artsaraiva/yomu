@@ -35,7 +35,7 @@ import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSurface
 
-private val STEPS = listOf("Start, and share your screen", "Open your manga app", "Tap 読 on a page")
+private val STEPS = listOf("Tap Start reading and share your screen", "Open your manga app", "Tap 読 on a page")
 
 /**
  * Home's reading control. While reading is off it is the one accent action on Home, over the three steps to a first
@@ -110,7 +110,7 @@ private fun ReadingOn(onStop: () -> Unit) {
         Gesture("Hold", " for language, text size and more", "Hold 読 for language, text size and more") {
             Box(Modifier.border(2.dp, Color(colors.inkMuted), CircleShape).padding(4.dp)) { YomuMark(32.dp) }
         }
-        Gesture("Tap a bubble", " to see the Japanese", "Tap a bubble to see the Japanese") {
+        Gesture("Tap a bubble", " to see the original text", "Tap a bubble to see the original text") {
             val bubble = RoundedCornerShape(50)
             Box(Modifier.size(32.dp, 26.dp).background(Color.White, bubble).border(2.dp, Color(colors.ink), bubble))
         }

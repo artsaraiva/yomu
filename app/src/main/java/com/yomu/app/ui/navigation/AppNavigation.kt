@@ -30,16 +30,13 @@ import com.yomu.app.ui.home.HomeScreen
 import com.yomu.app.ui.home.RecentScreen
 import androidx.navigation.compose.navigation
 import com.yomu.app.ui.settings.AdvancedSettings
-import com.yomu.app.ui.settings.AppearanceSettings
 import com.yomu.app.ui.settings.SettingsScreen
 import com.yomu.app.ui.settings.LanguageOfferDialog
 import com.yomu.app.ui.settings.NameGlossarySettings
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SettingsViewModel
-import com.yomu.app.ui.settings.TranslationSettings
 import com.yomu.app.ui.settings.TranslatorSettings
 import com.yomu.app.ui.settings.TranslatorSide
-import com.yomu.app.ui.settings.TypesettingSettings
 import com.yomu.core.TargetLanguage
 
 private const val SETTINGS_ROOT = "settings/root"
@@ -133,7 +130,7 @@ fun AppNavigation(
                     val parent = remember(entry) { navController.getBackStackEntry(SETTINGS) }
                     val settings: SettingsViewModel = hiltViewModel(parent)
                     SettingsScreen(
-                        translatorRows = remember(settings) { settings.translatorRows() },
+                        settings, hiltViewModel(),
                         onBack = backToHome,
                         onOpen = { navController.navigate(it.route) { launchSingleTop = true } },
                         onOpenDestination = openDestination
@@ -141,7 +138,7 @@ fun AppNavigation(
                 }
                 // Inside Settings the server's screen is the Translator page turned to its server side (#548); setup,
                 // which has its own step for the phone's model, shows the screen its module brings instead.
-                val server = NetworkTranslatorEntries.PROVIDERS
+                val server = NetworkTranslatorEntries.SERVER_SETUP
                 mapOf(server.route to TranslatorSide.Server, PHONE_MODELS to TranslatorSide.Phone).forEach { (route, side) ->
                     composable(route) { entry ->
                         val parent = remember(entry) { navController.getBackStackEntry(SETTINGS) }
@@ -160,10 +157,7 @@ fun AppNavigation(
                         val onBack: () -> Unit = { navController.popBackStack() }
                         when (section) {
                             SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), openOn = null, onBack)
-                            SettingsSection.Translation -> TranslationSettings(settings, hiltViewModel(), onBack)
                             SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack)
-                            SettingsSection.Typesetting -> TypesettingSettings(settings, onBack)
-                            SettingsSection.Appearance -> AppearanceSettings(settings, onBack)
                             SettingsSection.Advanced -> AdvancedSettings(settings, onBack)
                         }
                     }

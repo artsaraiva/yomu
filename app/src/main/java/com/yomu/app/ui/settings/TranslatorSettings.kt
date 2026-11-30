@@ -61,6 +61,6 @@ fun TranslatorSettings(settings: SettingsViewModel, server: ProvidersViewModel, 
 private fun SideNote(note: String, onUseServer: (() -> Unit)?) {
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        onUseServer?.let { PaperButton("Translate on my server", it) }
+        onUseServer?.let { PaperButton("Translate on your server", it) }
     }
 }

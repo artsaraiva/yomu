@@ -1,9 +1,7 @@
 package com.yomu.app.ui.home
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,10 +15,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.TranslatorPickerEntry
+import com.yomu.app.ui.settings.LanguageSheet
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SlowDeliverableDialog
 import com.yomu.app.ui.settings.deliverableStatus
 import com.yomu.app.ui.theme.PaperSheet
+import com.yomu.app.ui.theme.PaperSheetRow
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
@@ -52,15 +52,7 @@ internal fun ReadingChoices(
         }
     }
     when (open) {
-        Choice.Language -> PaperSheet("Language", close) {
-            TargetLanguage.entries.forEach { language ->
-                val reason = state.languageUnavailable(language)
-                SheetRow(language.promptName, reason, language == state.targetLanguage, enabled = reason == null) {
-                    close()
-                    onChooseLanguage(language)
-                }
-            }
-        }
+        Choice.Language -> LanguageSheet(state.targetLanguage, state::languageUnavailable, onChooseLanguage, close)
         Choice.Translator -> PaperSheet("Translator", close) {
             TranslatorRows(
                 state,
@@ -102,19 +94,20 @@ private fun TranslatorRows(
             deliverableStatus(statuses[deliverable.id], null, selected, deliverable.id == state.translationPendingId),
             deliverable.sizeBytes.toFileSizeString(),
             deliverable.speed.label,
-            deliverable.languageLabel,
+            // A blocked model says why instead; "English only" beside "Can't write French" says it twice.
+            deliverable.languageLabel.takeIf { languageBlock == null },
             "Needs more memory".takeUnless { fits },
             languageBlock
         ).joinToString(" · ")
-        SheetRow(deliverable.name, detail, selected, enabled = fits && languageBlock == null) {
+        PaperSheetRow(deliverable.name, detail, selected, enabled = fits && languageBlock == null) {
             onPickModel(deliverable.id, state.needsSlowWarning(deliverable))
         }
     }
-    SheetRow("More models in Settings", null, checked = false, onClick = onMoreModels)
+    PaperSheetRow("More models", null, checked = false, onClick = onMoreModels)
     state.translatorGroups.forEach { group ->
         Divider(Modifier.padding(horizontal = 16.dp))
         GroupHeader(group.name)
-        group.entries.forEach { entry -> SheetRow(entry.name, entry.subtitle, entry.checked) { onPickEntry(group, entry) } }
+        group.entries.forEach { entry -> PaperSheetRow(entry.name, entry.subtitle, entry.checked) { onPickEntry(group, entry) } }
     }
 }
 
@@ -132,21 +125,6 @@ private fun ChoiceRow(icon: ImageVector, label: String, value: String, onClick: 
                 Text(value, style = MaterialTheme.typography.titleMedium)
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = muted)
-        }
-    }
-}
-
-@Composable
-private fun SheetRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (checked) Icon(Icons.Default.Check, contentDescription = "Selected") else Spacer(Modifier.size(24.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) LocalContentColor.current else muted)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
         }
     }
 }

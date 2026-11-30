@@ -96,7 +96,7 @@ data class TranslationResult(
  * fallback when it has nothing to say.
  */
 fun TranslationResult.readerFailure(): String? = when {
-    errorCode == ERROR_ENGLISH_ONLY -> "This model is English only — pick a Multilingual model or English in Settings"
+    errorCode == ERROR_ENGLISH_ONLY -> "This model writes English only. Pick another translator, or set Language to English."
     outcome != TranslationOutcome.NOT_LOADED -> null
     errorCode == ERROR_MODEL_MISSING -> "Translation model is missing — download it again in Settings"
     else -> "Translation model could not be loaded (${errorCode ?: "not_ready"})"

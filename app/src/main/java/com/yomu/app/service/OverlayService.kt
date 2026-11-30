@@ -121,8 +121,8 @@ class OverlayService : Service() {
         const val EXTRA_MEDIA_PROJECTION_DATA = "media_projection_data"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_FAILURE_REASON = "failure_reason"
-        private const val CHANNEL_NAME = "Yomu Overlay"
-        private const val CHANNEL_DESC = "Yomu translation overlay service"
+        private const val CHANNEL_NAME = "Reading"
+        private const val CHANNEL_DESC = "Shown while Yomu is reading, with the 読 button on screen"
         private const val RELEASE_WAIT_MS = 2_000L
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
@@ -281,7 +281,7 @@ class OverlayService : Service() {
         }
         return builder
             .setContentTitle("Yomu")
-            .setContentText("Tap the floating button to translate manga")
+            .setContentText("Reading is on. Tap 読 on a page to translate it.")
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setOngoing(true)
             .build()
@@ -437,13 +437,13 @@ class OverlayService : Service() {
             val job = coroutineContext.job
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, "Download a model in Settings")
+                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.")
                 return@launch
             }
 
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, "No active MediaProjection")
+                failTranslation(job, "Screen sharing stopped. Stop and start reading again.")
                 return@launch
             }
 
@@ -451,7 +451,7 @@ class OverlayService : Service() {
             val bitmap = captureBitmap()
             Log.i(TAG, "Capture result isNull=${bitmap == null}")
             if (bitmap == null) {
-                failTranslation(job, "Capture returned no frame")
+                failTranslation(job, "Couldn't capture the screen. Try again.")
                 return@launch
             }
             // A page that ends without a result must not leave the one before it to be reported.

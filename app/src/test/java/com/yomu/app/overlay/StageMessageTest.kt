@@ -22,7 +22,7 @@ class StageMessageTest {
         for (stage in Stage.entries - Stage.TRANSLATION) {
             assertEquals(stage.name, stageMessage(stage, onServer = false), stageMessage(stage, onServer = true))
         }
-        assertEquals("Finding text bubbles", stageMessage(Stage.BUBBLE_DETECTION, onServer = true))
+        assertEquals("Finding speech bubbles", stageMessage(Stage.BUBBLE_DETECTION, onServer = true))
     }
 
     @Test

@@ -77,7 +77,7 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
                 ServerConnection.NotConnected ->
                     Text("Connect checks the address and lists the server's models.", style = MaterialTheme.typography.bodySmall, color = muted)
                 ServerConnection.Connecting -> Unit
-                is ServerConnection.Connected -> Text("Connected.", style = MaterialTheme.typography.bodyMedium)
+                is ServerConnection.Connected -> Text("Connected", style = MaterialTheme.typography.bodyMedium)
                 is ServerConnection.Failed ->
                     Text(connectFailureMessage(connection.failure), style = MaterialTheme.typography.bodyMedium, color = error)
             }

@@ -9,7 +9,8 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
-// The icons Home and setup draw themselves; Material's core set has no globe, phone outline, stop square, sparkle or download arrow.
+// The icons Home, setup and Settings draw themselves; Material's core set has no globe, phone outline, stop square, sparkle,
+// download arrow or minus.
 
 private fun lineIcon(name: String, block: PathBuilder.() -> Unit): ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
     path(
@@ -80,4 +81,9 @@ internal val DownloadArrow: ImageVector = lineIcon("DownloadArrow") {
     lineToRelative(5f, -5f)
     moveTo(5f, 20f)
     horizontalLineToRelative(14f)
+}
+
+internal val Minus: ImageVector = lineIcon("Minus") {
+    moveTo(5f, 12f)
+    horizontalLineTo(19f)
 }

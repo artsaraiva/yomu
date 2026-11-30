@@ -61,12 +61,11 @@ class RecentHistoryTest {
     }
 
     @Test
-    fun `clearing confirms it, and a failed clear says so`() = runTest {
-        history(flowOf(emptyList())).clear()
-        assertEquals("Recent translations cleared", state.value.confirmation)
-        assertFalse(state.value.clearError)
-
+    fun `a failed clear says so, and the next clear that works takes the error away`() = runTest {
         history(flowOf(emptyList()), clearFails = true).clear()
         assertTrue(state.value.clearError)
+
+        history(flowOf(emptyList())).clear()
+        assertFalse(state.value.clearError)
     }
 }

@@ -90,9 +90,9 @@ class TranslationStatusOverlay(
  * since that is when the page's text is sent to the reader's server (ADR-0023); every other stage runs on the phone.
  */
 fun stageMessage(stage: TranslationPipeline.Stage, onServer: Boolean): String = when (stage) {
-    TranslationPipeline.Stage.BUBBLE_DETECTION -> "Finding text bubbles"
+    TranslationPipeline.Stage.BUBBLE_DETECTION -> "Finding speech bubbles"
     TranslationPipeline.Stage.OCR -> "Reading Japanese text"
-    TranslationPipeline.Stage.CONTEXT_ASSEMBLY -> "Preparing context"
+    TranslationPipeline.Stage.CONTEXT_ASSEMBLY -> "Laying out the page"
     TranslationPipeline.Stage.TRANSLATION -> if (onServer) "Translating on your server" else "Translating"
     TranslationPipeline.Stage.DONE -> "Drawing translation"
     TranslationPipeline.Stage.ERROR -> "Failed"

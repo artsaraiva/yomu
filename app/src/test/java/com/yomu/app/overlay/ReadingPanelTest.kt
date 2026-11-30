@@ -113,10 +113,10 @@ class ReadingPanelTest {
 
     @Test
     fun otherLanguagesAreDisabledWithTheReasonWhenNoMultilingualModelFits() {
-        unavailable = "No Multilingual model fits this device"
+        unavailable = "No model for other languages fits this phone"
         val content = shownContent()
 
-        assertFalse(checkNotNull(content.withText("French · No Multilingual model fits this device")).isEnabled)
+        assertFalse(checkNotNull(content.withText("French · No model for other languages fits this phone")).isEnabled)
         assertTrue((checkNotNull(content.withText("English")) as RadioButton).isChecked)
     }
 

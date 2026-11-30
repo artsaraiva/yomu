@@ -140,7 +140,7 @@ class TranslationPipeline(
             if (!isModelLoaded()) {
                 val paths = modelPaths
                 if (paths == null) {
-                    callback?.onError(Stage.BUBBLE_DETECTION, "Model paths not configured")
+                    callback?.onError(Stage.BUBBLE_DETECTION, "Part of the reading kit is missing. Open Yomu to finish setup.")
                     currentStage = Stage.ERROR
                     return null
                 }
@@ -152,7 +152,7 @@ class TranslationPipeline(
             }
 
             if (!isModelLoaded()) {
-                callback?.onError(Stage.BUBBLE_DETECTION, "Failed to load models")
+                callback?.onError(Stage.BUBBLE_DETECTION, "Couldn't load the reading kit. Try again.")
                 currentStage = Stage.ERROR
                 return null
             }
@@ -166,7 +166,7 @@ class TranslationPipeline(
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.2f)
 
             if (bubbles.isEmpty()) {
-                callback?.onError(Stage.BUBBLE_DETECTION, "No bubbles detected on the page")
+                callback?.onError(Stage.BUBBLE_DETECTION, "No speech bubbles found on this page")
                 currentStage = Stage.ERROR
                 return null
             }

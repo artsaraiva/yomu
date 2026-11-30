@@ -200,7 +200,7 @@ class TranslationPipelineTest {
         val result = pipeline(clock).processPage(page(), callback, ignoredRegions = listOf(statusBar), targetLanguage = TargetLanguage.ENGLISH)
 
         assertNull(result)
-        assertEquals(listOf(TranslationPipeline.Stage.BUBBLE_DETECTION to "No bubbles detected on the page"), errors)
+        assertEquals(listOf(TranslationPipeline.Stage.BUBBLE_DETECTION to "No speech bubbles found on this page"), errors)
         assertTrue(slot.pages.isEmpty())
     }
 }

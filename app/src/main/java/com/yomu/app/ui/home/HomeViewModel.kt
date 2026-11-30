@@ -66,9 +66,8 @@ class HomeViewModel @Inject constructor(
     private val serviceStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                OverlayService.ACTION_SERVICE_STARTED -> _uiState.update {
-                    it.copy(isServiceRunning = true, serviceError = false, confirmation = "Reading is on")
-                }
+                // No confirmation card: the reading control already turns to "Reading is on", and a card would push Home down.
+                OverlayService.ACTION_SERVICE_STARTED -> _uiState.update { it.copy(isServiceRunning = true, serviceError = false) }
                 OverlayService.ACTION_SERVICE_STOPPED -> _uiState.update { it.copy(isServiceRunning = false) }
                 OverlayService.ACTION_SERVICE_START_FAILED -> _uiState.update {
                     it.copy(isServiceRunning = false, serviceError = true)
@@ -281,8 +280,6 @@ class HomeViewModel @Inject constructor(
     fun clearHistory() {
         viewModelScope.launch { recentHistory.clear() }
     }
-
-    fun dismissConfirmation() = _uiState.update { it.copy(confirmation = null) }
 
     fun dismissServiceError() = _uiState.update { it.copy(serviceError = false) }
 

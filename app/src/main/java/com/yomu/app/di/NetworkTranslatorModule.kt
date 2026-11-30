@@ -35,7 +35,7 @@ object NetworkTranslatorModule {
     @Provides
     @IntoSet
     fun provideServerSetupScreen(): TranslatorScreen =
-        TranslatorScreen(NetworkTranslatorEntries.PROVIDERS) { onBack -> ServerSetupScreen(hiltViewModel(), onBack) }
+        TranslatorScreen(NetworkTranslatorEntries.SERVER_SETUP) { onBack -> ServerSetupScreen(hiltViewModel(), onBack) }
 
     @Provides
     @Singleton

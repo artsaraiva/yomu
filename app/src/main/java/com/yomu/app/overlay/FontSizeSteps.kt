@@ -2,7 +2,7 @@ package com.yomu.app.overlay
 
 import kotlin.math.roundToInt
 
-/** The reading panel's text size stepper (#551): ten percent a step over the Typesetting slider's 50–200% range. */
+/** The text size stepper on the reading panel (#551) and the Settings root (#550): ten percent a step over 50–200%. */
 internal object FontSizeSteps {
     private const val STEP = 10
     private const val MIN = 50

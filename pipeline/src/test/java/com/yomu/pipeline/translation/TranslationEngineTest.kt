@@ -414,7 +414,7 @@ class TranslationEngineTest {
 
         val result = TranslationEngine { slot }.translate(listOf(block(1 to "\u3053\u3093\u306b\u3061\u306f")), TargetLanguage.GERMAN)
 
-        assertEquals("This model is English only \u2014 pick a Multilingual model or English in Settings", result.readerFailure())
+        assertEquals("This model writes English only. Pick another translator, or set Language to English.", result.readerFailure())
     }
 
     @Test
