@@ -51,6 +51,8 @@ data class SettingsUiState(
     val modelRecoveryWarning: String? = null,
     /** The server model that takes the next page, or null while the phone translates (ADR-0023). */
     val serverModel: String? = null,
+    /** The name of the translator that takes the next page when it is neither the phone nor the server (#565), or null. */
+    val otherTranslator: String? = null,
     /** Whether the phone's own model takes the next page; while it doesn't, deleting it leaves reading on (#536). */
     val phoneTranslates: Boolean = true,
     /** The server's pick waiting on the reader to agree before any page's text leaves the phone (ADR-0023), or null. */
@@ -61,6 +63,7 @@ data class SettingsUiState(
 
     /** The Translator row's line on the Settings root: what translates the next page and where it runs. */
     fun translatorSummary(): String {
+        otherTranslator?.let { return it }
         serverModel?.let { return "$it · Your server" }
         val options = deliverables[ModelType.LLM].orEmpty()
         val selected = options.firstOrNull { it.id == selectedIds[ModelType.LLM] }?.name

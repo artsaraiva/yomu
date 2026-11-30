@@ -214,6 +214,18 @@ class TranslatorChoiceTest {
     }
 
     @Test
+    fun `another translator is named only while it takes the pages`() {
+        assertNull("the phone", choice.activeOtherTranslator())
+
+        setUpServer()
+        pickOnServer("gemma3:4b")
+        assertNull("the server", choice.activeOtherTranslator())
+
+        translation.selectTranslator(third)
+        assertEquals("Third", choice.activeOtherTranslator())
+    }
+
+    @Test
     fun `deleting the phone model while a server model is picked keeps reading ready`() = runTest {
         setUpServer()
         pickOnServer("gemma3:4b")

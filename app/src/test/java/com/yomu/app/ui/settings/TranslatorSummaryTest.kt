@@ -35,4 +35,11 @@ class TranslatorSummaryTest {
 
         assertEquals("qwen3:8b · Your server", state.translatorSummary())
     }
+
+    @Test
+    fun `another translator is named while it takes the pages, not the phone's model`() {
+        val state = phone.copy(selectedIds = mapOf(ModelType.LLM to "qwen"), otherTranslator = "Third")
+
+        assertEquals("Third", state.translatorSummary())
+    }
 }
