@@ -2,28 +2,57 @@ package com.yomu.app.ui.settings
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.translation.Translator
 import com.yomu.core.toFileSizeString
 
-/** The two sides of the Translator page (#548); the one that takes the next page is the translator (ADR-0023). */
-enum class TranslatorSide(val label: String) { Phone("On this phone"), Server("Your server") }
+/*
+ * The Translator page's sides (#548), each keyed by the id of the translator it hands the pages to: the phone's, any a
+ * registered translator adds (#567), then the server's. The one that takes the next page is the translator (ADR-0023).
+ */
 
-/** The side the page opens on: the one whose translator takes the next page. */
-internal fun activeSide(translatesOnServer: Boolean): TranslatorSide = if (translatesOnServer) TranslatorSide.Server else TranslatorSide.Phone
+private const val PHONE = Translator.ON_DEVICE_ID
+private const val SERVER = Translator.NETWORK_ID
+
+/** The page's sides in order, given the translator ids of the [registered] ones. */
+internal fun pageSides(registered: List<String>): List<String> = listOf(PHONE) + registered.filterNot { it == PHONE || it == SERVER } + SERVER
+
+/** What [side]'s segment says; [registered] maps each registered side to its label. */
+internal fun sideLabel(side: String, registered: Map<String, String> = emptyMap()): String = when (side) {
+    PHONE -> "On this phone"
+    SERVER -> "Your server"
+    else -> registered[side] ?: side
+}
+
+/** The side the page opens on: the one whose translator takes the next page, else the phone's. */
+internal fun openingSide(activeTranslator: String, sides: List<String>): String = activeTranslator.takeIf { it in sides } ?: PHONE
 
 /**
- * What [side] says while its translator doesn't have the pages, or null when it does. The reader can look at a side
- * before it is able to translate, so the page never lets the control alone claim who translates.
+ * What [side] says while [activeTranslator] has the pages instead, or null when it is that side's own. The reader can
+ * look at a side before it is able to translate, so the page never lets the control alone claim who translates.
  */
-internal fun sideNote(side: TranslatorSide, phoneTranslates: Boolean, translatesOnServer: Boolean, serverReady: Boolean): String? = when (side) {
-    TranslatorSide.Phone -> when {
-        phoneTranslates -> null
-        translatesOnServer -> "Your server translates the pages until you pick a model here."
-        else -> "Another translator has the pages until you pick a model here."
-    }
-    TranslatorSide.Server -> when {
-        translatesOnServer -> null
-        serverReady -> "Your server is ready, and pages still translate on this phone."
-        else -> "Pages translate on this phone until your server is connected and a model is picked."
+internal fun sideNote(side: String, activeTranslator: String, serverReady: Boolean, registered: Map<String, String> = emptyMap()): String? {
+    if (side == activeTranslator) return null
+    val holder = registered[activeTranslator]
+    return when (side) {
+        PHONE -> when {
+            activeTranslator == SERVER -> "Your server translates the pages until you pick a model here."
+            holder != null -> "$holder translates the pages until you pick a model here."
+            else -> "Another translator has the pages until you pick a model here."
+        }
+        SERVER -> when {
+            activeTranslator == PHONE && serverReady -> "Your server is ready, and pages still translate on this phone."
+            activeTranslator == PHONE -> "Pages translate on this phone until your server is connected and a model is picked."
+            serverReady -> "Your server is ready, and ${holder ?: "another translator"} still translates the pages."
+            else -> "${holder ?: "Another translator"} translates the pages until your server is connected and a model is picked."
+        }
+        else -> {
+            val who = when (activeTranslator) {
+                PHONE -> "This phone"
+                SERVER -> "Your server"
+                else -> holder ?: "Another translator"
+            }
+            "$who translates the pages until ${sideLabel(side, registered)} can take them."
+        }
     }
 }
 

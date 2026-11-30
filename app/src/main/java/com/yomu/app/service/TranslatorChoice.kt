@@ -79,6 +79,18 @@ class TranslatorChoice @Inject constructor(
         return pick(Translator.NETWORK_ID, stored?.pick ?: { TranslatorPick.Refused })
     }
 
+    /**
+     * The reader turned to the side a registered translator added to the Translator page (#567): [translatorId] takes
+     * the next page if it can run now. False, changing nothing, while it can't, and for the phone and the server, whose
+     * sides choose through [selectPhone] and [selectServer].
+     */
+    fun selectRegistered(translatorId: String): Boolean {
+        if (translatorId == Translator.ON_DEVICE_ID || translatorId == Translator.NETWORK_ID) return false
+        val translator = translation.translator(translatorId)?.takeIf { it.canRun() } ?: return false
+        translation.selectTranslator(translator)
+        return true
+    }
+
     /** Whether the phone's own model takes the next page, and so is needed (#536). */
     fun phoneTranslates(): Boolean = translation.phoneTranslates()
 

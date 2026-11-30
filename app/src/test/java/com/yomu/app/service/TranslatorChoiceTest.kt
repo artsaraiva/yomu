@@ -214,6 +214,19 @@ class TranslatorChoiceTest {
     }
 
     @Test
+    fun `turning to a registered side gives its translator the pages only once it can run`() {
+        assertTrue(choice.selectRegistered("third"))
+        assertEquals("third", translation.activeTranslator().id)
+
+        val idle = withIdle()
+        assertFalse("can't run yet", idle.selectRegistered("idle"))
+        assertEquals("third", translation.activeTranslator().id)
+
+        assertFalse("the phone and the server have their own sides", choice.selectRegistered(Translator.NETWORK_ID))
+        assertFalse("no such translator", choice.selectRegistered("missing"))
+    }
+
+    @Test
     fun `deleting the phone model while a server model is picked keeps reading ready`() = runTest {
         setUpServer()
         pickOnServer("gemma3:4b")
@@ -370,6 +383,15 @@ class TranslatorChoiceTest {
         )
         val selection = TranslationModelSelection(
             llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient()), fourth)
+        )
+        return TranslatorChoice(selection, store, slots)
+    }
+
+    // A registered translator that can't run yet, such as one still waiting to be set up.
+    private fun withIdle(): TranslatorChoice {
+        val idle = Translator("idle", "Idle", { false }, lazyOf(Mockito.mock(TranslationSlot::class.java)))
+        val selection = TranslationModelSelection(
+            llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient()), idle)
         )
         return TranslatorChoice(selection, store, slots)
     }
