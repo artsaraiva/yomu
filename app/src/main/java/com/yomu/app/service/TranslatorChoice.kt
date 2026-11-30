@@ -104,6 +104,16 @@ class TranslatorChoice @Inject constructor(
     /** The server model that takes the next page, or null while the on-device translator does. */
     fun activeServerModel(): String? = forPage().serverModel
 
+    /**
+     * The name shown for the translator that takes [page]: the server's model, the phone's selected model, or another
+     * translator's own name (#523). Null while the phone takes it with no model selected.
+     */
+    fun modelName(page: PageTranslator): String? = when (page.translator) {
+        Translator.ON_DEVICE_ID -> slots.selectedId(ModelType.LLM)
+            ?.let { id -> slots.deliverables(ModelType.LLM).firstOrNull { it.id == id }?.name }
+        else -> page.serverModel ?: translation.translator(page.translator)?.displayName
+    }
+
     /** The translator that takes the next page, read once so its id and server model can't disagree. */
     fun forPage(): PageTranslator {
         val id = translation.activeTranslator().id

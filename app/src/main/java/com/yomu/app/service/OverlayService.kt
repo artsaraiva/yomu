@@ -403,10 +403,8 @@ class OverlayService : Service() {
         }
     }
 
-    /** The model that translates the next page: the server's while a server model is picked, else the phone's. */
-    private fun translationModelName(): String = translatorChoice.activeServerModel()
-        ?: slotSelection.selectedId(ModelType.LLM)?.let { id -> slotSelection.deliverables(ModelType.LLM).firstOrNull { it.id == id }?.name }
-        ?: "No model selected"
+    /** The translator, or its model, that takes the next page, read once as [pageSettings] reads it. */
+    private fun translationModelName(): String = translatorChoice.modelName(translatorChoice.forPage()) ?: "No model selected"
 
     private fun removeReadingPanel() {
         readingPanel?.remove()
@@ -533,8 +531,8 @@ class OverlayService : Service() {
                 // A setting changed mid-page leaves a result made under neither snapshot.
                 if (pageSettings() == settings) pageRecall.remember(fingerprint, settings, shown, recallBegunAt)
             }
-            // A server failure leaves the phone's model files as they were, so there is nothing to recheck.
-            if (end.failure != null && settings.serverModel == null) {
+            // Only the phone's own failure says something about its model files; another translator's leaves nothing to recheck.
+            if (end.failure != null && settings.translator == Translator.ON_DEVICE_ID) {
                 // The row that said READY has no file behind it: put the picker right now, rather
                 // than leaving it to the next Home or Settings visit (#308).
                 modelManager.refreshModelList()
