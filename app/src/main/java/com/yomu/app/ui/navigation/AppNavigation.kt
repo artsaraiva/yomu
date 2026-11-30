@@ -144,7 +144,7 @@ fun AppNavigation(
                 mapOf(server.route to Translator.NETWORK_ID, PHONE_MODELS to Translator.ON_DEVICE_ID).forEach { (route, side) ->
                     composable(route) { entry ->
                         val parent = remember(entry) { navController.getBackStackEntry(SETTINGS) }
-                        TranslatorSettings(hiltViewModel(parent), hiltViewModel(), sides, side) { navController.popBackStack() }
+                        TranslatorSettings(hiltViewModel(parent), hiltViewModel(), sides, side, openDestination) { navController.popBackStack() }
                     }
                 }
                 // The screens translators bring, which their picker entries, Settings rows and failures open (#534).
@@ -158,7 +158,7 @@ fun AppNavigation(
                         val settings: SettingsViewModel = hiltViewModel(parent)
                         val onBack: () -> Unit = { navController.popBackStack() }
                         when (section) {
-                            SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), sides, openOn = null, onBack)
+                            SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), sides, openOn = null, openDestination, onBack)
                             SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack)
                             SettingsSection.Advanced -> AdvancedSettings(settings, onBack)
                         }

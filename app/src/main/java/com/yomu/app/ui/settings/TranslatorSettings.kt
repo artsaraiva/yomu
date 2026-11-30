@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.Translator
 import com.yomu.app.ui.navigation.TranslatorPageSide
 import com.yomu.app.ui.home.TranslatorConfirmDialog
@@ -28,7 +29,8 @@ import com.yomu.app.ui.theme.PaperSegments
  * The one page that answers what translates the next page (#548): a model on this phone, the reader's server
  * (ADR-0023), or a translator that added its own side through [registered] (#567). Turning the control to a side hands
  * that side the pages as soon as it can take them; until then the page says who still has them. [openOn] is the side
- * to show first, a translator's id, or null for the one that has the pages.
+ * to show first, a translator's id, or null for the one that has the pages; a registered side opens its screens
+ * through [onOpenDestination].
  */
 @Composable
 fun TranslatorSettings(
@@ -36,6 +38,7 @@ fun TranslatorSettings(
     server: ProvidersViewModel,
     registered: List<TranslatorPageSide>,
     openOn: String?,
+    onOpenDestination: (AppDestination) -> Unit,
     onBack: () -> Unit
 ) {
     val state by settings.uiState.collectAsState()
@@ -63,7 +66,7 @@ fun TranslatorSettings(
                 server.pickModel(it)
                 settings.useServer()
             }
-            else -> registered.firstOrNull { it.translatorId == side }?.content?.invoke()
+            else -> registered.firstOrNull { it.translatorId == side }?.content?.invoke(onOpenDestination)
         }
     }
     state.translatorConfirm?.let { TranslatorConfirmDialog(it, settings::acceptTranslatorConfirm, settings::declineTranslatorConfirm) }
