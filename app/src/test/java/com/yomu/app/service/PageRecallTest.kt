@@ -224,6 +224,19 @@ class PageRecallTest {
         assertNull(recall.recall(fingerprint(page(1)), settings))
     }
 
+    /** A finished page that still carries an error code was degraded, and the reader was told so (#570). */
+    @Test
+    fun `a page that ended with an error code is not recalled, so capturing it again retries it`() {
+        val recall = PageRecall()
+        val degraded = result("page 0").copy(
+            translationResult = TranslationResult(listOf(answered(0, "Hello")), "[0] Hello", 0L, errorCode = "unreachable")
+        )
+
+        recall.remember(fingerprint(page(0)), settings, degraded)
+
+        assertNull(recall.recall(fingerprint(page(0)), settings))
+    }
+
     /** Verifies clearing the session removes all previously remembered pages. */
     @Test
     fun `remembering a page again replaces its earlier translation`() {

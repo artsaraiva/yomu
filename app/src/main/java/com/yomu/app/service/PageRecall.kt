@@ -7,6 +7,7 @@ import com.yomu.core.RuntimeLimits
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
+import com.yomu.pipeline.translation.TranslationResult
 
 /**
  * Every setting that shapes a translated page: a change to any of them makes the next capture a fresh translation.
@@ -67,12 +68,14 @@ class PageRecall {
      * Keeps a page the model finished with at least one bubble answered. A timed-out or wholly
      * unanswered page is left out, so capturing it again is how the reader retries it; a bubble the
      * model could not answer on a finished page (a sound effect, app chrome) fails the same way again.
+     * A finished page that still carries an error code is left out as well: the reader was told it
+     * went wrong, so capturing it again should translate it again rather than repeat it.
      * A page begun before recall was last turned off is left out too, even when recall is on again.
      */
     @Synchronized
     fun remember(fingerprint: PageFingerprint, settings: PageSettings, page: PipelineResult, begunAt: Int = timesTurnedOff) {
         val translation = page.translationResult
-        if (!enabled || begunAt != timesTurnedOff || translation.outcome != TranslationOutcome.SUCCESS || translation.translations.none { it.answered }) return
+        if (!enabled || begunAt != timesTurnedOff || !translation.isClean()) return
         pages.keys.removeAll { it.settings == settings && it.fingerprint.matches(fingerprint) }
         pages[Key(fingerprint, settings)] = page
     }
@@ -80,6 +83,10 @@ class PageRecall {
     /** Forgets every remembered page when the owning overlay session ends. */
     @Synchronized
     fun clear() = pages.clear()
+
+    /** A page the model finished, with no error code and at least one bubble answered. */
+    private fun TranslationResult.isClean() =
+        outcome == TranslationOutcome.SUCCESS && errorCode == null && translations.any { it.answered }
 
     private companion object {
         const val CAPACITY = 30
