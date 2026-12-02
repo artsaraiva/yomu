@@ -214,6 +214,17 @@ class ReadingPanelTest {
         else -> emptyList()
     }
 
+    /** Auto mode waits while the panel covers the page, and the panel closes itself from its ✕ (#573). */
+    @Test
+    fun thePanelSaysItIsOpenUntilItsCloseButtonClosesIt() {
+        val content = shownContent()
+        assertTrue(panel.isShowing)
+
+        checkNotNull(content.described("Close reading panel")).performClick()
+
+        assertFalse(panel.isShowing)
+    }
+
     /** What the reader does to this page comes before what tunes every page. */
     @Test
     fun theActionsOnThisPageSitAboveTheReadingControls() {

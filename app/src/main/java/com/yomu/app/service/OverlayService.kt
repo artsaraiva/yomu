@@ -369,7 +369,7 @@ class OverlayService : Service() {
      * front, so a settled frame shows only the reader's own app (#573).
      */
     private fun screenIsBare(): Boolean =
-        readingPanel == null && !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
+        readingPanel?.isShowing != true && !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
 
     /** A Yomu screen in front puts the process at the top importance, which the overlay windows alone never do. */
     private fun yomuScreenInFront(): Boolean = ActivityManager.RunningAppProcessInfo()

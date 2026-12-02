@@ -56,6 +56,9 @@ class ReadingPanel(
     private var threshold = DetectionThresholdStore.DEFAULT
     private val density = context.resources.displayMetrics.density
 
+    /** True while the panel is open; it closes itself from its ✕, an outside tap or "Open Yomu". */
+    val isShowing: Boolean get() = panelView != null
+
     /** Opens the panel; [buttonX] is the floating button's left edge, which picks the side in landscape. */
     fun show(buttonX: Int) {
         if (panelView != null) return
