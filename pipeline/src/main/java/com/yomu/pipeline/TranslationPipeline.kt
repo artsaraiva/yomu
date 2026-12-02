@@ -7,8 +7,11 @@ import com.yomu.core.GlossaryEntry
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.bubble.BubbleDetector
+import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.bubble.bubbleRenderAreas
 import com.yomu.pipeline.bubble.centeredOutside
+import com.yomu.pipeline.bubble.cropToRegion
+import com.yomu.pipeline.bubble.regionBubbles
 import com.yomu.pipeline.context.ContextAssembler
 import com.yomu.pipeline.ocr.OcrEngine
 import com.yomu.pipeline.translation.TranslationEngine
@@ -94,7 +97,33 @@ class TranslationPipeline(
         ignoredRegions: List<RectF> = emptyList(),
         targetLanguage: TargetLanguage,
         glossary: List<GlossaryEntry> = emptyList()
-    ): PipelineResult? = inference.withLock { runPage(bitmap, callback, onOcrComplete, onBubble, ignoredRegions, targetLanguage, glossary) }
+    ): PipelineResult? = inference.withLock {
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, glossary) { page ->
+            bubbleDetector.detect(page, confidenceThreshold).centeredOutside(ignoredRegions)
+        }
+    }
+
+    /**
+     * Reads only [region] of [bitmap], a box in its pixels, as a page of its own, otherwise as [processPage] does. The
+     * detector looks at the crop, the box is read as one bubble when no bubble is left in it, and every later stage runs
+     * on the whole [bitmap], so a box drawn through a balloon still fills the balloon.
+     */
+    suspend fun processRegion(
+        bitmap: Bitmap,
+        region: RectF,
+        callback: PipelineCallback? = null,
+        onOcrComplete: ((bubbleId: Int, ocrText: String, bounds: RectF) -> Unit)? = null,
+        onBubble: ((TypesetBubble) -> Unit)? = null,
+        ignoredRegions: List<RectF> = emptyList(),
+        targetLanguage: TargetLanguage,
+        glossary: List<GlossaryEntry> = emptyList()
+    ): RegionResult? = inference.withLock {
+        var found = RegionFound.DETECTED
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, glossary) { page ->
+            val (crop, box) = cropToRegion(page, region)
+            regionBubbles(box, bubbleDetector.detect(crop, confidenceThreshold), ignoredRegions).also { found = it.found }.bubbles
+        }?.let { RegionResult(it, found) }
+    }
 
     /** Releases the detector after any active page finishes using its native session. */
     suspend fun unloadDetection() = inference.withLock { bubbleDetector.release() }
@@ -104,7 +133,7 @@ class TranslationPipeline(
     suspend fun unloadTranslation() = inference.withLock { translationEngine.close() }
 
     /**
-     * Detects a page's bubbles, then reads and translates them through [readBubbles].
+     * Finds a page's bubbles with [findBubbles], then reads and translates them through [readBubbles].
      * Returns null after reporting a failure through [callback], and propagates cancellation.
      */
     private suspend fun runPage(
@@ -112,9 +141,9 @@ class TranslationPipeline(
         callback: PipelineCallback?,
         onOcrComplete: ((bubbleId: Int, ocrText: String, bounds: RectF) -> Unit)?,
         onBubble: ((TypesetBubble) -> Unit)?,
-        ignoredRegions: List<RectF>,
         targetLanguage: TargetLanguage,
-        glossary: List<GlossaryEntry>
+        glossary: List<GlossaryEntry>,
+        findBubbles: (Bitmap) -> List<Bubble>
     ): PipelineResult? {
         val clock = StageClock()
         try {
@@ -141,7 +170,7 @@ class TranslationPipeline(
             currentStage = Stage.BUBBLE_DETECTION
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.0f)
             clock.restart()
-            val bubbles = bubbleDetector.detect(bitmap, confidenceThreshold).centeredOutside(ignoredRegions)
+            val bubbles = findBubbles(bitmap)
             coroutineContext.ensureActive()
             clock.end(Stage.BUBBLE_DETECTION)
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.2f)
