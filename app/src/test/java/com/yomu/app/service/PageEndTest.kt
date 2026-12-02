@@ -178,6 +178,36 @@ class PageEndTest {
         assertNull(pageEnd(page, null).statusLine)
     }
 
+    /** Nothing in the box survived OCR's gates, so the model was never called; a tighter box may read (#575). */
+    @Test
+    fun `a region with no translations says nothing readable is in the box and leaves auto mode on`() {
+        val empty = PipelineResult(emptyList(), TranslationResult(emptyList(), "", 0L), 100, 100, 0L)
+
+        val region = pageEnd(empty, onDevice, autoModeOn = true, region = true)
+
+        assertEquals("Nothing readable in the box", region.statusLine)
+        assertNull(region.failure)
+        assertFalse(region.switchesAutoModeOff)
+        assertNull(pageEnd(empty, onDevice, autoModeOn = true).statusLine)
+    }
+
+    @Test
+    fun `a region its translator fails ends as a tapped page does`() {
+        val failed = page(TranslationOutcome.ERROR, "third_quota", answered = false)
+
+        val region = pageEnd(failed, third, autoModeOn = true, region = true)
+
+        assertEquals(pageEnd(failed, third, autoModeOn = true), region)
+        assertTrue(region.switchesAutoModeOff)
+    }
+
+    @Test
+    fun `a translated region is drawn with its untranslated count, as a page is`() {
+        val translated = page(TranslationOutcome.SUCCESS, null, answered = true, unanswered = 1)
+
+        assertEquals(pageEnd(translated, noting), pageEnd(translated, noting, region = true))
+    }
+
     private fun page(outcome: TranslationOutcome, errorCode: String?, answered: Boolean, unanswered: Int = 0): PipelineResult {
         val bubbles = listOf(TranslatedBubble(1, "こんにちは", if (answered) "Hello" else "こんにちは", answered)) +
             (1..unanswered).map { TranslatedBubble(1 + it, "またね", "またね", false) }
