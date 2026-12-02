@@ -56,4 +56,5 @@ internal suspend fun OcrEngine.readBubbles(
     return BubbleReads(all, translatable, dropped)
 }
 
+// The pipeline's own tag, as before these reads left TranslationPipeline, so log filters on it still catch them.
 private const val TAG = "TranslationPipeline"

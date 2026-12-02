@@ -11,6 +11,7 @@ internal class StageClock {
         stageStart = System.currentTimeMillis()
     }
 
+    /** Records [stage] as having run from the last stage's end until now, and starts the next stage now. */
     fun end(stage: TranslationPipeline.Stage) {
         val now = System.currentTimeMillis()
         stageTimesMs[stage] = now - stageStart

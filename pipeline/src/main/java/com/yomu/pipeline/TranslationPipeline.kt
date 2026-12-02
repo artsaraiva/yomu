@@ -133,7 +133,7 @@ class TranslationPipeline(
     suspend fun unloadTranslation() = inference.withLock { translationEngine.close() }
 
     /**
-     * Finds a page's bubbles with [findBubbles], then reads and translates them through [readBubbles].
+     * Finds a page's bubbles with [findBubbles], then reads and translates them through [translateBubbles].
      * Returns null after reporting a failure through [callback], and propagates cancellation.
      */
     private suspend fun runPage(
@@ -180,7 +180,7 @@ class TranslationPipeline(
                 currentStage = Stage.ERROR
                 return null
             }
-            return readBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, glossary)
+            return translateBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, glossary)
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
             throw e
@@ -195,7 +195,7 @@ class TranslationPipeline(
      * Reads [bubbles] from [bitmap], prepares render bounds, then typesets each answered bubble as it arrives.
      * Records first-bubble latency and returns final bubbles in detection order.
      */
-    private suspend fun readBubbles(
+    private suspend fun translateBubbles(
         bitmap: Bitmap,
         bubbles: List<Bubble>,
         clock: StageClock,

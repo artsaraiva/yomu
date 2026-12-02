@@ -12,9 +12,9 @@ data class ReportOrigin(val appVersion: String, val device: String)
 
 /**
  * A box the reader drew, as a page report lists it: its [bounds] in capture pixels as left, top, right, bottom, how its
- * bubbles were [found], and the [run] that read it, whose timings and bubbles are the box's (#575).
+ * bubbles were [found], and the [result] of reading it, whose timings and bubbles are the box's (#575).
  */
-class PageBox(val bounds: FloatArray, val found: RegionFound, val run: PipelineResult)
+class PageBox(val bounds: FloatArray, val found: RegionFound, val result: PipelineResult)
 
 private class ReportedBubble(
     val id: Int,
@@ -105,7 +105,7 @@ fun pageReportFiles(
         timings = page.reportedTimings(),
         appVersion = origin.appVersion,
         device = origin.device,
-        boxes = boxes.map { ReportedBox(it.bounds, it.found.name.lowercase(), it.run.reportedTimings()) },
+        boxes = boxes.map { ReportedBox(it.bounds, it.found.name.lowercase(), it.result.reportedTimings()) },
         bubbles = page.bubbleBounds.map { (id, bounds) ->
             val bubble = translated[id]
             val read = page.reads[id]
@@ -122,7 +122,7 @@ fun pageReportFiles(
                 typeset = typeset[id]?.let { drawn ->
                     ReportedTypeset(drawn.fontSize, drawn.textLines, drawn.shape?.let { if (it.ellipse) "ellipse" else "box" })
                 },
-                box = boxes.indexOfFirst { id in it.run.bubbleBounds }.takeIf { it >= 0 }
+                box = boxes.indexOfFirst { id in it.result.bubbleBounds }.takeIf { it >= 0 }
             )
         }
     )
