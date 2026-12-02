@@ -1,0 +1,59 @@
+package com.yomu.app.service
+
+import com.yomu.app.overlay.OverlayBounds
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/**
+ * Frames are a 108 × 240 phone screen showing a manga page fitted to its width, with black bars above and below,
+ * as a gallery or reader app shows one; the measured shares come from real pages framed the same way.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AutoModeTest {
+
+    private class Frame(val name: String, override val fingerprint: PageFingerprint) : SettledFrame
+
+    private val scope = TestScope()
+    private var screen = frame("page 1", page(1))
+    private var bare = true
+    private val translated = mutableListOf<String>()
+    private val autoMode = AutoMode(
+        scope = scope,
+        screenIsBare = { bare },
+        capture = { screen },
+        translate = { translated += it.name }
+    ).apply { on = true }
+
+    @Test
+    fun `a new page is translated once the screen has been still for half a second`() {
+        autoMode.onFrame()
+
+        scope.advanceTimeBy(499)
+        assertEquals(emptyList<String>(), translated)
+        scope.advanceTimeBy(2)
+        assertEquals(listOf("page 1"), translated)
+    }
+
+    private fun frame(name: String, pixels: IntArray) = Frame(name, PageFingerprint.of(pixels, WIDTH, HEIGHT, listOf(STATUS_BAR)))
+
+    /** Page [number]'s art fills rows [ART_TOP] to [ART_BOTTOM]; each page has its own texture there. */
+    private fun page(number: Int): IntArray = IntArray(WIDTH * HEIGHT) { index ->
+        val x = index % WIDTH
+        val y = index / WIDTH
+        gray(if (y in ART_TOP until ART_BOTTOM) (x * (3 + number) + y * (5 + 2 * number) + number * 37) % 200 else 0)
+    }
+
+    /** Encodes a grayscale level as an opaque ARGB pixel. */
+    private fun gray(level: Int): Int = (0xFF shl 24) or (level shl 16) or (level shl 8) or level
+
+    private companion object {
+        const val WIDTH = 108
+        const val HEIGHT = 240
+        const val ART_TOP = 45
+        const val ART_BOTTOM = 196
+        val STATUS_BAR = OverlayBounds(0f, 0f, WIDTH.toFloat(), 6f)
+    }
+}
