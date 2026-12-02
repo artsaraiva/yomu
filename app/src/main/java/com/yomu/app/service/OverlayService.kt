@@ -323,6 +323,7 @@ class OverlayService : Service() {
             onLongPress = { showReadingPanel() },
             onPress = ::removeReadingPanel
         )
+        floatingButton?.setAutoMode(AutoModeStore(sharedPreferences).load())
     }
 
     private fun removeFloatingButton() {
@@ -353,6 +354,7 @@ class OverlayService : Service() {
     private fun applyAutoMode() {
         val on = AutoModeStore(sharedPreferences).load()
         autoMode.on = on
+        floatingButton?.setAutoMode(on)
         autoModeSwitch.update(on)
         (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(Constants.OVERLAY_NOTIFICATION_ID, createNotification())
     }
