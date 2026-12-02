@@ -21,6 +21,10 @@ class AutoMode<F : SettledFrame>(
     private val translate: (F) -> Unit
 ) {
     var on = false
+        set(value) {
+            field = value
+            if (!value) pending?.cancel()
+        }
 
     private var pending: Job? = null
     private var lastStarted: PageFingerprint? = null
@@ -28,6 +32,7 @@ class AutoMode<F : SettledFrame>(
     /** Reports a frame the screen just drew; the wait for it to settle starts over. */
     fun onFrame() {
         pending?.cancel()
+        if (!on) return
         pending = scope.launch {
             delay(QUIET_MS)
             val frame = capture() ?: return@launch

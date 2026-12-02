@@ -67,6 +67,33 @@ class AutoModeTest {
         assertEquals(listOf("page 1"), translated)
     }
 
+    @Test
+    fun `a page counter fading out is not a new page`() {
+        settle(frame("page 1 with counter", withCounter(page(1))))
+
+        settle(frame("page 1", page(1)))
+
+        assertEquals(listOf("page 1 with counter"), translated)
+    }
+
+    @Test
+    fun `a turned page is translated`() {
+        settle()
+
+        settle(frame("page 2", page(2)))
+
+        assertEquals(listOf("page 1", "page 2"), translated)
+    }
+
+    @Test
+    fun `nothing is translated while auto mode is off`() {
+        autoMode.on = false
+
+        settle()
+
+        assertEquals(emptyList<String>(), translated)
+    }
+
     /** Has the screen draw [frame] and then stay still long enough to settle. */
     private fun settle(frame: Frame = screen) {
         screen = frame
@@ -86,6 +113,11 @@ class AutoModeTest {
     /** A dark bar under the status bar and a taller one at the bottom, as a gallery shows over the black around a page. */
     private fun withToolbars(pixels: IntArray): IntArray = pixels.copyOf().also { frame ->
         for (y in (6 until 22) + (214 until HEIGHT)) for (x in 0 until WIDTH) frame[y * WIDTH + x] = gray(32)
+    }
+
+    /** A reader app's "12 / 40" pill near the bottom edge. */
+    private fun withCounter(pixels: IntArray): IntArray = pixels.copyOf().also { frame ->
+        for (y in 220 until 227) for (x in 45 until 63) frame[y * WIDTH + x] = gray(90)
     }
 
     /** Encodes a grayscale level as an opaque ARGB pixel. */
