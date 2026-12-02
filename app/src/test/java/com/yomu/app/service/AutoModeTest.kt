@@ -37,6 +37,33 @@ class AutoModeTest {
         assertEquals(listOf("page 1"), translated)
     }
 
+    @Test
+    fun `nothing is translated while the screen keeps drawing frames`() {
+        repeat(20) {
+            autoMode.onFrame()
+            scope.advanceTimeBy(100)
+        }
+
+        assertEquals(emptyList<String>(), translated)
+    }
+
+    /** Clearing a drawn page or cancelling one redraws the screen, and the page under it is the one just started. */
+    @Test
+    fun `the page auto mode last started is not translated again`() {
+        settle()
+
+        settle()
+
+        assertEquals(listOf("page 1"), translated)
+    }
+
+    /** Has the screen draw [frame] and then stay still long enough to settle. */
+    private fun settle(frame: Frame = screen) {
+        screen = frame
+        autoMode.onFrame()
+        scope.advanceTimeBy(501)
+    }
+
     private fun frame(name: String, pixels: IntArray) = Frame(name, PageFingerprint.of(pixels, WIDTH, HEIGHT, listOf(STATUS_BAR)))
 
     /** Page [number]'s art fills rows [ART_TOP] to [ART_BOTTOM]; each page has its own texture there. */

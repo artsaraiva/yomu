@@ -23,13 +23,17 @@ class AutoMode<F : SettledFrame>(
     var on = false
 
     private var pending: Job? = null
+    private var lastStarted: PageFingerprint? = null
 
     /** Reports a frame the screen just drew; the wait for it to settle starts over. */
     fun onFrame() {
         pending?.cancel()
         pending = scope.launch {
             delay(QUIET_MS)
-            capture()?.let(translate)
+            val frame = capture() ?: return@launch
+            if (lastStarted?.matches(frame.fingerprint) == true) return@launch
+            lastStarted = frame.fingerprint
+            translate(frame)
         }
     }
 
