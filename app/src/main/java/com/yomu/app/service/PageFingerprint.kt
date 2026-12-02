@@ -1,12 +1,13 @@
 package com.yomu.app.service
 
 import android.graphics.Bitmap
+import com.yomu.app.capture.FramePixels
 import com.yomu.app.overlay.OverlayBounds
 import kotlin.math.abs
 import kotlin.math.ceil
 
 /**
- * A coarse picture of a captured frame for [PageRecall]: the mean luminance of each cell of a
+ * A coarse picture of a captured frame for [PageRecall] and auto mode: the mean luminance of each cell of a
  * [GRID] × [GRID] grid. A cell touching an ignored region is left out, and two frames are compared
  * only on the cells both kept, so the status bar clock or a moved floating button never decides a match.
  */
@@ -22,8 +23,20 @@ class PageFingerprint private constructor(
             cells[cell] == IGNORED || other.cells[cell] == IGNORED || abs(cells[cell] - other.cells[cell]) <= TOLERANCE
         }
 
+    /**
+     * The share, 0 to 1, of the cells neither frame ignores that differ by more than 4/255; 1 for frames of different
+     * dimensions, or with no cell both kept, since nothing then says they show the same page.
+     */
+    fun changedShare(other: PageFingerprint): Float {
+        if (width != other.width || height != other.height) return 1f
+        val compared = cells.indices.filter { cells[it] != IGNORED && other.cells[it] != IGNORED }
+        if (compared.isEmpty()) return 1f
+        return compared.count { abs(cells[it] - other.cells[it]) > TOLERANCE }.toFloat() / compared.size
+    }
+
     companion object {
         private const val GRID = 32
+        private const val SAMPLES = 8
         private const val TOLERANCE = 4
         private const val IGNORED = -1
 
@@ -35,14 +48,26 @@ class PageFingerprint private constructor(
         }
 
         /** [pixels] are ARGB, row by row, as `Bitmap.getPixels` fills them; [ignored] is in the same pixel space. */
-        fun of(pixels: IntArray, width: Int, height: Int, ignored: List<OverlayBounds>): PageFingerprint {
+        fun of(pixels: IntArray, width: Int, height: Int, ignored: List<OverlayBounds>): PageFingerprint =
+            of(ArgbPixels(width, height, pixels), ignored)
+
+        /**
+         * Builds a fingerprint from [frame], excluding cells touching [ignored] regions in its pixel coordinates. A
+         * cell's mean is taken over about [SAMPLES] × [SAMPLES] of its pixels spread evenly across it, so auto mode can
+         * check each settled frame where it lies (#573); a frame of at most [GRID] × [SAMPLES] a side is read whole.
+         */
+        fun of(frame: FramePixels, ignored: List<OverlayBounds>): PageFingerprint {
+            val width = frame.width
+            val height = frame.height
+            val stepX = (width / (GRID * SAMPLES)).coerceAtLeast(1)
+            val stepY = (height / (GRID * SAMPLES)).coerceAtLeast(1)
             val sums = LongArray(GRID * GRID)
             val counts = IntArray(GRID * GRID)
-            for (y in 0 until height) {
+            for (y in 0 until height step stepY) {
                 val row = y * GRID / height * GRID
-                for (x in 0 until width) {
+                for (x in 0 until width step stepX) {
                     val cell = row + x * GRID / width
-                    sums[cell] += luminance(pixels[y * width + x]).toLong()
+                    sums[cell] += luminance(frame.argb(x, y)).toLong()
                     counts[cell]++
                 }
             }
@@ -66,4 +91,9 @@ class PageFingerprint private constructor(
             return if (first > last) IntRange.EMPTY else first * GRID / size..last * GRID / size
         }
     }
+}
+
+/** Pixels held row by row as ARGB ints. */
+private class ArgbPixels(override val width: Int, override val height: Int, private val pixels: IntArray) : FramePixels {
+    override fun argb(x: Int, y: Int): Int = pixels[y * width + x]
 }

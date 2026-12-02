@@ -29,7 +29,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yomu.app.overlay.FontSizeSteps
+import com.yomu.app.service.AutoModeStore
 import com.yomu.app.translation.AppDestination
+import com.yomu.app.translation.Translator
 import com.yomu.app.ui.home.Minus
 import com.yomu.app.ui.theme.*
 
@@ -49,12 +51,14 @@ private const val REPOSITORY = "https://github.com/artsaraiva/yomu"
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     saveToRecent: SaveToRecentViewModel,
+    autoMode: AutoModeViewModel,
     onBack: () -> Unit,
     onOpen: (SettingsSection) -> Unit,
     onOpenDestination: (AppDestination) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val saving by saveToRecent.enabled.collectAsState()
+    val autoModeOn by autoMode.enabled.collectAsState()
     val translatorRows = remember(viewModel) { viewModel.translatorRows() }
     val summaries = remember(translatorRows) { translatorRows.map { it.summary() } }
     var languageOpen by rememberSaveable { mutableStateOf(false) }
@@ -69,6 +73,8 @@ fun SettingsScreen(
             ThemeRow(state.theme, viewModel::setTheme)
             GroupDivider()
             SwitchRow("Reuse translated pages", "A page you already translated shows at once.", state.pageRecall, viewModel::setPageRecall)
+            GroupDivider()
+            SwitchRow("Auto mode", AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID), autoModeOn, autoMode::setEnabled)
             GroupDivider()
             SwitchRow("Keep pages in Recent", "Saved on this phone only. When off, new pages aren't saved.", saving, saveToRecent::setEnabled)
         }

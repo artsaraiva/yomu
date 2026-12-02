@@ -12,8 +12,10 @@ import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.translation.TranslatedBubble
 import com.yomu.pipeline.translation.TranslationResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.mockito.Mockito
 
@@ -63,6 +65,55 @@ class PageEndTest {
         assertEquals("Third signed you out\nTap to sign in", drawn.statusLine)
         assertEquals(ReaderAction("Tap to sign in", AppDestination("settings/third")), failed.action)
         assertEquals(failed.action, drawn.action)
+    }
+
+    /** Auto mode would fail on every page that follows, so a failed page switches it off and says so (#573). */
+    @Test
+    fun `a page failed in auto mode says auto mode is off, above the action to tap`() {
+        val failed = pageEnd(page(TranslationOutcome.ERROR, "third_quota", answered = false), third, autoModeOn = true)
+        val withAction = pageEnd(page(TranslationOutcome.ERROR, "third_signed_out", answered = true), third, autoModeOn = true)
+
+        assertEquals("Failed: Third is out of quota for today\nAuto mode is off", failed.statusLine)
+        assertEquals("Third signed you out\nAuto mode is off\nTap to sign in", withAction.statusLine)
+    }
+
+    @Test
+    fun `a translated page in auto mode says nothing about auto mode`() {
+        val end = pageEnd(page(TranslationOutcome.SUCCESS, null, answered = true), onDevice, autoModeOn = true)
+
+        assertNull(end.statusLine)
+        assertFalse(end.switchesAutoModeOff)
+    }
+
+    /** With the server down every page would fail, and the notice would repeat on every page turned (#573). */
+    @Test
+    fun `a page failed in auto mode switches auto mode off`() {
+        assertTrue(pageEnd(page(TranslationOutcome.ERROR, "third_quota", answered = false), third, autoModeOn = true).switchesAutoModeOff)
+        assertFalse(pageEnd(page(TranslationOutcome.ERROR, "third_quota", answered = false), third).switchesAutoModeOff)
+    }
+
+    @Test
+    fun `a page stopped before its result in auto mode says auto mode is off and switches it off`() {
+        val stopped = stoppedPage("Couldn't load the reading kit. Try again.", autoModeOn = true, byAutoMode = true)
+
+        assertEquals(StoppedPage("Failed: Couldn't load the reading kit. Try again.\nAuto mode is off", switchesAutoModeOff = true), stopped)
+    }
+
+    @Test
+    fun `a page stopped before its result without auto mode only says why`() {
+        val stopped = stoppedPage("Couldn't capture the screen. Try again.", autoModeOn = false, byAutoMode = false)
+
+        assertEquals(StoppedPage("Failed: Couldn't capture the screen. Try again.", switchesAutoModeOff = false), stopped)
+    }
+
+    /** Auto mode reacts to any screen that settles, such as a chapter list, so finding no bubbles is no failure. */
+    @Test
+    fun `a page with no bubbles leaves auto mode on, and one auto mode started draws nothing`() {
+        val started = stoppedPage("No speech bubbles found on this page", autoModeOn = true, byAutoMode = true)
+        val tapped = stoppedPage("No speech bubbles found on this page", autoModeOn = true, byAutoMode = false)
+
+        assertEquals(StoppedPage(statusLine = null, switchesAutoModeOff = false), started)
+        assertEquals(StoppedPage("Failed: No speech bubbles found on this page", switchesAutoModeOff = false), tapped)
     }
 
     @Test

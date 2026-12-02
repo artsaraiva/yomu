@@ -35,6 +35,7 @@ class FloatingButtonView(context: Context) : View(context) {
     } else null
     var currentState: State = State.IDLE
         private set
+    private var autoMode = false
 
     init { updateAppearance() }
 
@@ -43,8 +44,18 @@ class FloatingButtonView(context: Context) : View(context) {
         updateAppearance()
     }
 
+    /** Shows auto mode's mark on the rim, and says so in the label, while [on] (#573). */
+    fun setAutoMode(on: Boolean) {
+        autoMode = on
+        updateAppearance()
+    }
+
     fun updateAppearance() {
-        contentDescription = if (currentState == State.IDLE) "Translate screen. Hold for the reading panel." else "Stop translating"
+        contentDescription = when {
+            currentState == State.TRANSLATING -> "Stop translating"
+            autoMode -> "Translate screen now. Auto mode is on. Hold for the reading panel."
+            else -> "Translate screen. Hold for the reading panel."
+        }
         if (currentState == State.TRANSLATING && isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
             if (animator == null) {
                 animator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -119,5 +130,19 @@ class FloatingButtonView(context: Context) : View(context) {
             edge.strokeWidth = (2f + pulse) * density
             canvas.drawArc(bounds, rotationAngle - 90f, 100f + 20f * pulse, false, edge)
         }
+        if (autoMode) {
+            // Still, like everything else at rest: the visual system allows no looping animation.
+            val markX = cx + radius * DIAGONAL
+            val markY = cy - radius * DIAGONAL
+            fill.color = colors.paperRaised
+            canvas.drawCircle(markX, markY, 6f * density, fill)
+            fill.color = colors.accent
+            canvas.drawCircle(markX, markY, 4f * density, fill)
+        }
+    }
+
+    private companion object {
+        /** cos 45°: puts the mark on the rim, up and to the right. */
+        const val DIAGONAL = 0.7071f
     }
 }

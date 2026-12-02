@@ -1,5 +1,6 @@
 package com.yomu.app.service
 
+import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,6 +22,7 @@ import com.yomu.app.MainActivity
 import com.yomu.app.capture.ScreenCaptureManager
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.overlay.DisplayProbe
+import com.yomu.app.overlay.OverlayAutoModeSwitch
 import com.yomu.app.overlay.FloatingButtonView
 import com.yomu.app.overlay.FloatingButtonOverlay
 import com.yomu.app.overlay.OverlayBounds
@@ -102,6 +104,7 @@ class OverlayService : Service() {
             )
             DetectionThresholdStore.KEY -> translationPipeline.confidenceThreshold = DetectionThresholdStore(preferences).load()
             PageRecallStore.KEY -> pageRecall.enabled = PageRecallStore(preferences).load()
+            AutoModeStore.KEY -> applyAutoMode()
         }
     }
 
@@ -109,6 +112,15 @@ class OverlayService : Service() {
     private var buttonPositionY: Int = 0
 
     private var translationJob: Job? = null
+
+    private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
+
+    private val autoMode by lazy {
+        AutoMode(mainScope, screenIsBare = ::screenIsBare, fingerprint = ::fingerprintNewestFrame) {
+            Log.i(TAG, "Auto mode translates a new page")
+            startTranslation(byAutoMode = true)
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -127,6 +139,7 @@ class OverlayService : Service() {
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
         private const val FAILURE_NOTICE_MS = 4_000L
+        private const val NANOS_PER_MICRO = 1_000L
 
         fun start(context: Context) {
             val intent = Intent(context, OverlayService::class.java)
@@ -172,6 +185,8 @@ class OverlayService : Service() {
         )
         translationPipeline.confidenceThreshold = DetectionThresholdStore(sharedPreferences).load()
         pageRecall.enabled = PageRecallStore(sharedPreferences).load()
+        autoMode.on = autoModeStore.load()
+        screenCaptureManager.onFrame = autoMode::onFrame
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -181,16 +196,7 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val notification = createNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                Constants.OVERLAY_NOTIFICATION_ID,
-                notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(Constants.OVERLAY_NOTIFICATION_ID, notification)
-        }
+        showReadingNotification()
 
         val data = intent?.getParcelableExtra<Intent>(EXTRA_MEDIA_PROJECTION_DATA)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
@@ -238,6 +244,8 @@ class OverlayService : Service() {
     /** Cancels translation, clears session page recall and the last page, and releases overlays, capture, and pipeline resources. */
     override fun onDestroy() {
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        screenCaptureManager.onFrame = null
+        autoMode.on = false
         translationJob?.let { job ->
             // The models are freed below: let an in-flight native call take the abort first (#76).
             job.cancel()
@@ -273,6 +281,20 @@ class OverlayService : Service() {
         }
     }
 
+    /** Shows the reading notification, or updates it: startForeground needs no notification permission, which Yomu doesn't ask for. */
+    private fun showReadingNotification() {
+        val notification = createNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                Constants.OVERLAY_NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(Constants.OVERLAY_NOTIFICATION_ID, notification)
+        }
+    }
+
     private fun createNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, Constants.OVERLAY_CHANNEL_ID)
@@ -281,7 +303,10 @@ class OverlayService : Service() {
         }
         return builder
             .setContentTitle("Yomu")
-            .setContentText("Reading is on. Tap 読 on a page to translate it.")
+            .setContentText(
+                if (autoModeStore.load()) "Auto mode is on: pages translate as you turn them"
+                else "Reading is on. Tap 読 on a page to translate it."
+            )
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setOngoing(true)
             .build()
@@ -306,6 +331,7 @@ class OverlayService : Service() {
             onLongPress = { showReadingPanel() },
             onPress = ::removeReadingPanel
         )
+        floatingButton?.setAutoMode(autoModeStore.load())
     }
 
     private fun removeFloatingButton() {
@@ -325,6 +351,41 @@ class OverlayService : Service() {
     // The preference listener turns the recall off, so the panel's switch forgets pages exactly as the Settings one does.
     private val recallSwitch by lazy { OverlayRecallSwitch(this) { PageRecallStore(sharedPreferences).save(it) } }
 
+    // Likewise the listener applies auto mode, whichever switch the reader flips.
+    private val autoModeSwitch by lazy {
+        OverlayAutoModeSwitch(this, translatesOnServer = { translatorChoice.forPage().translator == Translator.NETWORK_ID }) {
+            autoModeStore.save(it)
+        }
+    }
+
+    /** Applies the stored auto mode switch to the watcher, the floating button's mark, the panel and the notification. */
+    private fun applyAutoMode() {
+        val on = autoModeStore.load()
+        autoMode.on = on
+        floatingButton?.setAutoMode(on)
+        autoModeSwitch.update(on)
+        if (screenCaptureManager.isProjectionActive) showReadingNotification()
+    }
+
+    /**
+     * True while nothing of Yomu's but the floating button and the status line is drawn, and no Yomu screen is in
+     * front, so a settled frame shows only the reader's own app (#573).
+     */
+    private fun screenIsBare(): Boolean =
+        readingPanel?.isShowing != true && !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
+
+    /** Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen. */
+    private fun fingerprintNewestFrame(): PageFingerprint? {
+        val start = System.nanoTime()
+        return screenCaptureManager.readNewest { PageFingerprint.of(it, ignoredRegions(it.width)) }
+            .also { Log.d(TAG, "Settled check us=${(System.nanoTime() - start) / NANOS_PER_MICRO}") }
+    }
+
+    /** A Yomu screen in front puts the process at the top importance, which the overlay windows alone never do. */
+    private fun yomuScreenInFront(): Boolean = ActivityManager.RunningAppProcessInfo()
+        .also(ActivityManager::getMyMemoryState)
+        .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+
     private fun showReadingPanel() {
         val thresholdStore = DetectionThresholdStore(sharedPreferences)
         val panel = readingPanel ?: ReadingPanel(
@@ -333,6 +394,7 @@ class OverlayService : Service() {
             modelName = ::translationModelName,
             languageSwitch = languageSwitch,
             recallSwitch = recallSwitch,
+            autoModeSwitch = autoModeSwitch,
             onFontSizeChanged = { scale ->
                 sharedPreferences.edit().putFloat(Constants.PREF_FONT_SIZE_SCALE, scale).apply()
             },
@@ -351,6 +413,7 @@ class OverlayService : Service() {
         )
         panel.updateThreshold(thresholdStore.load())
         recallSwitch.update(PageRecallStore(sharedPreferences).load())
+        autoModeSwitch.update(autoModeStore.load())
         panel.show(buttonPositionX)
     }
 
@@ -423,9 +486,10 @@ class OverlayService : Service() {
      * Starts a capture unless a translation is active, streams previews to the main thread, and saves successful results.
      * A page already translated this session with the same settings is shown at once, with no pipeline run or history row,
      * unless [recall] is false: "Translate again" (#402) runs the pipeline, and its result replaces the remembered page.
-     * Late preview updates are ignored after cancellation so they cannot restore a cleared overlay.
+     * Late preview updates are ignored after cancellation so they cannot restore a cleared overlay. A page started
+     * [byAutoMode] is the newest frame, since the screen has just settled on it.
      */
-    private fun startTranslation(recall: Boolean = true) {
+    private fun startTranslation(recall: Boolean = true, byAutoMode: Boolean = false) {
         // A cancelled job is no longer active; the new one queues behind it on the pipeline's lock.
         if (translationJob?.isActive == true) return
         removeReadingPanel()
@@ -433,35 +497,34 @@ class OverlayService : Service() {
 
         translationJob = scope.launch {
             val job = coroutineContext.job
+            // A failed page switches auto mode off, so it says so whenever the page began with it on.
+            val autoModeOn = autoModeStore.load()
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.")
+                failTranslation(job, stoppedPage("Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn, byAutoMode))
                 return@launch
             }
 
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, "Screen sharing stopped. Stop and start reading again.")
+                failTranslation(job, stoppedPage("Screen sharing stopped. Stop and start reading again.", autoModeOn, byAutoMode))
                 return@launch
             }
 
-            Log.i(TAG, "Capture begin projectionActive=${screenCaptureManager.isProjectionActive}")
-            val bitmap = captureBitmap()
-            Log.i(TAG, "Capture result isNull=${bitmap == null}")
-            if (bitmap == null) {
-                failTranslation(job, "Couldn't capture the screen. Try again.")
+            val page = capturePage(fresh = !byAutoMode)
+            if (page == null) {
+                failTranslation(job, stoppedPage("Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
                 return@launch
             }
+            val (bitmap, ignored, fingerprint) = page
+            autoMode.started(fingerprint)
             // A page that ends without a result must not leave the one before it to be reported.
             lastPage = null
 
-            val ignored = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) }
-            val fingerprintStart = System.currentTimeMillis()
-            val fingerprint = PageFingerprint.of(bitmap, ignored)
             val settings = pageSettings()
             val recallBegunAt = pageRecall.timesTurnedOff
             val recalled = if (recall) pageRecall.recall(fingerprint, settings) else null
-            Log.i(TAG, "Page recall hit=${recalled != null} ms=${System.currentTimeMillis() - fingerprintStart} ignored=$ignored")
+            Log.i(TAG, "Page recall hit=${recalled != null} ignored=$ignored")
             recalled?.let { page ->
                 lastPage = PageRecord(bitmap, page, settings, recalled = true)
                 withContext(Dispatchers.Main) {
@@ -486,7 +549,7 @@ class OverlayService : Service() {
                 /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
                 override fun onError(stage: TranslationPipeline.Stage, message: String) {
                     Log.e(TAG, "Pipeline error stage=$stage message=$message")
-                    showFailure(job, message)
+                    showFailure(job, stoppedPage(message, autoModeOn, byAutoMode))
                 }
 
                 /** Logs the completed page’s bubble count and timing. */
@@ -524,7 +587,8 @@ class OverlayService : Service() {
                 glossary = settings.glossary
             )
             if (result != null) lastPage = PageRecord(bitmap, result, settings, recalled = false)
-            val end = pageEnd(result, translationSelection.translator(settings.translator))
+            val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn)
+            if (end.switchesAutoModeOff) autoModeStore.save(false)
             val shown = end.shown
             if (shown != null && shown.translationResult.translations.isNotEmpty()) {
                 savePage(shown)
@@ -555,8 +619,23 @@ class OverlayService : Service() {
         }
     }
 
-    private suspend fun captureBitmap() = suspendCancellableCoroutine { continuation ->
-        screenCaptureManager.captureScreen { bitmap ->
+    /** Captures the screen, a frame drawn after this call when [fresh], and fingerprints it off the main thread. */
+    private suspend fun capturePage(fresh: Boolean): CapturedPage? {
+        Log.i(TAG, "Capture begin fresh=$fresh projectionActive=${screenCaptureManager.isProjectionActive}")
+        val bitmap = captureBitmap(fresh)
+        Log.i(TAG, "Capture result isNull=${bitmap == null}")
+        if (bitmap == null) return null
+        val ignored = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) }
+        return withContext(Dispatchers.Default) {
+            val fingerprintStart = System.currentTimeMillis()
+            CapturedPage(bitmap, ignored, PageFingerprint.of(bitmap, ignored)).also {
+                Log.i(TAG, "Fingerprint ms=${System.currentTimeMillis() - fingerprintStart}")
+            }
+        }
+    }
+
+    private suspend fun captureBitmap(fresh: Boolean) = suspendCancellableCoroutine { continuation ->
+        screenCaptureManager.captureScreen(fresh) { bitmap ->
             if (continuation.isActive) {
                 continuation.resume(bitmap)
             }
@@ -641,9 +720,9 @@ class OverlayService : Service() {
         )
     }
 
-    private suspend fun failTranslation(job: Job, reason: String) {
-        Log.e(TAG, reason)
-        showFailure(job, reason)
+    private suspend fun failTranslation(job: Job, stopped: StoppedPage) {
+        Log.e(TAG, stopped.statusLine.orEmpty())
+        showFailure(job, stopped)
         withContext(Dispatchers.Main) {
             delay(1500)
             statusOverlay.remove()
@@ -660,12 +739,13 @@ class OverlayService : Service() {
             .apply()
     }
 
-    /** Ends the progress capsule and puts [reason] on the status line, unless the reader already cancelled [job]. */
-    private fun showFailure(job: Job, reason: String) {
+    /** Ends the progress capsule and shows how the [stopped] page ends, unless the reader already cancelled [job]. */
+    private fun showFailure(job: Job, stopped: StoppedPage) {
         mainScope.launch {
             if (job.isActive) {
                 floatingButtonOverlay.hideProgress()
-                statusOverlay.showOrUpdate("Failed: $reason")
+                if (stopped.switchesAutoModeOff) autoModeStore.save(false)
+                stopped.statusLine?.let(statusOverlay::showOrUpdate)
             }
         }
     }

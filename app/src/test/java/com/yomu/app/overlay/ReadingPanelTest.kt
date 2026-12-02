@@ -33,6 +33,9 @@ class ReadingPanelTest {
     private val chosen = mutableListOf<TargetLanguage>()
     private val recallChanges = mutableListOf<Boolean>()
     private val recallSwitch = OverlayRecallSwitch(RuntimeEnvironment.getApplication()) { recallChanges += it }
+    private val autoModeChanges = mutableListOf<Boolean>()
+    private var onServer = false
+    private val autoModeSwitch = OverlayAutoModeSwitch(RuntimeEnvironment.getApplication(), translatesOnServer = { onServer }) { autoModeChanges += it }
     private var hasLastPage = false
     private var translateAgainRequests = 0
     private val fontSizes = mutableListOf<Float>()
@@ -48,6 +51,7 @@ class ReadingPanelTest {
             onChosen = { chosen += it }
         ),
         recallSwitch = recallSwitch,
+        autoModeSwitch = autoModeSwitch,
         onFontSizeChanged = { fontSizes += it },
         onThresholdChanged = { thresholds += it },
         hasLastPage = { hasLastPage },
@@ -141,6 +145,44 @@ class ReadingPanelTest {
         assertEquals(listOf(false), recallChanges)
     }
 
+    private fun View.autoModeSwitch(): Switch {
+        val row = checkNotNull(withText("Auto mode")).parent as ViewGroup
+        return (0 until row.childCount).map(row::getChildAt).filterIsInstance<Switch>().single()
+    }
+
+    /** One stored value with Settings, as with page recall: the switch shows it and reports only the reader's taps. */
+    @Test
+    fun theAutoModeSwitchShowsTheStoredValueAndReportsOnlyTheReadersFlips() {
+        autoModeSwitch.update(false)
+        val content = shownContent()
+        val autoMode = content.autoModeSwitch()
+        assertFalse(autoMode.isChecked)
+
+        autoModeSwitch.update(true)
+        assertTrue(autoMode.isChecked)
+        assertEquals(emptyList<Boolean>(), autoModeChanges)
+
+        autoMode.performClick()
+        assertEquals(listOf(false), autoModeChanges)
+    }
+
+    @Test
+    fun theAutoModeRowSaysWhatItDoesAndNamesNoServerWhileThePhoneTranslates() {
+        val content = shownContent()
+
+        checkNotNull(content.withText("Translates each new page once the screen is still."))
+        assertTrue(content.texts().none { it.text.contains("server") })
+    }
+
+    /** With a server or a key that charges per request, every page auto mode sends costs the reader. */
+    @Test
+    fun theAutoModeRowSaysEachPageIsSentWhileYourServerTranslates() {
+        onServer = true
+        val content = shownContent()
+
+        checkNotNull(content.withText("Translates each new page once the screen is still.\nEach page you turn is sent to your server."))
+    }
+
     /** Translate again sits before "Report page" and follows the same rule: enabled only once a page exists (#402). */
     @Test
     fun translateAgainIsDimmedWithoutALastPageAndOtherwiseClosesThePanelAndRetranslates() {
@@ -170,6 +212,17 @@ class ReadingPanelTest {
         is ViewGroup -> (0 until childCount).flatMap { getChildAt(it).texts() }
         is TextView -> listOf(this)
         else -> emptyList()
+    }
+
+    /** Auto mode waits while the panel covers the page, and the panel closes itself from its ✕ (#573). */
+    @Test
+    fun thePanelSaysItIsOpenUntilItsCloseButtonClosesIt() {
+        val content = shownContent()
+        assertTrue(panel.isShowing)
+
+        checkNotNull(content.described("Close reading panel")).performClick()
+
+        assertFalse(panel.isShowing)
     }
 
     /** What the reader does to this page comes before what tunes every page. */

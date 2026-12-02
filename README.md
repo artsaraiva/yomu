@@ -61,7 +61,7 @@ Tap once over any manga page, in any app, and read it in your language. Translat
 
 ## Features
 
-- **Works over any app.** A floating button sits on top of your reader, browser or gallery. Yomu captures the screen only when you tap it.
+- **Works over any app.** A floating button sits on top of your reader, browser or gallery. Yomu captures the screen only when you tap it, or while auto mode is on; frames never leave the phone.
 - **Six target languages.** English, Brazilian Portuguese, Spanish, French, German or Russian. Switch from settings or the floating button.
 - **On-device by default.** Bubble detection, OCR and translation all run locally, with no account and no network use after the model download.
 - **Your own server, if you want one.** Point Yomu at an OpenAI-compatible server you run, or a hosted API you have a key for, to translate with a model too big for a phone. Only the page's text is sent, and only after you agree to it.

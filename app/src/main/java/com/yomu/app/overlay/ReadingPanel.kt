@@ -31,6 +31,7 @@ class ReadingPanel(
     private val modelName: () -> String,
     private val languageSwitch: OverlayLanguageSwitch,
     private val recallSwitch: OverlayRecallSwitch,
+    private val autoModeSwitch: OverlayAutoModeSwitch,
     private val onFontSizeChanged: (Float) -> Unit,
     private val onThresholdChanged: (Float) -> Unit,
     private val hasLastPage: () -> Boolean,
@@ -54,6 +55,9 @@ class ReadingPanel(
     private var fontSizeScale = Constants.DEFAULT_FONT_SIZE_SCALE
     private var threshold = DetectionThresholdStore.DEFAULT
     private val density = context.resources.displayMetrics.density
+
+    /** True while the panel is open; it closes itself from its ✕, an outside tap or "Open Yomu". */
+    val isShowing: Boolean get() = panelView != null
 
     /** Opens the panel; [buttonX] is the floating button's left edge, which picks the side in landscape. */
     fun show(buttonX: Int) {
@@ -119,6 +123,7 @@ class ReadingPanel(
         }
         languageSwitch.applyColors(colors)
         recallSwitch.applyColors(colors)
+        autoModeSwitch.applyColors(colors)
         refreshThreshold(colors)
     }
 
@@ -185,6 +190,7 @@ class ReadingPanel(
             }
         })
         addView(recallSwitch.createView())
+        addView(autoModeSwitch.createView())
         addView(row(topMargin = 8).apply {
             addView(textButton("Open Yomu") { remove(); onOpenAppRequested() })
             addView(View(context).apply { layoutParams = weighted() })

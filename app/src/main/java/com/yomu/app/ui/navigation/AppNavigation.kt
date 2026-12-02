@@ -131,7 +131,7 @@ fun AppNavigation(
                     val parent = remember(entry) { navController.getBackStackEntry(SETTINGS) }
                     val settings: SettingsViewModel = hiltViewModel(parent)
                     SettingsScreen(
-                        settings, hiltViewModel(),
+                        settings, hiltViewModel(), hiltViewModel(),
                         onBack = backToHome,
                         onOpen = { navController.navigate(it.route) { launchSingleTop = true } },
                         onOpenDestination = openDestination
