@@ -23,11 +23,20 @@ class RgbaPlane(
     private val pixelStride: Int
 ) : FramePixels {
 
+    // A fingerprint reads a frame row by row, and one bulk read of a row is far quicker than a read per byte.
+    private val rows = buffer.duplicate()
+    private val row = ByteArray(width * pixelStride)
+    private var rowRead = -1
+
     override fun argb(x: Int, y: Int): Int {
-        val at = y * rowStride + x * pixelStride
-        // Absolute reads take the bytes in memory order, whichever byte order the buffer is set to.
+        if (y != rowRead) {
+            rows.position(y * rowStride)
+            rows.get(row)
+            rowRead = y
+        }
+        val at = x * pixelStride
         return (byteAt(at + 3) shl 24) or (byteAt(at) shl 16) or (byteAt(at + 1) shl 8) or byteAt(at + 2)
     }
 
-    private fun byteAt(index: Int): Int = buffer.get(index).toInt() and 0xFF
+    private fun byteAt(index: Int): Int = row[index].toInt() and 0xFF
 }
