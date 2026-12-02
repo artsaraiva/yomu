@@ -38,9 +38,14 @@ class AutoMode<F : SettledFrame>(
             if (!screenIsBare()) return@launch
             val frame = capture() ?: return@launch
             if (lastStarted?.let { frame.fingerprint.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
-            lastStarted = frame.fingerprint
+            started(frame.fingerprint)
             translate(frame)
         }
+    }
+
+    /** Records the page a translation started on, by a tap or by auto mode, so settling on it again starts nothing. */
+    fun started(page: PageFingerprint) {
+        lastStarted = page
     }
 
     private companion object {

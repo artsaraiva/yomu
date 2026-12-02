@@ -104,6 +104,27 @@ class AutoModeTest {
         assertEquals(emptyList<String>(), translated)
     }
 
+    @Test
+    fun `a page the reader tapped is not translated again`() {
+        autoMode.started(screen.fingerprint)
+
+        settle()
+
+        assertEquals(emptyList<String>(), translated)
+    }
+
+    /** The switch is in the reading panel, and closing the panel redraws the page under it. */
+    @Test
+    fun `switching auto mode on translates the page in front of the reader`() {
+        autoMode.on = false
+        settle()
+
+        autoMode.on = true
+        settle()
+
+        assertEquals(listOf("page 1"), translated)
+    }
+
     /** Has the screen draw [frame] and then stay still long enough to settle. */
     private fun settle(frame: Frame = screen) {
         screen = frame
