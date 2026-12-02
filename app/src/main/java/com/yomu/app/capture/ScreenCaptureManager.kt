@@ -42,7 +42,8 @@ class ScreenCaptureManager @Inject constructor(
 
     /** The newest frame the screen drew, held open so a still screen can still be captured (#402). */
     private var latest: Image? = null
-    private var framesDrawn = 0L
+    // Counted on the main thread; a capture asked for off it reads the count to tell a fresh frame (#573).
+    @Volatile private var framesDrawn = 0L
 
     /** Called on the main thread for every frame the screen draws; nothing runs while the screen is still (#573). */
     var onFrame: (() -> Unit)? = null
