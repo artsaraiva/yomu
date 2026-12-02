@@ -3,7 +3,7 @@ package com.yomu.app.service
 import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.Translator
 import com.yomu.pipeline.PipelineResult
-import com.yomu.pipeline.TranslationPipeline
+import com.yomu.pipeline.NO_BUBBLES_FOUND
 import com.yomu.pipeline.translation.readerFailure
 import com.yomu.pipeline.translation.untranslatedNotice
 
@@ -57,7 +57,7 @@ internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeO
  * page auto mode started, [byAutoMode], then draws nothing. A page the reader tapped says so as it always has.
  */
 internal fun stoppedPage(reason: String, autoModeOn: Boolean, byAutoMode: Boolean): StoppedPage {
-    if (reason == TranslationPipeline.NO_BUBBLES_FOUND) return StoppedPage("Failed: $reason".takeUnless { byAutoMode }, switchesAutoModeOff = false)
+    if (reason == NO_BUBBLES_FOUND) return StoppedPage("Failed: $reason".takeUnless { byAutoMode }, switchesAutoModeOff = false)
     val line = listOfNotNull("Failed: $reason", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
     return StoppedPage(line, switchesAutoModeOff = autoModeOn)
 }
