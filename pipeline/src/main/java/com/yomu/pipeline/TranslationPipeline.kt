@@ -5,14 +5,13 @@ import android.graphics.RectF
 import android.util.Log
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.TargetLanguage
+import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.bubble.BubbleDetector
 import com.yomu.pipeline.bubble.bubbleRenderAreas
 import com.yomu.pipeline.bubble.centeredOutside
 import com.yomu.pipeline.context.ContextAssembler
 import com.yomu.pipeline.ocr.OcrEngine
-import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.TranslationEngine
-import com.yomu.pipeline.translation.readsAsJapanese
 import com.yomu.pipeline.typesetting.TypesetBubble
 import com.yomu.pipeline.typesetting.Typesetter
 import kotlin.coroutines.coroutineContext
@@ -22,14 +21,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-
-data class ModelPaths(
-    val bubbleDetectionPath: String,
-    val ocrPrefillPath: String,
-    val ocrDecodePath: String,
-    val ocrTokenizerPath: String,
-    val ocrPositionsPath: String
-)
 
 class TranslationPipeline(
     private val bubbleDetector: BubbleDetector,
@@ -113,8 +104,8 @@ class TranslationPipeline(
     suspend fun unloadTranslation() = inference.withLock { translationEngine.close() }
 
     /**
-     * Detects and reads a page, prepares render bounds, then typesets each answered bubble as it arrives.
-     * Records first-bubble latency and returns final bubbles in detection order; reports failures through [callback].
+     * Detects a page's bubbles, then reads and translates them through [readBubbles].
+     * Returns null after reporting a failure through [callback], and propagates cancellation.
      */
     private suspend fun runPage(
         bitmap: Bitmap,
@@ -125,17 +116,7 @@ class TranslationPipeline(
         targetLanguage: TargetLanguage,
         glossary: List<GlossaryEntry>
     ): PipelineResult? {
-        val startTime = System.currentTimeMillis()
-        val pageWidth = bitmap.width
-        val pageHeight = bitmap.height
-        val stageTimesMs = linkedMapOf<Stage, Long>()
-        var stageStart = startTime
-        fun endStage(stage: Stage) {
-            val now = System.currentTimeMillis()
-            stageTimesMs[stage] = now - stageStart
-            stageStart = now
-        }
-
+        val clock = StageClock()
         try {
             if (!isModelLoaded()) {
                 val paths = modelPaths
@@ -159,10 +140,10 @@ class TranslationPipeline(
 
             currentStage = Stage.BUBBLE_DETECTION
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.0f)
-            stageStart = System.currentTimeMillis()
+            clock.restart()
             val bubbles = bubbleDetector.detect(bitmap, confidenceThreshold).centeredOutside(ignoredRegions)
             coroutineContext.ensureActive()
-            endStage(Stage.BUBBLE_DETECTION)
+            clock.end(Stage.BUBBLE_DETECTION)
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.2f)
 
             if (bubbles.isEmpty()) {
@@ -170,113 +151,7 @@ class TranslationPipeline(
                 currentStage = Stage.ERROR
                 return null
             }
-
-            currentStage = Stage.OCR
-            callback?.onStageProgress(Stage.OCR, 0.2f)
-            val reads = linkedMapOf<Int, OcrResult>()
-            val ocrResults = mutableMapOf<Int, OcrResult>()
-            val droppedReads = mutableMapOf<Int, String>()
-
-            for ((index, bubble) in bubbles.withIndex()) {
-                val cropBounds = CropBoundsCalculator.clamp(
-                    bitmapWidth = bitmap.width,
-                    bitmapHeight = bitmap.height,
-                    left = bubble.boundingBox.left.toInt(),
-                    top = bubble.boundingBox.top.toInt(),
-                    width = bubble.boundingBox.width().toInt(),
-                    height = bubble.boundingBox.height().toInt()
-                )
-                val bubbleBitmap = Bitmap.createBitmap(
-                    bitmap,
-                    cropBounds.x,
-                    cropBounds.y,
-                    cropBounds.width,
-                    cropBounds.height
-                )
-
-                val result = ocrEngine.extractText(bubbleBitmap)
-                coroutineContext.ensureActive()
-                if (result != null && result.text.readsAsJapanese()) {
-                    reads[bubble.id] = result
-                    // A garbled read comes back as confident wrong English, so its bubble keeps its art (#366).
-                    if (result.unsure) {
-                        Log.i(TAG, "Skipping unsure read bubble=${bubble.id} confidence=${result.confidence}")
-                    } else {
-                        ocrResults[bubble.id] = result
-                        onOcrComplete?.invoke(bubble.id, result.text, bubble.boundingBox)
-                    }
-                } else if (result != null && result.text.isNotBlank()) {
-                    droppedReads[bubble.id] = result.text
-                }
-
-                val progress = 0.2f + ((index + 1).toFloat() / bubbles.size) * 0.3f
-                callback?.onStageProgress(Stage.OCR, progress)
-            }
-            endStage(Stage.OCR)
-
-            currentStage = Stage.CONTEXT_ASSEMBLY
-            callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.5f)
-            val pageContext = contextAssembler.assemble(
-                bubbles = bubbles,
-                ocrResults = ocrResults,
-                page = bitmap
-            )
-            // Typeset into the bubble interior; boundingBox stays the detector's glyph box, which
-            // OCR crops and panel grouping are tuned to. Computed before translation so each bubble
-            // is typeset the moment it arrives.
-            val detectedBounds = bubbles.associate { bubble ->
-                bubble.id to with(bubble.boundingBox) { floatArrayOf(left, top, right, bottom) }
-            }
-            val areasStart = System.nanoTime()
-            val balloonBounds = bubbles.mapNotNull { bubble ->
-                bubble.balloonBox?.let { bubble.id to floatArrayOf(it.left, it.top, it.right, it.bottom) }
-            }.toMap()
-            val renderAreas = bubbleRenderAreas(bitmap, detectedBounds, balloonBounds)
-            var typesetNanos = System.nanoTime() - areasStart
-            typesetter.fontSizeScale = fontSizeScale
-            endStage(Stage.CONTEXT_ASSEMBLY)
-            callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.6f)
-
-            currentStage = Stage.TRANSLATION
-            callback?.onStageProgress(Stage.TRANSLATION, 0.6f)
-            // Only answered bubbles arrive, so an unanswered one gets no box and the reader sees
-            // the art under it (#330).
-            val arrived = mutableMapOf<Int, TypesetBubble>()
-            var firstBubbleAt: Long? = null
-            val translationResult = translationEngine.translate(pageContext.blocks, targetLanguage, glossary) { translated ->
-                val typesetStart = System.nanoTime()
-                val typeset = typesetter.typeset(translated, renderAreas.getValue(translated.bubbleId))
-                typesetNanos += System.nanoTime() - typesetStart
-                if (firstBubbleAt == null) firstBubbleAt = System.currentTimeMillis()
-                arrived[typeset.bubbleId] = typeset
-                onBubble?.invoke(typeset)
-            }
-            coroutineContext.ensureActive()
-            endStage(Stage.TRANSLATION)
-            // Detection order, as the preview stacks them, so overlapping boxes keep their stacking.
-            val typesetBubbles = bubbles.mapNotNull { arrived[it.id] }
-            callback?.onStageProgress(Stage.TRANSLATION, 1.0f)
-
-            currentStage = Stage.DONE
-
-            val result = PipelineResult(
-                typesetBubbles = typesetBubbles,
-                translationResult = translationResult,
-                pageWidth = pageWidth,
-                pageHeight = pageHeight,
-                totalTimeMs = System.currentTimeMillis() - startTime,
-                timeToFirstBubbleMs = firstBubbleAt?.let { it - startTime },
-                stageTimesMs = stageTimesMs,
-                bubbleBounds = detectedBounds,
-                reads = reads,
-                droppedReads = droppedReads,
-                typesetMs = typesetNanos / 1_000_000
-            )
-
-            lastPageTotalMs = result.totalTimeMs
-            callback?.onComplete(result)
-            return result
-
+            return readBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, glossary)
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
             throw e
@@ -285,6 +160,94 @@ class TranslationPipeline(
             currentStage = Stage.ERROR
             return null
         }
+    }
+
+    /**
+     * Reads [bubbles] from [bitmap], prepares render bounds, then typesets each answered bubble as it arrives.
+     * Records first-bubble latency and returns final bubbles in detection order.
+     */
+    private suspend fun readBubbles(
+        bitmap: Bitmap,
+        bubbles: List<Bubble>,
+        clock: StageClock,
+        callback: PipelineCallback?,
+        onOcrComplete: ((bubbleId: Int, ocrText: String, bounds: RectF) -> Unit)?,
+        onBubble: ((TypesetBubble) -> Unit)?,
+        targetLanguage: TargetLanguage,
+        glossary: List<GlossaryEntry>
+    ): PipelineResult {
+        currentStage = Stage.OCR
+        callback?.onStageProgress(Stage.OCR, 0.2f)
+        val reads = ocrEngine.readBubbles(
+            bitmap,
+            bubbles,
+            onRead = { bubble, read -> onOcrComplete?.invoke(bubble.id, read.text, bubble.boundingBox) },
+            onProgress = { share -> callback?.onStageProgress(Stage.OCR, 0.2f + share * 0.3f) }
+        )
+        clock.end(Stage.OCR)
+
+        currentStage = Stage.CONTEXT_ASSEMBLY
+        callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.5f)
+        val pageContext = contextAssembler.assemble(
+            bubbles = bubbles,
+            ocrResults = reads.translatable,
+            page = bitmap
+        )
+        // Typeset into the bubble interior; boundingBox stays the detector's glyph box, which
+        // OCR crops and panel grouping are tuned to. Computed before translation so each bubble
+        // is typeset the moment it arrives.
+        val detectedBounds = bubbles.associate { bubble ->
+            bubble.id to with(bubble.boundingBox) { floatArrayOf(left, top, right, bottom) }
+        }
+        val areasStart = System.nanoTime()
+        val balloonBounds = bubbles.mapNotNull { bubble ->
+            bubble.balloonBox?.let { bubble.id to floatArrayOf(it.left, it.top, it.right, it.bottom) }
+        }.toMap()
+        val renderAreas = bubbleRenderAreas(bitmap, detectedBounds, balloonBounds)
+        var typesetNanos = System.nanoTime() - areasStart
+        typesetter.fontSizeScale = fontSizeScale
+        clock.end(Stage.CONTEXT_ASSEMBLY)
+        callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.6f)
+
+        currentStage = Stage.TRANSLATION
+        callback?.onStageProgress(Stage.TRANSLATION, 0.6f)
+        // Only answered bubbles arrive, so an unanswered one gets no box and the reader sees
+        // the art under it (#330).
+        val arrived = mutableMapOf<Int, TypesetBubble>()
+        var firstBubbleAt: Long? = null
+        val translationResult = translationEngine.translate(pageContext.blocks, targetLanguage, glossary) { translated ->
+            val typesetStart = System.nanoTime()
+            val typeset = typesetter.typeset(translated, renderAreas.getValue(translated.bubbleId))
+            typesetNanos += System.nanoTime() - typesetStart
+            if (firstBubbleAt == null) firstBubbleAt = System.currentTimeMillis()
+            arrived[typeset.bubbleId] = typeset
+            onBubble?.invoke(typeset)
+        }
+        coroutineContext.ensureActive()
+        clock.end(Stage.TRANSLATION)
+        // Detection order, as the preview stacks them, so overlapping boxes keep their stacking.
+        val typesetBubbles = bubbles.mapNotNull { arrived[it.id] }
+        callback?.onStageProgress(Stage.TRANSLATION, 1.0f)
+
+        currentStage = Stage.DONE
+
+        val result = PipelineResult(
+            typesetBubbles = typesetBubbles,
+            translationResult = translationResult,
+            pageWidth = bitmap.width,
+            pageHeight = bitmap.height,
+            totalTimeMs = System.currentTimeMillis() - clock.startTime,
+            timeToFirstBubbleMs = firstBubbleAt?.let { it - clock.startTime },
+            stageTimesMs = clock.stageTimesMs,
+            bubbleBounds = detectedBounds,
+            reads = reads.all,
+            droppedReads = reads.dropped,
+            typesetMs = typesetNanos / 1_000_000
+        )
+
+        lastPageTotalMs = result.totalTimeMs
+        callback?.onComplete(result)
+        return result
     }
 
     fun release() {
