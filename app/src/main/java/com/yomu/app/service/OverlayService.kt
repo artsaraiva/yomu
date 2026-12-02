@@ -193,16 +193,7 @@ class OverlayService : Service() {
             return START_NOT_STICKY
         }
 
-        val notification = createNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                Constants.OVERLAY_NOTIFICATION_ID,
-                notification,
-                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
-        } else {
-            startForeground(Constants.OVERLAY_NOTIFICATION_ID, notification)
-        }
+        showReadingNotification()
 
         val data = intent?.getParcelableExtra<Intent>(EXTRA_MEDIA_PROJECTION_DATA)
         val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
@@ -287,6 +278,20 @@ class OverlayService : Service() {
         }
     }
 
+    /** Shows the reading notification, or updates it: startForeground needs no notification permission, which Yomu doesn't ask for. */
+    private fun showReadingNotification() {
+        val notification = createNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                Constants.OVERLAY_NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            )
+        } else {
+            startForeground(Constants.OVERLAY_NOTIFICATION_ID, notification)
+        }
+    }
+
     private fun createNotification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(this, Constants.OVERLAY_CHANNEL_ID)
@@ -356,7 +361,7 @@ class OverlayService : Service() {
         autoMode.on = on
         floatingButton?.setAutoMode(on)
         autoModeSwitch.update(on)
-        (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(Constants.OVERLAY_NOTIFICATION_ID, createNotification())
+        if (screenCaptureManager.isProjectionActive) showReadingNotification()
     }
 
     /**
