@@ -27,7 +27,8 @@ class AutoMode<F : SettledFrame>(
         }
 
     private var pending: Job? = null
-    private var lastStarted: PageFingerprint? = null
+    // A tap starts its page off the main thread.
+    @Volatile private var lastStarted: PageFingerprint? = null
 
     /** Reports a frame the screen just drew; the wait for it to settle starts over. */
     fun onFrame() {

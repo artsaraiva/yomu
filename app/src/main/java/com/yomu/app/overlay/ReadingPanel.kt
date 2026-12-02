@@ -31,6 +31,7 @@ class ReadingPanel(
     private val modelName: () -> String,
     private val languageSwitch: OverlayLanguageSwitch,
     private val recallSwitch: OverlayRecallSwitch,
+    private val autoModeSwitch: OverlayAutoModeSwitch,
     private val onFontSizeChanged: (Float) -> Unit,
     private val onThresholdChanged: (Float) -> Unit,
     private val hasLastPage: () -> Boolean,
@@ -119,6 +120,7 @@ class ReadingPanel(
         }
         languageSwitch.applyColors(colors)
         recallSwitch.applyColors(colors)
+        autoModeSwitch.applyColors(colors)
         refreshThreshold(colors)
     }
 
@@ -185,6 +187,7 @@ class ReadingPanel(
             }
         })
         addView(recallSwitch.createView())
+        addView(autoModeSwitch.createView())
         addView(row(topMargin = 8).apply {
             addView(textButton("Open Yomu") { remove(); onOpenAppRequested() })
             addView(View(context).apply { layoutParams = weighted() })

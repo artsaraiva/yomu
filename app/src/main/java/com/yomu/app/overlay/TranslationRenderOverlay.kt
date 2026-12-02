@@ -28,6 +28,9 @@ class TranslationRenderOverlay(
     }
 
     private var overlayView: FrameLayout? = null
+
+    /** True while a page, or the OCR pass before it, is drawn over the screen. */
+    val isShowing: Boolean get() = overlayView != null
     private var pageWidth: Int = 0
     private var pageHeight: Int = 0
     private var bubbleStates: List<OverlayBubbleState> = emptyList()
