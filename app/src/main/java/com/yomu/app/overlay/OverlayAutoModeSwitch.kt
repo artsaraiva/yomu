@@ -11,12 +11,12 @@ import com.yomu.app.ui.theme.YomuColors
 
 /**
  * The reading panel's auto mode row (#573): the same switch as Settings → Reading, over the same stored value, with
- * what it does under it. [onServer] is read each time the panel opens; [onFlipped] is called for the reader's taps
+ * what it does under it. [translatesOnServer] is read each time the panel opens; [onFlipped] is called for the reader's taps
  * alone, and [update] shows a value stored elsewhere without reporting it.
  */
 class OverlayAutoModeSwitch(
     private val context: Context,
-    private val onServer: () -> Boolean,
+    private val translatesOnServer: () -> Boolean,
     private val onFlipped: (Boolean) -> Unit
 ) {
     private var label: TextView? = null
@@ -47,7 +47,7 @@ class OverlayAutoModeSwitch(
             })
         })
         addView(TextView(context).apply {
-            text = AutoModeStore.description(onServer())
+            text = AutoModeStore.description(translatesOnServer())
             textSize = 13f
             description = this
         })

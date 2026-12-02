@@ -35,7 +35,7 @@ class ReadingPanelTest {
     private val recallSwitch = OverlayRecallSwitch(RuntimeEnvironment.getApplication()) { recallChanges += it }
     private val autoModeChanges = mutableListOf<Boolean>()
     private var onServer = false
-    private val autoModeSwitch = OverlayAutoModeSwitch(RuntimeEnvironment.getApplication(), onServer = { onServer }) { autoModeChanges += it }
+    private val autoModeSwitch = OverlayAutoModeSwitch(RuntimeEnvironment.getApplication(), translatesOnServer = { onServer }) { autoModeChanges += it }
     private var hasLastPage = false
     private var translateAgainRequests = 0
     private val fontSizes = mutableListOf<Float>()

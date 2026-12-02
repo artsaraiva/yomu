@@ -41,6 +41,9 @@ class TranslationPipeline(
 
     companion object {
         private const val TAG = "TranslationPipeline"
+
+        /** The error a page with no bubbles ends with; auto mode does not count it as a failure (#573). */
+        const val NO_BUBBLES_FOUND = "No speech bubbles found on this page"
     }
 
     enum class Stage {
@@ -166,7 +169,7 @@ class TranslationPipeline(
             callback?.onStageProgress(Stage.BUBBLE_DETECTION, 0.2f)
 
             if (bubbles.isEmpty()) {
-                callback?.onError(Stage.BUBBLE_DETECTION, "No speech bubbles found on this page")
+                callback?.onError(Stage.BUBBLE_DETECTION, NO_BUBBLES_FOUND)
                 currentStage = Stage.ERROR
                 return null
             }

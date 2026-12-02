@@ -3,6 +3,7 @@ package com.yomu.app.service
 import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.Translator
 import com.yomu.pipeline.PipelineResult
+import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.readerFailure
 import com.yomu.pipeline.translation.untranslatedNotice
 
@@ -10,9 +11,21 @@ import com.yomu.pipeline.translation.untranslatedNotice
  * How a finished page ends on screen: [shown] is the page to draw, or null when there is none worth drawing;
  * [failure] is the reader's message for its error, or null when there is none; [statusLine] is the text left
  * on the status line, or null when nothing needs saying; [action] is what tapping the status line does, or null when
- * the line is not for tapping.
+ * the line is not for tapping; [switchesAutoModeOff] is whether the page switches auto mode off (#573).
  */
-internal data class PageEnd(val shown: PipelineResult?, val failure: String?, val statusLine: String?, val action: ReaderAction? = null)
+internal data class PageEnd(
+    val shown: PipelineResult?,
+    val failure: String?,
+    val statusLine: String?,
+    val action: ReaderAction? = null,
+    val switchesAutoModeOff: Boolean = false
+)
+
+/**
+ * How a page that stopped before the pipeline gave a result ends: [statusLine] is what the status line says, or null
+ * when nothing needs saying; [switchesAutoModeOff] is whether the page switches auto mode off.
+ */
+internal data class StoppedPage(val statusLine: String?, val switchesAutoModeOff: Boolean)
 
 /**
  * How [result] ends on screen. Its failure is the message [translator], the translator that took the page, gives
@@ -35,5 +48,16 @@ internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeO
         listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote()).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action
-    return PageEnd(shown, failure, action?.let { "$statusLine\n${it.label}" } ?: statusLine, action)
+    return PageEnd(shown, failure, action?.let { "$statusLine\n${it.label}" } ?: statusLine, action, failure != null && autoModeOn)
+}
+
+/**
+ * How a page stopped by [reason] ends. A page that began with [autoModeOn] switches auto mode off, which the line
+ * says (#573), unless it found no bubbles: auto mode reacts to any screen that settles, so that is no failure, and a
+ * page auto mode started, [byAutoMode], then draws nothing. A page the reader tapped says so as it always has.
+ */
+internal fun stoppedPage(reason: String, autoModeOn: Boolean, byAutoMode: Boolean): StoppedPage {
+    if (reason == TranslationPipeline.NO_BUBBLES_FOUND) return StoppedPage("Failed: $reason".takeUnless { byAutoMode }, switchesAutoModeOff = false)
+    val line = listOfNotNull("Failed: $reason", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
+    return StoppedPage(line, switchesAutoModeOff = autoModeOn)
 }

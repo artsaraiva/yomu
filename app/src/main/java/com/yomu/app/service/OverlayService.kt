@@ -113,8 +113,11 @@ class OverlayService : Service() {
 
     private var translationJob: Job? = null
 
+    private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
+
+    // A settled screen's newest frame is current, so auto mode does not wait for a fresh one.
     private val autoMode by lazy {
-        AutoMode(mainScope, screenIsBare = ::screenIsBare, capture = ::captureSettledPage) { page ->
+        AutoMode(mainScope, screenIsBare = ::screenIsBare, capture = { capturePage(fresh = false) }) { page ->
             Log.i(TAG, "Auto mode translates a new page")
             startTranslation(settled = page)
         }
@@ -182,7 +185,7 @@ class OverlayService : Service() {
         )
         translationPipeline.confidenceThreshold = DetectionThresholdStore(sharedPreferences).load()
         pageRecall.enabled = PageRecallStore(sharedPreferences).load()
-        autoMode.on = AutoModeStore(sharedPreferences).load()
+        autoMode.on = autoModeStore.load()
         screenCaptureManager.onFrame = autoMode::onFrame
     }
 
@@ -301,7 +304,7 @@ class OverlayService : Service() {
         return builder
             .setContentTitle("Yomu")
             .setContentText(
-                if (AutoModeStore(sharedPreferences).load()) "Auto mode is on: pages translate as you turn them"
+                if (autoModeStore.load()) "Auto mode is on: pages translate as you turn them"
                 else "Reading is on. Tap 読 on a page to translate it."
             )
             .setSmallIcon(android.R.drawable.ic_menu_edit)
@@ -328,7 +331,7 @@ class OverlayService : Service() {
             onLongPress = { showReadingPanel() },
             onPress = ::removeReadingPanel
         )
-        floatingButton?.setAutoMode(AutoModeStore(sharedPreferences).load())
+        floatingButton?.setAutoMode(autoModeStore.load())
     }
 
     private fun removeFloatingButton() {
@@ -350,14 +353,14 @@ class OverlayService : Service() {
 
     // Likewise the listener applies auto mode, whichever switch the reader flips.
     private val autoModeSwitch by lazy {
-        OverlayAutoModeSwitch(this, onServer = { translatorChoice.forPage().translator == Translator.NETWORK_ID }) {
-            AutoModeStore(sharedPreferences).save(it)
+        OverlayAutoModeSwitch(this, translatesOnServer = { translatorChoice.forPage().translator == Translator.NETWORK_ID }) {
+            autoModeStore.save(it)
         }
     }
 
     /** Applies the stored auto mode switch to the watcher, the floating button's mark, the panel and the notification. */
     private fun applyAutoMode() {
-        val on = AutoModeStore(sharedPreferences).load()
+        val on = autoModeStore.load()
         autoMode.on = on
         floatingButton?.setAutoMode(on)
         autoModeSwitch.update(on)
@@ -375,9 +378,6 @@ class OverlayService : Service() {
     private fun yomuScreenInFront(): Boolean = ActivityManager.RunningAppProcessInfo()
         .also(ActivityManager::getMyMemoryState)
         .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-
-    /** The page on screen once it has settled: the newest frame is current, so there is no wait for a fresh one. */
-    private suspend fun captureSettledPage(): CapturedPage? = capturePage(fresh = false)
 
     private fun showReadingPanel() {
         val thresholdStore = DetectionThresholdStore(sharedPreferences)
@@ -406,7 +406,7 @@ class OverlayService : Service() {
         )
         panel.updateThreshold(thresholdStore.load())
         recallSwitch.update(PageRecallStore(sharedPreferences).load())
-        autoModeSwitch.update(AutoModeStore(sharedPreferences).load())
+        autoModeSwitch.update(autoModeStore.load())
         panel.show(buttonPositionX)
     }
 
@@ -491,22 +491,23 @@ class OverlayService : Service() {
         translationJob = scope.launch {
             val job = coroutineContext.job
             // A failed page switches auto mode off, so it says so whenever the page began with it on.
-            val autoModeOn = AutoModeStore(sharedPreferences).load()
+            val autoModeOn = autoModeStore.load()
+            val byAutoMode = settled != null
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn)
+                failTranslation(job, stoppedPage("Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn, byAutoMode))
                 return@launch
             }
 
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, "Screen sharing stopped. Stop and start reading again.", autoModeOn)
+                failTranslation(job, stoppedPage("Screen sharing stopped. Stop and start reading again.", autoModeOn, byAutoMode))
                 return@launch
             }
 
             val page = settled ?: capturePage(fresh = true)
             if (page == null) {
-                failTranslation(job, "Couldn't capture the screen. Try again.", autoModeOn)
+                failTranslation(job, stoppedPage("Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
                 return@launch
             }
             val (bitmap, ignored, fingerprint) = page
@@ -542,7 +543,7 @@ class OverlayService : Service() {
                 /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
                 override fun onError(stage: TranslationPipeline.Stage, message: String) {
                     Log.e(TAG, "Pipeline error stage=$stage message=$message")
-                    showFailure(job, message, autoModeOn)
+                    showFailure(job, stoppedPage(message, autoModeOn, byAutoMode))
                 }
 
                 /** Logs the completed page’s bubble count and timing. */
@@ -581,7 +582,7 @@ class OverlayService : Service() {
             )
             if (result != null) lastPage = PageRecord(bitmap, result, settings, recalled = false)
             val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn)
-            if (end.failure != null && autoModeOn) AutoModeStore(sharedPreferences).save(false)
+            if (end.switchesAutoModeOff) autoModeStore.save(false)
             val shown = end.shown
             if (shown != null && shown.translationResult.translations.isNotEmpty()) {
                 savePage(shown)
@@ -713,9 +714,9 @@ class OverlayService : Service() {
         )
     }
 
-    private suspend fun failTranslation(job: Job, reason: String, autoModeOn: Boolean) {
-        Log.e(TAG, reason)
-        showFailure(job, reason, autoModeOn)
+    private suspend fun failTranslation(job: Job, stopped: StoppedPage) {
+        Log.e(TAG, stopped.statusLine.orEmpty())
+        showFailure(job, stopped)
         withContext(Dispatchers.Main) {
             delay(1500)
             statusOverlay.remove()
@@ -732,16 +733,13 @@ class OverlayService : Service() {
             .apply()
     }
 
-    /**
-     * Ends the progress capsule and puts [reason] on the status line, unless the reader already cancelled [job]. A page
-     * that began with [autoModeOn] switches auto mode off, which the line says (#573).
-     */
-    private fun showFailure(job: Job, reason: String, autoModeOn: Boolean) {
+    /** Ends the progress capsule and shows how the [stopped] page ends, unless the reader already cancelled [job]. */
+    private fun showFailure(job: Job, stopped: StoppedPage) {
         mainScope.launch {
             if (job.isActive) {
                 floatingButtonOverlay.hideProgress()
-                if (autoModeOn) AutoModeStore(sharedPreferences).save(false)
-                statusOverlay.showOrUpdate(listOfNotNull("Failed: $reason", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n"))
+                if (stopped.switchesAutoModeOff) autoModeStore.save(false)
+                stopped.statusLine?.let(statusOverlay::showOrUpdate)
             }
         }
     }
