@@ -2,13 +2,18 @@
 """Translates one page through the overlay on a phone or emulator and pulls its page report (#379).
 
 Usage:
-  scripts/page-report.py <page> <out-dir>
+  scripts/page-report.py [--region L,T,R,B] <page> <out-dir>
   scripts/page-report.py --compare <report-dir> <report-dir>
 
 <page> is a .jpg path, or the file name of a page already on the device; a path that is not on the
 device yet is pushed to /sdcard/Pictures. The page opens in Google Photos as Photos last showed it,
 so show or hide its toolbar first to match what you are testing. Reading must be on, sharing the
 entire screen.
+
+--region translates only that box of the screen, in capture pixels, as a region (#575): the script
+opens the reading panel, taps "Translate part of the screen" and drags the box. Capture pixels are
+screen pixels unless the capture is scaled. Start the box clear of the left and right edges: a drag
+that starts in the system's back-gesture strip goes to the system, not to the box.
 
 <out-dir> gets the unzipped report (capture.png, page.json, reply.txt) and done.png, a screenshot of
 the drawn page. --compare pairs the bubbles of two pulled reports by position, since bubble ids
@@ -29,6 +34,8 @@ from pathlib import Path
 APP = "com.yomu.app"
 PHOTOS = "com.google.android.apps.photos"
 REPORT_BUTTON = "Report page"
+REGION_BUTTON = "Translate part of the screen"
+BOX_HINT = "Drag a box over the text \u00b7 Tap to cancel"
 # Any error the service logs ends the page without a report; the two successes are a run and a recall.
 PAGE_ENDED = re.compile(r"Pipeline complete|Page recall hit=true| E OverlayService")
 PAGE_TIMEOUT_S = 300
@@ -117,7 +124,24 @@ def reports() -> list[str]:
     return adb("shell", f"run-as {APP} sh -c 'ls cache/reports 2>/dev/null || true'").split()
 
 
-def translate(page: str, out: Path) -> None:
+def draw_region(button: tuple[int, int], region: tuple[int, int, int, int]) -> None:
+    """Opens the reading panel, taps the region row, and drags the box once the box layer is up."""
+    adb("shell", f"input swipe {button[0]} {button[1]} {button[0]} {button[1]} 1500")
+    time.sleep(1)
+    row = node_centre("text", REGION_BUTTON) or fail("the reading panel never showed the region row")
+    adb("shell", f"input tap {row[0]} {row[1]}")
+    # The layer shows only once the frame it is drawn over is captured.
+    for _ in range(10):
+        time.sleep(1)
+        if node_centre("content-desc", BOX_HINT):
+            break
+    else:
+        fail("the box layer never showed")
+    left, top, right, bottom = region
+    adb("shell", f"input swipe {left} {top} {right} {bottom} 600")
+
+
+def translate(page: str, out: Path, region: tuple[int, int, int, int] | None = None) -> None:
     page_id = page_on_device(page)
     adb("shell", f"am force-stop {PHOTOS}")
     adb("shell", f"am start -a android.intent.action.VIEW -d content://media/external/images/media/{page_id} -p {PHOTOS}")
@@ -127,7 +151,10 @@ def translate(page: str, out: Path) -> None:
     clear_overlay((x, y))
     # logcat -T takes the device's own clock in this format, not an epoch.
     since = adb("shell", "date '+%m-%d %H:%M:%S.000'").strip()
-    adb("shell", f"input tap {x} {y}")
+    if region:
+        draw_region((x, y), region)
+    else:
+        adb("shell", f"input tap {x} {y}")
     deadline = time.time() + PAGE_TIMEOUT_S
     ended = []
     while not ended:
@@ -216,6 +243,9 @@ def bounds(bubble: dict) -> str:
 
 def print_bubbles(page: dict) -> None:
     print(f"recalled={page['recalled']} bubbles={len(page['bubbles'])}")
+    # Reports from before #575 have no boxes.
+    for box in page.get("boxes", []):
+        print(f"box {bounds(box)} found={box['found']}")
     for bubble in page["bubbles"]:
         print(f"{bounds(bubble):24} {describe(bubble)}")
 
@@ -247,10 +277,16 @@ def compare(first: Path, second: Path) -> None:
 
 
 def main(args: list[str]) -> None:
-    if len(args) == 3 and args[0] == "--compare":
+    region = None
+    if len(args) > 1 and args[0] == "--region":
+        if not re.fullmatch(r"\d+,\d+,\d+,\d+", args[1]):
+            sys.exit(__doc__)
+        left, top, right, bottom = (int(v) for v in args[1].split(","))
+        region, args = (left, top, right, bottom), args[2:]
+    if len(args) == 3 and args[0] == "--compare" and region is None:
         compare(Path(args[1]), Path(args[2]))
     elif len(args) == 2 and not args[0].startswith("-"):
-        translate(args[0], Path(args[1]))
+        translate(args[0], Path(args[1]), region)
     else:
         sys.exit(__doc__)
 
