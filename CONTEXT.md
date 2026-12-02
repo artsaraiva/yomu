@@ -1,6 +1,6 @@
 # Yomu
 
-Manga translation for Android, on the device by default. A page is captured on manual trigger, its speech bubbles are detected and read on the phone, and the text is translated there too, unless the reader points Yomu at their own server.
+Manga translation for Android, on the device by default. A page is captured when the reader taps the floating button, or once the screen settles on a new page in [[auto mode]]; its speech bubbles are detected and read on the phone, and the text is translated there too, unless the reader points Yomu at their own server.
 
 ## Language
 
@@ -73,6 +73,10 @@ The previous page's source/translation pairs, carried into the next page's promp
 _Avoid_: history, memory, conversation history
 
 ### Reading
+
+**Auto mode**:
+A reading mode the reader switches on in which the page the screen settles on is captured and translated with no tap. It reacts only to what is on screen, and never to a page it already started.
+_Avoid_: auto-translate, continuous mode, hands-free mode
 
 **Page recall**:
 Showing an already translated page again, instantly, when the reader captures the same page in the same overlay session with the same [[translator]], [[deliverable]], server model (for the [[network translator]]), [[target language]] and every other setting that shapes the result. Keyed on a fingerprint of the captured frame, with the status bar and the floating button left out, never on source lines.
