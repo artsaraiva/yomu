@@ -14,7 +14,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoModeTest {
 
-    private class Frame(val name: String, override val fingerprint: PageFingerprint) : SettledFrame
+    private class Frame(val name: String, val fingerprint: PageFingerprint)
 
     private val scope = TestScope()
     private var screen = frame("page 1", page(1))
@@ -23,8 +23,8 @@ class AutoModeTest {
     private val autoMode = AutoMode(
         scope = scope,
         screenIsBare = { bare },
-        capture = { screen },
-        translate = { translated += it.name }
+        fingerprint = { screen.fingerprint },
+        translate = { translated += screen.name }
     ).apply { on = true }
 
     @Test

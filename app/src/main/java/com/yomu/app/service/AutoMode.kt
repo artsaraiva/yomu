@@ -5,20 +5,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** A frame auto mode captured once the screen settled. */
-interface SettledFrame {
-    val fingerprint: PageFingerprint
-}
-
 /**
- * Auto mode (#573): while [on], the page the screen settles on is handed to [translate] with no tap. The screen
- * has settled once no frame has been drawn for [QUIET_MS].
+ * Auto mode (#573): while [on], the page the screen settles on is translated with no tap. The screen has settled once
+ * no frame has been drawn for [QUIET_MS]; [fingerprint] then reads the frame in front, and [translate] runs only when
+ * that is a new page, so a screen redrawn without a new page, such as by a ticking clock, costs one fingerprint.
  */
-class AutoMode<F : SettledFrame>(
+class AutoMode(
     private val scope: CoroutineScope,
     private val screenIsBare: () -> Boolean,
-    private val capture: suspend () -> F?,
-    private val translate: (F) -> Unit
+    private val fingerprint: () -> PageFingerprint?,
+    private val translate: () -> Unit
 ) {
     var on = false
         set(value) {
@@ -37,10 +33,10 @@ class AutoMode<F : SettledFrame>(
         pending = scope.launch {
             delay(QUIET_MS)
             if (!screenIsBare()) return@launch
-            val frame = capture() ?: return@launch
-            if (lastStarted?.let { frame.fingerprint.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
-            started(frame.fingerprint)
-            translate(frame)
+            val page = fingerprint() ?: return@launch
+            if (lastStarted?.let { page.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
+            started(page)
+            translate()
         }
     }
 

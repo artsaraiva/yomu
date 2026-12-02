@@ -134,6 +134,17 @@ class ScreenCaptureManager @Inject constructor(
         onFrame?.invoke()
     }
 
+    /**
+     * Hands [read] the newest frame's pixels where they lie, with no copy, and returns its answer, or null while no
+     * frame is held. Call it on the main thread, where the frame is replaced, and keep nothing of the pixels: auto mode
+     * checks every settled screen this way, and copies a frame only once it shows a new page (#573).
+     */
+    fun <T> readNewest(read: (FramePixels) -> T): T? {
+        val image = latest ?: return null
+        val plane = image.planes[0]
+        return read(RgbaPlane(image.width, image.height, plane.buffer, plane.rowStride, plane.pixelStride))
+    }
+
     private fun dropLatest() {
         latest?.close()
         latest = null

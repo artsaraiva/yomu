@@ -115,11 +115,10 @@ class OverlayService : Service() {
 
     private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
 
-    // A settled screen's newest frame is current, so auto mode does not wait for a fresh one.
     private val autoMode by lazy {
-        AutoMode(mainScope, screenIsBare = ::screenIsBare, capture = { capturePage(fresh = false) }) { page ->
+        AutoMode(mainScope, screenIsBare = ::screenIsBare, fingerprint = ::fingerprintNewestFrame) {
             Log.i(TAG, "Auto mode translates a new page")
-            startTranslation(settled = page)
+            startTranslation(byAutoMode = true)
         }
     }
 
@@ -140,6 +139,7 @@ class OverlayService : Service() {
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
         private const val FAILURE_NOTICE_MS = 4_000L
+        private const val NANOS_PER_MICRO = 1_000L
 
         fun start(context: Context) {
             val intent = Intent(context, OverlayService::class.java)
@@ -374,6 +374,13 @@ class OverlayService : Service() {
     private fun screenIsBare(): Boolean =
         readingPanel?.isShowing != true && !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
 
+    /** Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen. */
+    private fun fingerprintNewestFrame(): PageFingerprint? {
+        val start = System.nanoTime()
+        return screenCaptureManager.readNewest { PageFingerprint.of(it, ignoredRegions(it.width)) }
+            .also { Log.d(TAG, "Settled check us=${(System.nanoTime() - start) / NANOS_PER_MICRO}") }
+    }
+
     /** A Yomu screen in front puts the process at the top importance, which the overlay windows alone never do. */
     private fun yomuScreenInFront(): Boolean = ActivityManager.RunningAppProcessInfo()
         .also(ActivityManager::getMyMemoryState)
@@ -479,10 +486,10 @@ class OverlayService : Service() {
      * Starts a capture unless a translation is active, streams previews to the main thread, and saves successful results.
      * A page already translated this session with the same settings is shown at once, with no pipeline run or history row,
      * unless [recall] is false: "Translate again" (#402) runs the pipeline, and its result replaces the remembered page.
-     * Late preview updates are ignored after cancellation so they cannot restore a cleared overlay. Auto mode hands in
-     * the [settled] page it already captured.
+     * Late preview updates are ignored after cancellation so they cannot restore a cleared overlay. A page started
+     * [byAutoMode] is the newest frame, since the screen has just settled on it.
      */
-    private fun startTranslation(recall: Boolean = true, settled: CapturedPage? = null) {
+    private fun startTranslation(recall: Boolean = true, byAutoMode: Boolean = false) {
         // A cancelled job is no longer active; the new one queues behind it on the pipeline's lock.
         if (translationJob?.isActive == true) return
         removeReadingPanel()
@@ -492,7 +499,6 @@ class OverlayService : Service() {
             val job = coroutineContext.job
             // A failed page switches auto mode off, so it says so whenever the page began with it on.
             val autoModeOn = autoModeStore.load()
-            val byAutoMode = settled != null
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
                 failTranslation(job, stoppedPage("Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn, byAutoMode))
@@ -505,7 +511,7 @@ class OverlayService : Service() {
                 return@launch
             }
 
-            val page = settled ?: capturePage(fresh = true)
+            val page = capturePage(fresh = !byAutoMode)
             if (page == null) {
                 failTranslation(job, stoppedPage("Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
                 return@launch
