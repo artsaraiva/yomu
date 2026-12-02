@@ -14,9 +14,15 @@ import java.util.zip.ZipOutputStream
 
 /**
  * The page the overlay last showed, in memory only, so the reader can report it. A recalled page
- * carries the result it recalled, with the capture that recalled it.
+ * carries the result it recalled, with the capture that recalled it. A region carries its box in [boxes].
  */
-class PageRecord(val capture: Bitmap, val page: PipelineResult, val settings: PageSettings, val recalled: Boolean)
+class PageRecord(
+    val capture: Bitmap,
+    val page: PipelineResult,
+    val settings: PageSettings,
+    val recalled: Boolean,
+    val boxes: List<PageBox> = emptyList()
+)
 
 /**
  * Writes [record]'s report as one zip in app cache, deleting any earlier one, and returns the share
@@ -30,7 +36,7 @@ fun Context.pageReportShareIntent(record: PageRecord): Intent {
     )
     val zip = nextReportFile(File(cacheDir, "reports"), System.currentTimeMillis())
     ZipOutputStream(zip.outputStream()).use { out ->
-        pageReportFiles(png, record.page, record.settings, record.recalled, origin).forEach { (name, bytes) ->
+        pageReportFiles(png, record.page, record.settings, record.recalled, origin, record.boxes).forEach { (name, bytes) ->
             out.putNextEntry(ZipEntry(name))
             out.write(bytes)
             out.closeEntry()

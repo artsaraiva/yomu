@@ -11,6 +11,7 @@ import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.TranslationPipeline.Stage
 import com.yomu.pipeline.bubble.BalloonShape
+import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.TranslatedBubble
 import com.yomu.pipeline.translation.TranslationResult
@@ -74,8 +75,8 @@ class PageReportTest {
         rawResponse = "[0] Hello\n[1] Goodbye"
     )
 
-    private fun report(page: PipelineResult, recalled: Boolean = false) =
-        pageReportFiles(capture, page, settings, recalled, origin)
+    private fun report(page: PipelineResult, recalled: Boolean = false, boxes: List<PageBox> = emptyList()) =
+        pageReportFiles(capture, page, settings, recalled, origin, boxes)
 
     private fun json(files: Map<String, ByteArray>): JsonObject =
         JsonParser().parse(String(files.getValue("page.json"))).asJsonObject
@@ -313,5 +314,36 @@ class PageReportTest {
         assertEquals("Hello", recorded.bubble(0)["translation"].asString)
         assertEquals(9_000L, recorded.getAsJsonObject("timings")["totalMs"].asLong)
         assertEquals("[0] Hello\n[1] Goodbye", String(files.getValue("reply.txt")))
+    }
+
+    @Test
+    fun `a region page lists its box with its bounds, how it was found and its timings, and marks each bubble with it`() {
+        val box = PageBox(floatArrayOf(0f, 10f, 500f, 300f), RegionFound.DETECTED, twoBubblePage)
+
+        val files = report(twoBubblePage, boxes = listOf(box))
+        val recorded = json(files)
+        val listed = recorded.getAsJsonArray("boxes").single().asJsonObject
+
+        assertEquals(listOf(0f, 10f, 500f, 300f), listed.getAsJsonArray("bounds").map { it.asFloat })
+        assertEquals("detected", listed["found"].asString)
+        assertEquals(recorded.getAsJsonObject("timings"), listed.getAsJsonObject("timings"))
+        assertEquals(listOf(0, 0), recorded.getAsJsonArray("bubbles").map { it.asJsonObject["box"].asInt })
+        assertEquals("[0] Hello\n[1] Goodbye", String(files.getValue("reply.txt")))
+    }
+
+    /** A box read as one bubble is a bubble the detector missed. */
+    @Test
+    fun `a region read as one bubble says its box fell back`() {
+        val box = PageBox(floatArrayOf(0f, 10f, 500f, 300f), RegionFound.FALLBACK, twoBubblePage)
+
+        assertEquals("fallback", json(report(twoBubblePage, boxes = listOf(box))).getAsJsonArray("boxes").single().asJsonObject["found"].asString)
+    }
+
+    @Test
+    fun `a full-screen page lists no boxes and marks no bubble with one`() {
+        val recorded = json(report(twoBubblePage))
+
+        assertEquals(0, recorded.getAsJsonArray("boxes").size())
+        assertTrue(recorded.getAsJsonArray("bubbles").none { it.asJsonObject.has("box") })
     }
 }
