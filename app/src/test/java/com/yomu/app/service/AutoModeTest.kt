@@ -94,6 +94,16 @@ class AutoModeTest {
         assertEquals(emptyList<String>(), translated)
     }
 
+    /** A drawn page, the reading panel or a running page covers the screen, so a frame then shows Yomu's own drawing. */
+    @Test
+    fun `nothing is translated while Yomu covers the screen`() {
+        bare = false
+
+        settle()
+
+        assertEquals(emptyList<String>(), translated)
+    }
+
     /** Has the screen draw [frame] and then stay still long enough to settle. */
     private fun settle(frame: Frame = screen) {
         screen = frame

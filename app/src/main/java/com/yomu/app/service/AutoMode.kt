@@ -35,6 +35,7 @@ class AutoMode<F : SettledFrame>(
         if (!on) return
         pending = scope.launch {
             delay(QUIET_MS)
+            if (!screenIsBare()) return@launch
             val frame = capture() ?: return@launch
             if (lastStarted?.let { frame.fingerprint.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
             lastStarted = frame.fingerprint
