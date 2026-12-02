@@ -31,7 +31,7 @@ class AutoMode<F : SettledFrame>(
         pending = scope.launch {
             delay(QUIET_MS)
             val frame = capture() ?: return@launch
-            if (lastStarted?.matches(frame.fingerprint) == true) return@launch
+            if (lastStarted?.let { frame.fingerprint.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
             lastStarted = frame.fingerprint
             translate(frame)
         }
@@ -39,5 +39,6 @@ class AutoMode<F : SettledFrame>(
 
     private companion object {
         const val QUIET_MS = 500L
+        const val NEW_PAGE_SHARE = 0.25f
     }
 }

@@ -22,6 +22,17 @@ class PageFingerprint private constructor(
             cells[cell] == IGNORED || other.cells[cell] == IGNORED || abs(cells[cell] - other.cells[cell]) <= TOLERANCE
         }
 
+    /**
+     * The share, 0 to 1, of the cells neither frame ignores that differ by more than 4/255; 1 for frames of different
+     * dimensions, or with no cell both kept, since nothing then says they show the same page.
+     */
+    fun changedShare(other: PageFingerprint): Float {
+        if (width != other.width || height != other.height) return 1f
+        val compared = cells.indices.filter { cells[it] != IGNORED && other.cells[it] != IGNORED }
+        if (compared.isEmpty()) return 1f
+        return compared.count { abs(cells[it] - other.cells[it]) > TOLERANCE }.toFloat() / compared.size
+    }
+
     companion object {
         private const val GRID = 32
         private const val TOLERANCE = 4

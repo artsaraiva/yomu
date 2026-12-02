@@ -57,6 +57,16 @@ class AutoModeTest {
         assertEquals(listOf("page 1"), translated)
     }
 
+    /** A gallery's toolbars changed 19% of the cells over real pages, a page turn 58–65%. */
+    @Test
+    fun `a toolbar shown over the page is not a new page`() {
+        settle()
+
+        settle(frame("page 1 with toolbars", withToolbars(page(1))))
+
+        assertEquals(listOf("page 1"), translated)
+    }
+
     /** Has the screen draw [frame] and then stay still long enough to settle. */
     private fun settle(frame: Frame = screen) {
         screen = frame
@@ -71,6 +81,11 @@ class AutoModeTest {
         val x = index % WIDTH
         val y = index / WIDTH
         gray(if (y in ART_TOP until ART_BOTTOM) (x * (3 + number) + y * (5 + 2 * number) + number * 37) % 200 else 0)
+    }
+
+    /** A dark bar under the status bar and a taller one at the bottom, as a gallery shows over the black around a page. */
+    private fun withToolbars(pixels: IntArray): IntArray = pixels.copyOf().also { frame ->
+        for (y in (6 until 22) + (214 until HEIGHT)) for (x in 0 until WIDTH) frame[y * WIDTH + x] = gray(32)
     }
 
     /** Encodes a grayscale level as an opaque ARGB pixel. */
