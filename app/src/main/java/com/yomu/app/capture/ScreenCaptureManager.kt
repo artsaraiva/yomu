@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
@@ -38,6 +39,13 @@ class ScreenCaptureManager @Inject constructor(
     private var projectionManager: MediaProjectionManager? = null
 
     private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** The newest frame the screen drew, held open so a still screen can still be captured (#402). */
+    private var latest: Image? = null
+    private var framesDrawn = 0L
+
+    /** Called on the main thread for every frame the screen draws; nothing runs while the screen is still (#573). */
+    var onFrame: (() -> Unit)? = null
 
     var isProjectionActive: Boolean = false
         private set
@@ -103,6 +111,7 @@ class ScreenCaptureManager @Inject constructor(
         // The system fits the mirrored screen into the surface the display holds when it is resized.
         display.surface = reader.surface
         display.resize(size.width, size.height, densityDpi)
+        dropLatest()
         oldReader.close()
         imageReader = reader
         Log.i(TAG, "capture now ${size.width}x${size.height} to match the display")
@@ -110,110 +119,94 @@ class ScreenCaptureManager @Inject constructor(
     }
 
     private fun newReader(width: Int, height: Int): ImageReader =
-        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, READER_MAX_IMAGES)
+        ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, READER_MAX_IMAGES).apply {
+            setOnImageAvailableListener(::keepNewest, mainHandler)
+        }
+
+    /** Holds the frame just drawn in place of the one before, so the reader keeps taking frames, and reports it. */
+    private fun keepNewest(reader: ImageReader) {
+        // One frame is held, so this takes the next of at most one more, and never fails for having too many.
+        val image = runCatching { reader.acquireLatestImage() }.getOrNull() ?: return
+        latest?.close()
+        latest = image
+        framesDrawn++
+        onFrame?.invoke()
+    }
+
+    private fun dropLatest() {
+        latest?.close()
+        latest = null
+    }
 
     /**
-     * Hands [onBitmapReady] a frame drawn after this call. The reader still holds the newest frame from before
-     * it, which can show an overlay removed just now, such as the reading panel closed by "Translate again" (#402).
-     * If nothing is drawn within [FRESH_FRAME_WAIT_MS] the screen has not changed, so that frame is current.
+     * Hands [onBitmapReady] a frame drawn after this call when [fresh], else the newest frame at once. The newest
+     * frame from before the call can show an overlay removed just now, such as the reading panel closed by
+     * "Translate again" (#402). If nothing is drawn within [FRESH_FRAME_WAIT_MS] the screen has not changed, so that
+     * frame is current. Auto mode asks for a frame once the screen has been still, so the newest one is current.
      */
-    fun captureScreen(onBitmapReady: (Bitmap?) -> Unit) {
-        val reader = imageReader
-        if (!isProjectionActive || reader == null) {
+    fun captureScreen(fresh: Boolean = true, onBitmapReady: (Bitmap?) -> Unit) {
+        if (!isProjectionActive || imageReader == null) {
             Log.i(TAG, "capture projectionActive=$isProjectionActive attempts=0 gotFrame=false width=0 height=0 timeoutFired=false")
             onBitmapReady(null)
             return
         }
 
         var attempts = 0
-        var finished = false
-        var queued: Bitmap? = null
         val startTimeMs = System.currentTimeMillis()
-        val timeoutRunnable = Runnable {
-            if (finished) return@Runnable
-            finished = true
-            Log.i(TAG, "capture projectionActive=$isProjectionActive attempts=$attempts gotFrame=false width=0 height=0 timeoutFired=true")
-            onBitmapReady(null)
-        }
+        val framesBefore = framesDrawn
 
-        fun finish(bitmap: Bitmap?, gotFrame: Boolean, width: Int, height: Int, timeoutFired: Boolean) {
-            if (finished) return
-            finished = true
-            mainHandler.removeCallbacks(timeoutRunnable)
+        fun finish(bitmap: Bitmap?, timeoutFired: Boolean) {
             Log.i(
                 TAG,
-                "capture projectionActive=$isProjectionActive attempts=$attempts gotFrame=$gotFrame width=$width height=$height timeoutFired=$timeoutFired"
+                "capture projectionActive=$isProjectionActive attempts=$attempts gotFrame=${bitmap != null} " +
+                    "width=${bitmap?.width ?: 0} height=${bitmap?.height ?: 0} timeoutFired=$timeoutFired"
             )
             onBitmapReady(bitmap)
         }
 
         val pollRunnable = object : Runnable {
             override fun run() {
-                if (finished) return
                 attempts += 1
                 if (!isProjectionActive) {
-                    finish(bitmap = null, gotFrame = false, width = 0, height = 0, timeoutFired = false)
+                    finish(bitmap = null, timeoutFired = false)
                     return
                 }
-                val bitmap = acquireBitmap(reader)
-                if (bitmap != null) {
-                    queued?.recycle()
-                    finish(bitmap = bitmap, gotFrame = true, width = bitmap.width, height = bitmap.height, timeoutFired = false)
-                    return
-                }
+                val frame = latest
                 val elapsedMs = System.currentTimeMillis() - startTimeMs
-                val unchanged = queued
-                if (unchanged != null && elapsedMs >= FRESH_FRAME_WAIT_MS) {
-                    Log.i(TAG, "capture screen unchanged, using the frame queued before the request")
-                    finish(bitmap = unchanged, gotFrame = true, width = unchanged.width, height = unchanged.height, timeoutFired = false)
-                    return
+                when {
+                    frame != null && (!fresh || framesDrawn > framesBefore) -> finish(toBitmap(frame), timeoutFired = false)
+                    frame != null && elapsedMs >= FRESH_FRAME_WAIT_MS -> {
+                        Log.i(TAG, "capture screen unchanged, using the frame drawn before the request")
+                        finish(toBitmap(frame), timeoutFired = false)
+                    }
+                    elapsedMs >= CAPTURE_TIMEOUT_MS -> finish(bitmap = null, timeoutFired = true)
+                    else -> mainHandler.postDelayed(this, CAPTURE_POLL_INTERVAL_MS)
                 }
-                if (elapsedMs >= CAPTURE_TIMEOUT_MS) {
-                    finish(bitmap = null, gotFrame = false, width = 0, height = 0, timeoutFired = true)
-                    return
-                }
-                mainHandler.postDelayed(this, CAPTURE_POLL_INTERVAL_MS)
             }
         }
 
-        mainHandler.postDelayed(timeoutRunnable, CAPTURE_TIMEOUT_MS)
-        mainHandler.post {
-            queued = acquireBitmap(reader)
-            mainHandler.postDelayed(pollRunnable, CAPTURE_POLL_INTERVAL_MS)
-        }
+        if (fresh) mainHandler.postDelayed(pollRunnable, CAPTURE_POLL_INTERVAL_MS) else mainHandler.post(pollRunnable)
     }
 
-    private fun acquireBitmap(reader: ImageReader): Bitmap? {
-        val image = reader.acquireLatestImage() ?: return null
-        return try {
-            val planes = image.planes
-            val buffer = planes[0].buffer
-            val pixelStride = planes[0].pixelStride
-            val rowStride = planes[0].rowStride
-            val rowPadding = rowStride - pixelStride * image.width
-
-            val bitmap = Bitmap.createBitmap(
-                image.width + rowPadding / pixelStride,
-                image.height,
-                Bitmap.Config.ARGB_8888
-            )
-            bitmap.copyPixelsFromBuffer(buffer)
-
-            val cropWidth = image.width
-            val cropHeight = image.height
-            val cropped = Bitmap.createBitmap(bitmap, 0, 0, cropWidth, cropHeight)
-            bitmap.recycle()
-            cropped
-        } catch (_: Exception) {
-            null
-        } finally {
-            image.close()
-        }
+    /** Copies [image] into a bitmap of its size; the image stays open, as the newest frame. */
+    private fun toBitmap(image: Image): Bitmap? = try {
+        val plane = image.planes[0]
+        val rowPadding = plane.rowStride - plane.pixelStride * image.width
+        val bitmap = Bitmap.createBitmap(image.width + rowPadding / plane.pixelStride, image.height, Bitmap.Config.ARGB_8888)
+        // The buffer is shared by every copy of this frame, so read it from its start each time.
+        bitmap.copyPixelsFromBuffer(plane.buffer.rewind())
+        val cropped = Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height)
+        if (cropped !== bitmap) bitmap.recycle()
+        cropped
+    } catch (_: Exception) {
+        // A frame let go when the screen turned or sharing stopped has no pixels left to copy.
+        null
     }
 
     fun stopProjection() {
         virtualDisplay?.release()
         virtualDisplay = null
+        dropLatest()
         imageReader?.close()
         imageReader = null
         mediaProjection?.stop()
