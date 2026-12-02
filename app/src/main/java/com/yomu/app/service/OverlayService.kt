@@ -483,21 +483,23 @@ class OverlayService : Service() {
 
         translationJob = scope.launch {
             val job = coroutineContext.job
+            // A failed page switches auto mode off, so it says so whenever the page began with it on.
+            val autoModeOn = AutoModeStore(sharedPreferences).load()
             val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
             if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.")
+                failTranslation(job, "Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn)
                 return@launch
             }
 
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, "Screen sharing stopped. Stop and start reading again.")
+                failTranslation(job, "Screen sharing stopped. Stop and start reading again.", autoModeOn)
                 return@launch
             }
 
             val page = settled ?: capturePage(fresh = true)
             if (page == null) {
-                failTranslation(job, "Couldn't capture the screen. Try again.")
+                failTranslation(job, "Couldn't capture the screen. Try again.", autoModeOn)
                 return@launch
             }
             val (bitmap, ignored, fingerprint) = page
@@ -533,7 +535,7 @@ class OverlayService : Service() {
                 /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
                 override fun onError(stage: TranslationPipeline.Stage, message: String) {
                     Log.e(TAG, "Pipeline error stage=$stage message=$message")
-                    showFailure(job, message)
+                    showFailure(job, message, autoModeOn)
                 }
 
                 /** Logs the completed page’s bubble count and timing. */
@@ -571,7 +573,8 @@ class OverlayService : Service() {
                 glossary = settings.glossary
             )
             if (result != null) lastPage = PageRecord(bitmap, result, settings, recalled = false)
-            val end = pageEnd(result, translationSelection.translator(settings.translator))
+            val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn)
+            if (end.failure != null && autoModeOn) AutoModeStore(sharedPreferences).save(false)
             val shown = end.shown
             if (shown != null && shown.translationResult.translations.isNotEmpty()) {
                 savePage(shown)
@@ -703,9 +706,9 @@ class OverlayService : Service() {
         )
     }
 
-    private suspend fun failTranslation(job: Job, reason: String) {
+    private suspend fun failTranslation(job: Job, reason: String, autoModeOn: Boolean) {
         Log.e(TAG, reason)
-        showFailure(job, reason)
+        showFailure(job, reason, autoModeOn)
         withContext(Dispatchers.Main) {
             delay(1500)
             statusOverlay.remove()
@@ -722,12 +725,16 @@ class OverlayService : Service() {
             .apply()
     }
 
-    /** Ends the progress capsule and puts [reason] on the status line, unless the reader already cancelled [job]. */
-    private fun showFailure(job: Job, reason: String) {
+    /**
+     * Ends the progress capsule and puts [reason] on the status line, unless the reader already cancelled [job]. A page
+     * that began with [autoModeOn] switches auto mode off, which the line says (#573).
+     */
+    private fun showFailure(job: Job, reason: String, autoModeOn: Boolean) {
         mainScope.launch {
             if (job.isActive) {
                 floatingButtonOverlay.hideProgress()
-                statusOverlay.showOrUpdate("Failed: $reason")
+                if (autoModeOn) AutoModeStore(sharedPreferences).save(false)
+                statusOverlay.showOrUpdate(listOfNotNull("Failed: $reason", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n"))
             }
         }
     }

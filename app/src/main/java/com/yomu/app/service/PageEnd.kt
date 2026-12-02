@@ -19,18 +19,20 @@ internal data class PageEnd(val shown: PipelineResult?, val failure: String?, va
  * for its error code, whatever the outcome, else the phone's own message (#509). A failed page is drawn only when
  * at least one bubble was answered, as a server that failed mid-reply keeps the bubbles it streamed. A message with an
  * action puts its label on the status line's last line (#534). A page with no failure also carries [translator]'s
- * note, on its own line under the untranslated count (#557); a failure keeps the status line to itself.
+ * note, on its own line under the untranslated count (#557); a failure keeps the status line to itself, save for
+ * saying auto mode is off when [autoModeOn], since a failed page switches it off (#573).
  */
-internal fun pageEnd(result: PipelineResult?, translator: Translator?): PageEnd {
+internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeOn: Boolean = false): PageEnd {
     val translation = result?.translationResult
     val message = translation?.errorCode?.let { translator?.readerMessage(it) }
     val failure = translation?.let { page -> message?.text ?: page.readerFailure() }
     val shown = result?.takeIf { failure == null || it.translationResult.translations.any { bubble -> bubble.answered } }
-    val statusLine = when {
-        shown != null -> failure
-            ?: listOfNotNull(shown.translationResult.untranslatedNotice(), translator?.pageNote()).joinToString("\n").ifEmpty { null }
-        // A null result has no failure here: the pipeline already put its own "Failed: …" on the status line.
-        else -> failure?.let { "Failed: $it" }
+    // A null result has no failure here: the pipeline already put its own "Failed: …" on the status line.
+    val failureLine = failure?.let { text ->
+        listOfNotNull(if (shown != null) text else "Failed: $text", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
+    }
+    val statusLine = failureLine ?: shown?.let {
+        listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote()).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action
     return PageEnd(shown, failure, action?.let { "$statusLine\n${it.label}" } ?: statusLine, action)

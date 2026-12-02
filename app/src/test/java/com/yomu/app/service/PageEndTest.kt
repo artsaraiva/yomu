@@ -65,6 +65,23 @@ class PageEndTest {
         assertEquals(failed.action, drawn.action)
     }
 
+    /** Auto mode would fail on every page that follows, so a failed page switches it off and says so (#573). */
+    @Test
+    fun `a page failed in auto mode says auto mode is off, above the action to tap`() {
+        val failed = pageEnd(page(TranslationOutcome.ERROR, "third_quota", answered = false), third, autoModeOn = true)
+        val withAction = pageEnd(page(TranslationOutcome.ERROR, "third_signed_out", answered = true), third, autoModeOn = true)
+
+        assertEquals("Failed: Third is out of quota for today\nAuto mode is off", failed.statusLine)
+        assertEquals("Third signed you out\nAuto mode is off\nTap to sign in", withAction.statusLine)
+    }
+
+    @Test
+    fun `a translated page in auto mode says nothing about auto mode`() {
+        val end = pageEnd(page(TranslationOutcome.SUCCESS, null, answered = true), onDevice, autoModeOn = true)
+
+        assertNull(end.statusLine)
+    }
+
     @Test
     fun `a message without an action, or a page with no failure, has nothing to tap`() {
         assertNull(pageEnd(page(TranslationOutcome.ERROR, "third_quota", answered = false), third).action)

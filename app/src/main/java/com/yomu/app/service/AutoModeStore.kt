@@ -13,6 +13,9 @@ class AutoModeStore(private val prefs: SharedPreferences) {
         const val KEY = "auto_mode_enabled"
         const val DEFAULT = false
 
+        /** The status line's last word on a page that failed while auto mode was on, which switches it off. */
+        const val OFF_NOTICE = "Auto mode is off"
+
         /** What the switch does, and, while [onServer], that every page it sends counts as a request to the reader's server. */
         fun description(onServer: Boolean): String =
             "Translates each new page once the screen is still." + if (onServer) "\nEach page you turn is sent to your server." else ""
