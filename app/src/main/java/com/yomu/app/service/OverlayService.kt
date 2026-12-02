@@ -55,6 +55,7 @@ import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.untranslatedNotice
 import com.yomu.pipeline.typesetting.TypesetBubble
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -547,7 +548,7 @@ class OverlayService : Service() {
         launchTranslation { job ->
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
-            val box = withContext(Dispatchers.Main) { drawnBox(page.bitmap) } ?: return@launchTranslation
+            val box = drawnBox(page.bitmap) ?: return@launchTranslation
             Log.i(TAG, "Region box=$box")
             withContext(Dispatchers.Main) { floatingButton?.setState(FloatingButtonView.State.TRANSLATING) }
             // The reader chose part of this screen, so auto mode must not go on to translate all of it.
@@ -584,10 +585,17 @@ class OverlayService : Service() {
     /**
      * Shows the box layer over the screen [frame] was captured from and waits for the reader's drag, as a box in [frame]'s
      * pixels, or null for a box under 32 dp a side, a tap or a cancel. The layer goes either way; a cancelled wait, such
-     * as a turn of the screen, removes it too.
+     * as a turn of the screen, removes it too. Only the layer runs on the main thread: [onDestroy] blocks it while the
+     * job ends, so a wait held there could not end until that wait timed out.
      */
     private suspend fun drawnBox(frame: Bitmap): RectF? = suspendCancellableCoroutine { continuation ->
         continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
+        mainScope.launch { showBoxLayer(frame, continuation) }
+    }
+
+    private fun showBoxLayer(frame: Bitmap, continuation: CancellableContinuation<RectF?>) {
+        // A wait cancelled before the layer shows wants no layer, not one that flashes until its queued removal.
+        if (!continuation.isActive) return
         regionBoxLayer.show(
             onDrawn = { start, end ->
                 regionBoxLayer.remove()
