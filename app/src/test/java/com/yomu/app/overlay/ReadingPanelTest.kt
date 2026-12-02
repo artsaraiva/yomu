@@ -37,7 +37,9 @@ class ReadingPanelTest {
     private var onServer = false
     private val autoModeSwitch = OverlayAutoModeSwitch(RuntimeEnvironment.getApplication(), translatesOnServer = { onServer }) { autoModeChanges += it }
     private var hasLastPage = false
+    private var translating = false
     private var translateAgainRequests = 0
+    private var regionRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
     private val panel = ReadingPanel(
@@ -55,7 +57,9 @@ class ReadingPanelTest {
         onFontSizeChanged = { fontSizes += it },
         onThresholdChanged = { thresholds += it },
         hasLastPage = { hasLastPage },
+        isTranslating = { translating },
         onTranslateAgainRequested = { translateAgainRequests++ },
+        onRegionRequested = { regionRequests++ },
         onReportRequested = {},
         onOpenAppRequested = {},
         onStopRequested = {},
@@ -194,11 +198,49 @@ class ReadingPanelTest {
         assertFalse(translateAgain.isEnabled)
 
         hasLastPage = true
-        panel.refreshLastPageAvailability()
+        panel.refreshAvailability()
         assertTrue(translateAgain.isEnabled)
 
         translateAgain.performClick()
         assertEquals(1, translateAgainRequests)
+        assertEquals(1, unblocks)
+    }
+
+    private fun View.rowIn(rows: ViewGroup): View = if (parent === rows) this else (parent as View).rowIn(rows)
+
+    /** A box drawn from here reads part of the screen, so it sits with the actions on this page (#575). */
+    @Test
+    fun translatePartOfTheScreenHasItsOwnRowDirectlyAboveTranslateAgainAndReportPage() {
+        val content = shownContent()
+        val actions = checkNotNull(content.withText("Translate again")).parent as View
+        val rows = actions.parent as ViewGroup
+        val region = checkNotNull(content.withText("Translate part of the screen"))
+
+        assertEquals(rows.indexOfChild(actions) - 1, rows.indexOfChild(region.rowIn(rows)))
+        assertEquals(listOf(region), region.rowIn(rows).texts())
+    }
+
+    @Test
+    fun translatePartOfTheScreenIsDimmedWhileAPageTranslatesAndEnabledOtherwise() {
+        translating = true
+        val region = checkNotNull(shownContent().withText("Translate part of the screen"))
+        assertFalse(region.isEnabled)
+
+        translating = false
+        panel.refreshAvailability()
+
+        assertTrue(region.isEnabled)
+    }
+
+    @Test
+    fun translatePartOfTheScreenNeedsNoLastPageAndClosesThePanelWhenTapped() {
+        val region = checkNotNull(shownContent().withText("Translate part of the screen"))
+        assertTrue(region.isEnabled)
+
+        region.performClick()
+
+        assertEquals(1, regionRequests)
+        assertFalse(panel.isShowing)
         assertEquals(1, unblocks)
     }
 

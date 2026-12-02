@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -27,9 +28,12 @@ import com.yomu.app.overlay.FloatingButtonView
 import com.yomu.app.overlay.FloatingButtonOverlay
 import com.yomu.app.overlay.OverlayBounds
 import com.yomu.app.overlay.OverlayBubbleState
+import com.yomu.app.overlay.OverlayCoordinateMapper
 import com.yomu.app.overlay.OverlayLanguageSwitch
 import com.yomu.app.overlay.OverlayRecallSwitch
 import com.yomu.app.overlay.ReadingPanel
+import com.yomu.app.overlay.RegionBox
+import com.yomu.app.overlay.RegionBoxLayer
 import com.yomu.app.overlay.TranslationRenderOverlay
 import com.yomu.app.overlay.TranslationStatusOverlay
 import com.yomu.app.overlay.boundsOnScreen
@@ -49,6 +53,7 @@ import com.yomu.pipeline.ModelPaths
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.untranslatedNotice
+import com.yomu.pipeline.typesetting.TypesetBubble
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +90,7 @@ class OverlayService : Service() {
     @Volatile private var lastPage: PageRecord? = null
         set(value) {
             field = value
-            mainScope.launch { readingPanel?.refreshLastPageAvailability() }
+            mainScope.launch { readingPanel?.refreshAvailability() }
         }
 
     private lateinit var windowManager: WindowManager
@@ -94,6 +99,7 @@ class OverlayService : Service() {
     private lateinit var translationRenderOverlay: TranslationRenderOverlay
     private var floatingButton: FloatingButtonView? = null
     private lateinit var statusOverlay: TranslationStatusOverlay
+    private lateinit var regionBoxLayer: RegionBoxLayer
     private var readingPanel: ReadingPanel? = null
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         when (key) {
@@ -167,6 +173,7 @@ class OverlayService : Service() {
             this, windowManager, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, windowManager)
+        regionBoxLayer = RegionBoxLayer(this, windowManager)
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         createNotificationChannel()
         val detectionFiles = modelManager.modelFiles(readingSelection.selected(ModelType.DETECTION))
@@ -254,6 +261,7 @@ class OverlayService : Service() {
         pageRecall.clear()
         lastPage = null
         removeReadingPanel()
+        regionBoxLayer.remove()
         removeFloatingButton()
         translationRenderOverlay.remove()
         statusOverlay.remove()
@@ -368,11 +376,11 @@ class OverlayService : Service() {
     }
 
     /**
-     * True while nothing of Yomu's but the floating button and the status line is drawn, and no Yomu screen is in
-     * front, so a settled frame shows only the reader's own app (#573).
+     * True while nothing of Yomu's but the floating button and the status line is drawn, no box is being drawn and no
+     * Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575).
      */
-    private fun screenIsBare(): Boolean =
-        readingPanel?.isShowing != true && !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
+    private fun screenIsBare(): Boolean = readingPanel?.isShowing != true && !regionBoxLayer.isShowing &&
+        !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
 
     /** Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen. */
     private fun fingerprintNewestFrame(): PageFingerprint? {
@@ -400,7 +408,9 @@ class OverlayService : Service() {
             },
             onThresholdChanged = { thresholdStore.save(it) },
             hasLastPage = { lastPage != null },
+            isTranslating = { translationJob?.isActive == true },
             onTranslateAgainRequested = { startTranslation(recall = false) },
+            onRegionRequested = ::startRegion,
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
@@ -476,6 +486,7 @@ class OverlayService : Service() {
 
     private fun cancelTranslation() {
         translationJob?.cancel()
+        regionBoxLayer.remove()
         translationRenderOverlay.remove()
         floatingButtonOverlay.hideProgress()
         statusOverlay.remove()
@@ -495,27 +506,10 @@ class OverlayService : Service() {
         removeReadingPanel()
         floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
 
-        translationJob = scope.launch {
-            val job = coroutineContext.job
+        launchTranslation { job ->
             // A failed page switches auto mode off, so it says so whenever the page began with it on.
             val autoModeOn = autoModeStore.load()
-            val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
-            if (!slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() }) {
-                failTranslation(job, stoppedPage("Part of the reading kit is missing. Open Yomu to finish setup.", autoModeOn, byAutoMode))
-                return@launch
-            }
-
-            // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
-            if (!screenCaptureManager.isProjectionActive) {
-                failTranslation(job, stoppedPage("Screen sharing stopped. Stop and start reading again.", autoModeOn, byAutoMode))
-                return@launch
-            }
-
-            val page = capturePage(fresh = !byAutoMode)
-            if (page == null) {
-                failTranslation(job, stoppedPage("Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
-                return@launch
-            }
+            val page = captureToTranslate(job, autoModeOn, byAutoMode) ?: return@launchTranslation
             val (bitmap, ignored, fingerprint) = page
             autoMode.started(fingerprint)
             // A page that ends without a result must not leave the one before it to be reported.
@@ -533,89 +527,196 @@ class OverlayService : Service() {
                     val notices = listOfNotNull("Already translated", page.translationResult.untranslatedNotice())
                     showFinishedPage(page, notices.joinToString(" · "))
                 }
-                return@launch
+                return@launchTranslation
             }
-
-            val callback = object : TranslationPipeline.PipelineCallback {
-                /** Logs pipeline progress and shows the stage beside the floating button while the translation job is active. */
-                override fun onStageProgress(stage: TranslationPipeline.Stage, progress: Float) {
-                    Log.i(TAG, "Pipeline progress stage=$stage progress=$progress")
-                    val message = stageMessage(stage, onServer = settings.translator == Translator.NETWORK_ID)
-                    mainScope.launch {
-                        if (job.isActive) floatingButtonOverlay.showProgress(message, stageStep(stage))
-                    }
-                }
-
-                /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
-                override fun onError(stage: TranslationPipeline.Stage, message: String) {
-                    Log.e(TAG, "Pipeline error stage=$stage message=$message")
-                    showFailure(job, stoppedPage(message, autoModeOn, byAutoMode))
-                }
-
-                /** Logs the completed page’s bubble count and timing. */
-                override fun onComplete(result: PipelineResult) {
-                    Log.i(TAG, "Pipeline complete bubbles=${result.typesetBubbles.size} timeMs=${result.totalTimeMs}")
-                }
-            }
-
-            val ocrStates = mutableListOf<OverlayBubbleState>()
-
-            val onOcrComplete: (Int, String, RectF) -> Unit = { bubbleId, ocrText, bounds ->
-                val state = OverlayBubbleState(
-                    bubbleId = bubbleId,
-                    bounds = OverlayBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
-                    ocrText = ocrText
-                )
-                ocrStates.add(state)
-                mainScope.launch {
-                    // A cancel already cleared the screen; a late OCR hit must not redraw it.
-                    if (job.isActive) translationRenderOverlay.showOcrBubbles(ocrStates, bitmap.width, bitmap.height)
-                }
-            }
-
-            val result = translationPipeline.processPage(
-                bitmap,
-                callback = callback,
-                onOcrComplete = onOcrComplete,
-                onBubble = { bubble ->
-                    mainScope.launch {
-                        if (job.isActive) translationRenderOverlay.showTypesetBubble(bubble)
-                    }
-                },
-                ignoredRegions = ignored.map { RectF(it.left, it.top, it.right, it.bottom) },
-                targetLanguage = settings.targetLanguage,
-                glossary = settings.glossary
-            )
-            if (result != null) lastPage = PageRecord(bitmap, result, settings, recalled = false)
-            val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn)
-            if (end.switchesAutoModeOff) autoModeStore.save(false)
-            val shown = end.shown
-            if (shown != null && shown.translationResult.translations.isNotEmpty()) {
-                savePage(shown)
+            translateCaptured(job, page, settings, autoModeOn, byAutoMode) { shown ->
                 // A setting changed mid-page leaves a result made under neither snapshot.
                 if (pageSettings() == settings) pageRecall.remember(fingerprint, settings, shown, recallBegunAt)
             }
-            // Only the phone's own failure says something about its model files; another translator's leaves nothing to recheck.
-            if (end.failure != null && settings.translator == Translator.ON_DEVICE_ID) {
-                // The row that said READY has no file behind it: put the picker right now, rather
-                // than leaving it to the next Home or Settings visit (#308).
-                modelManager.refreshModelList()
+        }
+    }
+
+    /**
+     * Box mode (#575): after the checks a tap runs, freezes a fresh frame, with the panel gone from it, then shows the box
+     * layer over it. A box big enough is translated from that frame as a page of its own; a smaller one, a tap included,
+     * or a cancel ends box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn.
+     */
+    private fun startRegion() {
+        if (translationJob?.isActive == true) return
+        removeReadingPanel()
+        launchTranslation { job ->
+            val autoModeOn = autoModeStore.load()
+            val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
+            val box = withContext(Dispatchers.Main) { drawnBox(page.bitmap) } ?: return@launchTranslation
+            Log.i(TAG, "Region box=$box")
+            withContext(Dispatchers.Main) { floatingButton?.setState(FloatingButtonView.State.TRANSLATING) }
+            // The reader chose part of this screen, so auto mode must not go on to translate all of it.
+            autoMode.started(page.fingerprint)
+            lastPage = null
+            translateCaptured(job, page, pageSettings(), autoModeOn, byAutoMode = false, region = box)
+        }
+    }
+
+    /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
+    private fun launchTranslation(block: suspend (Job) -> Unit) {
+        translationJob = scope.launch { block(coroutineContext.job) }.apply {
+            invokeOnCompletion { mainScope.launch { readingPanel?.refreshAvailability() } }
+        }
+    }
+
+    /**
+     * Checks the reading kit and screen sharing, then captures the screen: the newest frame for a page started
+     * [byAutoMode], else a frame drawn after this call. Ends [job]'s page with the reason and returns null when any step fails.
+     */
+    private suspend fun captureToTranslate(job: Job, autoModeOn: Boolean, byAutoMode: Boolean): CapturedPage? {
+        val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
+        val failure = when {
+            !slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() } -> "Part of the reading kit is missing. Open Yomu to finish setup."
+            // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
+            !screenCaptureManager.isProjectionActive -> "Screen sharing stopped. Stop and start reading again."
+            else -> null
+        }
+        val page = if (failure == null) capturePage(fresh = !byAutoMode) else null
+        if (page == null) failTranslation(job, stoppedPage(failure ?: "Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
+        return page
+    }
+
+    /**
+     * Shows the box layer over the screen [frame] was captured from and waits for the reader's drag, as a box in [frame]'s
+     * pixels, or null for a box under 32 dp a side, a tap or a cancel. The layer goes either way; a cancelled wait, such
+     * as a turn of the screen, removes it too.
+     */
+    private suspend fun drawnBox(frame: Bitmap): RectF? = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
+        regionBoxLayer.show(
+            onDrawn = { start, end ->
+                regionBoxLayer.remove()
+                val display = displayProbe.size
+                val scale = OverlayCoordinateMapper.params(
+                    frame.width, frame.height, display?.width ?: frame.width, display?.height ?: frame.height, 0, 0
+                )
+                val box = RegionBox.inCapture(start, end, scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density)
+                if (continuation.isActive) continuation.resume(box)
+            },
+            onCancelled = {
+                regionBoxLayer.remove()
+                if (continuation.isActive) continuation.resume(null)
             }
-            val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
-            withContext(Dispatchers.Main) {
-                floatingButtonOverlay.hideProgress()
-                if (shown != null) {
-                    showFinishedPage(shown, end.statusLine, noticeMs, tapAction(end.action))
-                } else {
-                    // The OCR pass may already have drawn its bubbles, and that overlay is
-                    // untouchable — without this the reader is left with pinned Japanese (#308).
-                    translationRenderOverlay.remove()
-                    end.statusLine?.let { statusOverlay.showOrUpdate(it, tapAction(end.action)) }
-                    delay(noticeMs)
-                    statusOverlay.remove()
+        )
+    }
+
+    /**
+     * Runs the pipeline on [page], the whole screen or, with [region], only that box of it, streaming OCR previews and
+     * bubbles to the main thread while [job] is active. Keeps the result as the last page, saves a translated one to
+     * Recent and hands it to [onSaved], then ends the page on screen. A region never reaches page recall: its fingerprint
+     * is the whole screen's, so a later tap would recall only the box (#575).
+     */
+    private suspend fun translateCaptured(
+        job: Job,
+        page: CapturedPage,
+        settings: PageSettings,
+        autoModeOn: Boolean,
+        byAutoMode: Boolean,
+        region: RectF? = null,
+        onSaved: (PipelineResult) -> Unit = {}
+    ) {
+        val bitmap = page.bitmap
+        val callback = object : TranslationPipeline.PipelineCallback {
+            /** Logs pipeline progress and shows the stage beside the floating button while the translation job is active. */
+            override fun onStageProgress(stage: TranslationPipeline.Stage, progress: Float) {
+                Log.i(TAG, "Pipeline progress stage=$stage progress=$progress")
+                val message = stageMessage(stage, onServer = settings.translator == Translator.NETWORK_ID)
+                mainScope.launch {
+                    if (job.isActive) floatingButtonOverlay.showProgress(message, stageStep(stage))
                 }
-                floatingButton?.setState(FloatingButtonView.State.IDLE)
             }
+
+            /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
+            override fun onError(stage: TranslationPipeline.Stage, message: String) {
+                Log.e(TAG, "Pipeline error stage=$stage message=$message")
+                showFailure(job, stoppedPage(message, autoModeOn, byAutoMode))
+            }
+
+            /** Logs the completed page’s bubble count and timing. */
+            override fun onComplete(result: PipelineResult) {
+                Log.i(TAG, "Pipeline complete bubbles=${result.typesetBubbles.size} timeMs=${result.totalTimeMs}")
+            }
+        }
+
+        val ocrStates = mutableListOf<OverlayBubbleState>()
+
+        val onOcrComplete: (Int, String, RectF) -> Unit = { bubbleId, ocrText, bounds ->
+            val state = OverlayBubbleState(
+                bubbleId = bubbleId,
+                bounds = OverlayBounds(bounds.left, bounds.top, bounds.right, bounds.bottom),
+                ocrText = ocrText
+            )
+            ocrStates.add(state)
+            mainScope.launch {
+                // A cancel already cleared the screen; a late OCR hit must not redraw it.
+                if (job.isActive) translationRenderOverlay.showOcrBubbles(ocrStates, bitmap.width, bitmap.height)
+            }
+        }
+        val onBubble: (TypesetBubble) -> Unit = { bubble ->
+            mainScope.launch {
+                if (job.isActive) translationRenderOverlay.showTypesetBubble(bubble)
+            }
+        }
+        val ignored = page.ignored.map { RectF(it.left, it.top, it.right, it.bottom) }
+
+        val record = if (region == null) {
+            translationPipeline.processPage(
+                bitmap,
+                callback = callback,
+                onOcrComplete = onOcrComplete,
+                onBubble = onBubble,
+                ignoredRegions = ignored,
+                targetLanguage = settings.targetLanguage,
+                glossary = settings.glossary
+            )?.let { PageRecord(bitmap, it, settings, recalled = false) }
+        } else {
+            translationPipeline.processRegion(
+                bitmap,
+                region,
+                callback = callback,
+                onOcrComplete = onOcrComplete,
+                onBubble = onBubble,
+                ignoredRegions = ignored,
+                targetLanguage = settings.targetLanguage,
+                glossary = settings.glossary
+            )?.let { read ->
+                val bounds = floatArrayOf(region.left, region.top, region.right, region.bottom)
+                PageRecord(bitmap, read.page, settings, recalled = false, boxes = listOf(PageBox(bounds, read.found, read.page)))
+            }
+        }
+        if (record != null) lastPage = record
+        val end = pageEnd(record?.page, translationSelection.translator(settings.translator), autoModeOn, region = region != null)
+        if (end.switchesAutoModeOff) autoModeStore.save(false)
+        val shown = end.shown
+        if (shown != null && shown.translationResult.translations.isNotEmpty()) {
+            savePage(shown)
+            onSaved(shown)
+        }
+        // Only the phone's own failure says something about its model files; another translator's leaves nothing to recheck.
+        if (end.failure != null && settings.translator == Translator.ON_DEVICE_ID) {
+            // The row that said READY has no file behind it: put the picker right now, rather
+            // than leaving it to the next Home or Settings visit (#308).
+            modelManager.refreshModelList()
+        }
+        val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
+        withContext(Dispatchers.Main) {
+            floatingButtonOverlay.hideProgress()
+            if (shown != null) {
+                showFinishedPage(shown, end.statusLine, noticeMs, tapAction(end.action))
+            } else {
+                // The OCR pass may already have drawn its bubbles, and that overlay is
+                // untouchable — without this the reader is left with pinned Japanese (#308).
+                translationRenderOverlay.remove()
+                end.statusLine?.let { statusOverlay.showOrUpdate(it, tapAction(end.action)) }
+                delay(noticeMs)
+                statusOverlay.remove()
+            }
+            floatingButton?.setState(FloatingButtonView.State.IDLE)
         }
     }
 
