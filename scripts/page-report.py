@@ -39,7 +39,7 @@ APP = "com.yomu.app"
 PHOTOS = "com.google.android.apps.photos"
 REPORT_BUTTON = "Report page"
 REGION_BUTTON = "Translate part of the screen"
-BOX_HINT = "Drag a box over the text \u00b7 Tap to cancel"
+BOX_HINT = "Drag a box over the text \u00b7 Start away from the edge \u00b7 Tap to cancel"
 # Any error the service logs ends the page without a report; the two successes are a run and a recall.
 PAGE_ENDED = re.compile(r"Pipeline complete|Page recall hit=true| E OverlayService")
 PAGE_TIMEOUT_S = 300

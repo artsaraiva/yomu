@@ -141,7 +141,7 @@ private class RegionBoxView(
     }
 
     private companion object {
-        const val HINT = "Drag a box over the text · Tap to cancel"
+        const val HINT = "Drag a box over the text · Start away from the edge · Tap to cancel"
         const val SCRIM = 0x99000000.toInt()
         const val MARGIN_DP = 24
     }

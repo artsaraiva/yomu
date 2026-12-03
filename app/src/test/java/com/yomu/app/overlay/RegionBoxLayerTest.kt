@@ -88,7 +88,7 @@ class RegionBoxLayerTest {
     fun `the layer tells a screen reader what to do`() {
         val (view, _) = shown()
 
-        assertEquals("Drag a box over the text · Tap to cancel", view.contentDescription)
+        assertEquals("Drag a box over the text · Start away from the edge · Tap to cancel", view.contentDescription)
     }
 
     @Test
