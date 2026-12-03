@@ -9,6 +9,7 @@ import com.yomu.app.service.PageRecallStore
 import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
+import com.yomu.app.service.shortList
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
@@ -21,11 +22,9 @@ import com.yomu.core.GenerationParams
 import com.yomu.core.TargetLanguage
 
 data class SettingsUiState(
-    val translationMode: String = "local",
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
-    val sourceLanguage: String = "ja",
     val deliverables: Map<ModelType, List<SlotDeliverable>> = emptyMap(),
     val selectedIds: Map<ModelType, String> = emptyMap(),
     val pendingIds: Map<ModelType, String> = emptyMap(),
@@ -65,7 +64,9 @@ data class SettingsUiState(
     /** The server's pick waiting on the reader to agree before any page's text leaves the phone (ADR-0023), or null. */
     val translatorConfirm: TranslatorPick.Confirm? = null,
     /** The model Yomu recommends for this phone (ADR-0026), and what using it changes from the reader's. */
-    val recommendation: Recommendation = Recommendation(LlmModelCatalog.DEFAULT.id)
+    val recommendation: Recommendation = Recommendation(LlmModelCatalog.DEFAULT.id),
+    /** Whether the Translator page lists the whole catalog instead of the [shortList] (#593). */
+    val showAllModels: Boolean = false
 ) {
     /** Whether a server model takes the next page, which lifts the phone models' English-only rule (ADR-0023). */
     val translatesOnServer: Boolean get() = serverModel != null
@@ -79,6 +80,15 @@ data class SettingsUiState(
         val pending = options.firstOrNull { it.id == pendingIds[ModelType.LLM] }?.let { "${it.name} when downloaded" }
         return listOfNotNull(selected ?: "No model selected", "on this phone".takeIf { selected != null }, pending).joinToString(" · ")
     }
+
+    /** The phone models the Translator page lists (#593): the [shortList], or every one while [showAllModels]. */
+    fun listedModels(): List<SlotDeliverable> = shortList(
+        deliverables[ModelType.LLM].orEmpty(),
+        recommendation.id,
+        setOfNotNull(selectedIds[ModelType.LLM], pendingIds[ModelType.LLM]) + downloads.keys,
+        models.associate { it.id to it.status },
+        showAllModels
+    )
 
     val generationOverridden: Boolean
         get() = GenerationBound.entries.any { it.read(generation) != it.read(generationDefaults) }

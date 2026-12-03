@@ -13,6 +13,7 @@ import com.yomu.app.service.PickerGroup
 import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
+import com.yomu.app.service.shortList
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
@@ -41,6 +42,8 @@ data class HomeUiState(
     val chosenIds: Map<ModelType, String> = emptyMap(),
     /** The model Yomu recommends for this phone (ADR-0026), which setup preselects, and what using it changes from the chosen one. */
     val recommendation: Recommendation = Recommendation(LlmModelCatalog.DEFAULT.id),
+    /** Whether the translator sheet lists the whole catalog instead of the [shortList] (#593). */
+    val showAllModels: Boolean = false,
     val translationSelectedId: String? = null,
     val translationPendingId: String? = null,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
@@ -93,6 +96,15 @@ data class HomeUiState(
         val picked = setOfNotNull(translationSelectedId, translationPendingId)
         return deliverables[ModelType.LLM].orEmpty().filter { it.id in onPhone || it.id in picked }
     }
+
+    /** The translation models setup's translator sheet lists (#593): the [shortList], or every one while [showAllModels]. */
+    fun listedModels(): List<SlotDeliverable> = shortList(
+        deliverables[ModelType.LLM].orEmpty(),
+        recommendation.id,
+        setOfNotNull(chosenIds[ModelType.LLM], translationSelectedId, translationPendingId),
+        models.associate { it.id to it.status },
+        showAllModels
+    )
 
     /** Whether [deliverable]'s row is checked: the selected phone model, while no translator's entry takes the next page. */
     fun checked(deliverable: SlotDeliverable): Boolean = checkedTranslatorEntry() == null && deliverable.id == translationSelectedId
