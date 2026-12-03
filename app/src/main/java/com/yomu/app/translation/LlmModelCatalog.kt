@@ -220,8 +220,7 @@ object LlmModelCatalog {
             promptMode = TranslationPromptMode.TRANSLATION_ONLY,
             // 6 of its 24 layers hold a KV cache; the 18 DeltaNet layers keep a fixed ~19 MiB state instead.
             kvCacheBytesPerToken = 6L * 2 * 2 * 256 * 2,
-            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f),
-            experimental = true
+            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f)
         ),
         LlmModelOption(
             id = Constants.QWEN35_2B_MODEL_ID,
@@ -405,9 +404,10 @@ object LlmModelCatalog {
     /**
      * The ladder (ADR-0026): the rungs Yomu may recommend from, lowest memory first. The owner's judgment, not a
      * ranking: at most three, none Experimental, each admitted by an emulator check at the smallest phone it is
-     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record.
+     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record; Qwen3.5 0.8B, the floor, passed its check on a
+     * 4 GB AVD translating per line (#602).
      */
-    val LADDER: List<String> = listOf(Constants.QWEN25_15B_MODEL_ID)
+    val LADDER: List<String> = listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID)
 
     /**
      * The recommended model for a phone with [totalMemBytes] translating into [language] (ADR-0026): the highest rung

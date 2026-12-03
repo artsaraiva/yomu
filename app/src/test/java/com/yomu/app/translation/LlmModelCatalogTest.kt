@@ -3,6 +3,7 @@ package com.yomu.app.translation
 import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationPromptMode
 import com.yomu.core.withinBounds
 import java.io.File
@@ -531,6 +532,20 @@ class LlmModelCatalogTest {
             assertTrue("$id is not in the catalog", rung != null)
             assertFalse(id, rung!!.experimental)
         }
+    }
+
+    @Test
+    fun `Qwen3_5 0_8B is the floor rung, below Qwen2_5 1_5B`() {
+        // It passed its rung check on a 4 GB AVD (#602), so a 4 GB-class phone gets a model it holds comfortably.
+        assertEquals(listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID), LlmModelCatalog.LADDER)
+    }
+
+    @Test
+    fun `a 4 GB-class phone is recommended Qwen3_5 0_8B and the S23 Qwen2_5 1_5B`() {
+        val fourGbClass = 4_060_704L * 1024 // Yomu_4G's MemTotal, 3.87 GiB
+
+        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH).id)
+        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH).id)
     }
 
     @Test
