@@ -271,7 +271,7 @@ class LlmModelCatalogTest {
 
     @Test
     fun `the low-storage floor still fits a 4GB device`() {
-        val floor = LlmModelCatalog.fromId(Constants.CAT_TRANSLATION_MODEL_ID)!!
+        val floor = LlmModelCatalog.fromId(LlmModelCatalog.LADDER.first())!!
         assertTrue(LlmModelCatalog.canRunOnDevice(floor, fit(fourGb)))
     }
 
