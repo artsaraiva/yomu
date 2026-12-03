@@ -80,6 +80,7 @@ fun SettingsScreen(
         }
         SettingsGroup("Translation") {
             SettingsEntry(SettingsSection.Translator.title, state.translatorSummary(), onClick = { onOpen(SettingsSection.Translator) })
+            UseRecommended(state.recommendation, viewModel::useRecommended, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp).fillMaxWidth())
             GroupDivider()
             SettingsEntry(SettingsSection.NameGlossary.title, SettingsSection.NameGlossary.description, onClick = { onOpen(SettingsSection.NameGlossary) })
             translatorRows.zip(summaries).forEach { (row, summary) ->
