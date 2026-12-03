@@ -58,6 +58,9 @@ class TranslationModelSelection @Inject constructor(
             !llmModelCleared() &&
             LlmModelCatalog.fromId(sharedPreferences.storedLlmModelId()) == null
 
+    /** Whether the reader's pick is stored, rather than the default standing in for a pick never made. */
+    fun llmModelPicked(): Boolean = LlmModelCatalog.fromId(sharedPreferences.storedLlmModelId()) != null
+
     /** An empty stored id marks a slot whose model was deleted; picking a model stores its id over it. */
     fun llmModelCleared(): Boolean = sharedPreferences.storedLlmModelId() == ""
 

@@ -515,6 +515,24 @@ class LlmModelCatalogTest {
     }
 
     @Test
+    fun `every rung of the ladder is a catalog entry that isn't Experimental`() {
+        assertTrue(LlmModelCatalog.LADDER.isNotEmpty())
+        LlmModelCatalog.LADDER.forEach { id ->
+            val rung = LlmModelCatalog.fromId(id)
+            assertTrue("$id is not in the catalog", rung != null)
+            assertFalse(id, rung!!.experimental)
+        }
+    }
+
+    @Test
+    fun `the ladder holds at most three rungs, lowest memory first`() {
+        val needed = LlmModelCatalog.LADDER.map { LlmModelCatalog.neededBytes(LlmModelCatalog.fromId(it)!!, fit(eightGb)) }
+
+        assertTrue(LlmModelCatalog.LADDER.size <= 3)
+        assertEquals(needed.sorted(), needed)
+    }
+
+    @Test
     fun `profileFor repacks when the device memory is unknown`() {
         LlmModelCatalog.ALL.forEach { option ->
             assertTrue(option.displayName, LlmModelCatalog.profileFor(option, File("m"), GenerationParams(), RuntimeLimits(), fit(0L)).repackWeights)

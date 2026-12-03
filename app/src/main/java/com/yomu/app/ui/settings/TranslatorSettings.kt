@@ -60,7 +60,7 @@ fun TranslatorSettings(
         when (side) {
             Translator.ON_DEVICE_ID -> {
                 state.modelRecoveryWarning?.let { RecoveryWarning(it) }
-                PhoneModelList(state, { settings.pickModel(ModelType.LLM, it) }, settings::cancelDownload, settings::deleteModel)
+                PhoneModelList(state, { settings.pickModel(ModelType.LLM, it) }, settings::cancelDownload, settings::deleteModel, settings::useRecommended)
             }
             Translator.NETWORK_ID -> ServerSetup(serverState, server) {
                 server.pickModel(it)

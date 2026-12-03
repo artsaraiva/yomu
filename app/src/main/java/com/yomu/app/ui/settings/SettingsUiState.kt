@@ -6,10 +6,12 @@ import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PageRecallStore
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
+import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.Translator
 import com.yomu.app.translation.TranslatorPick
@@ -61,7 +63,9 @@ data class SettingsUiState(
     /** Whether the phone's own model takes the next page; while it doesn't, deleting it leaves reading on (#536). */
     val phoneTranslates: Boolean = true,
     /** The server's pick waiting on the reader to agree before any page's text leaves the phone (ADR-0023), or null. */
-    val translatorConfirm: TranslatorPick.Confirm? = null
+    val translatorConfirm: TranslatorPick.Confirm? = null,
+    /** The model Yomu recommends for this phone (ADR-0026), and what using it changes from the reader's. */
+    val recommendation: Recommendation = Recommendation(LlmModelCatalog.DEFAULT.id)
 ) {
     /** Whether a server model takes the next page, which lifts the phone models' English-only rule (ADR-0023). */
     val translatesOnServer: Boolean get() = serverModel != null

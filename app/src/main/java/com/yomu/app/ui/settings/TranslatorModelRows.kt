@@ -50,7 +50,7 @@ import com.yomu.core.toFileSizeString
 
 /** A downloaded model: tapping the card picks it, and the picked one is outlined. Its detail opens from the dots. */
 @Composable
-internal fun DownloadedCard(model: SlotDeliverable, inUse: Boolean, pickable: Boolean, line: String, onPick: () -> Unit, onMore: () -> Unit) {
+internal fun DownloadedCard(model: SlotDeliverable, recommended: Boolean, inUse: Boolean, pickable: Boolean, line: String, onPick: () -> Unit, onMore: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     PaperSurface(Modifier.fillMaxWidth(), selected = inUse) {
         Row(
@@ -61,6 +61,7 @@ internal fun DownloadedCard(model: SlotDeliverable, inUse: Boolean, pickable: Bo
             RadioButton(selected = inUse, onClick = null, enabled = pickable)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column {
+                    if (recommended) RecommendedBadge()
                     Text(
                         model.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         color = if (pickable) LocalContentColor.current else muted
@@ -78,6 +79,7 @@ internal fun DownloadedCard(model: SlotDeliverable, inUse: Boolean, pickable: Bo
 @Composable
 internal fun DownloadRow(
     model: SlotDeliverable,
+    recommended: Boolean,
     status: ModelStatus?,
     progress: Int?,
     pickable: Boolean,
@@ -92,7 +94,7 @@ internal fun DownloadRow(
             Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            ModelSummary(model, pickable, note, failed, Modifier.weight(1f), onMore)
+            ModelSummary(model, recommended, pickable, note, failed, Modifier.weight(1f), onMore)
             when {
                 progress != null -> PaperButton("Cancel", onCancel)
                 failed -> PaperButton("Retry", onPick, enabled = pickable)
@@ -107,12 +109,13 @@ internal fun DownloadRow(
 
 /** A model's name, tags and note; tapping them opens its detail. */
 @Composable
-private fun ModelSummary(model: SlotDeliverable, pickable: Boolean, note: String?, failed: Boolean, modifier: Modifier, onMore: () -> Unit) {
+private fun ModelSummary(model: SlotDeliverable, recommended: Boolean, pickable: Boolean, note: String?, failed: Boolean, modifier: Modifier, onMore: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
         modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = "More about ${model.name}", onClick = onMore),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (recommended) RecommendedBadge()
         Text(model.name, style = MaterialTheme.typography.titleMedium, color = if (pickable) LocalContentColor.current else muted)
         ModelTags(model)
         note?.let { Text(warnedText(it, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else muted) }
@@ -149,7 +152,7 @@ internal fun TooBigCard(models: List<SlotDeliverable>, open: Boolean, onToggle: 
                 Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                ModelSummary(model, pickable = false, note = null, failed = false, Modifier.weight(1f)) { onMore(model) }
+                ModelSummary(model, recommended = false, pickable = false, note = null, failed = false, Modifier.weight(1f)) { onMore(model) }
                 Text(model.sizeBytes.toFileSizeString(), style = MaterialTheme.typography.labelLarge, color = muted)
             }
         }

@@ -11,6 +11,7 @@ import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PageRecallStore
+import com.yomu.app.service.RecommendedSetup
 import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.Translator
 import com.yomu.app.translation.TranslatorPick
@@ -40,7 +41,8 @@ class SettingsViewModel @Inject constructor(
     private val slotSelection: ModelSlotSelection,
     private val modelManager: ModelManager,
     private val translationPipeline: TranslationPipeline,
-    private val translatorChoice: TranslatorChoice
+    private val translatorChoice: TranslatorChoice,
+    private val recommendedSetup: RecommendedSetup
 ) : ViewModel() {
 
     private val detectionThresholdStore = DetectionThresholdStore(sharedPreferences)
@@ -66,8 +68,7 @@ class SettingsViewModel @Inject constructor(
             fontSizeScale = sharedPreferences.getFloat(Constants.PREF_FONT_SIZE_SCALE, Constants.DEFAULT_FONT_SIZE_SCALE),
             theme = sharedPreferences.getString(Constants.PREF_THEME, "system") ?: "system",
             detectionThreshold = detectionThresholdStore.load(),
-            pageRecall = pageRecallStore.load(),
-            resourceLimits = storedResourceLimits()
+            pageRecall = pageRecallStore.load()
         ).withSlots().withRecoveryWarnings()
         // The warnings are held in the state now; forget the bad values so they do not return on every visit.
         if (_uiState.value.run { generationRecoveryWarning ?: modelRecoveryWarning } != null) modelSelection.clearRecovered()
@@ -183,6 +184,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** "Use recommended for this phone" (#591); a recommended model that isn't downloaded starts downloading. */
+    fun useRecommended() {
+        viewModelScope.launch {
+            recommendedSetup.use(_uiState.value.deviceTotalMemBytes)
+            refreshSlots()
+            slotSelection.pendingId(ModelType.LLM)?.let(::downloadModel)
+        }
+    }
+
     fun acceptLanguageOffer() {
         val offer = _uiState.value.languageOffer ?: return
         _uiState.update { it.copy(languageOffer = null) }
@@ -214,12 +224,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val blocker = slotSelection.limitBlocker(changes, _uiState.value.deviceTotalMemBytes)
             if (blocker == null) apply()
-            _uiState.update { state ->
-                state.copy(
-                    resourceLimits = storedResourceLimits(),
-                    limitRefusal = blocker?.let { LimitRefusal("${it.name} needs more memory than that allows. Pick a smaller model first.") }
-                )
-            }
+            val refusal = blocker?.let { LimitRefusal("${it.name} needs more memory than that allows. Pick a smaller model first.") }
+            _uiState.update { it.copy(limitRefusal = refusal).withSlots() }
         }
     }
 
@@ -248,7 +254,8 @@ class SettingsViewModel @Inject constructor(
     /**
      * Which model sits in each slot — and, with it, the generation profile, because the selected
      * deliverable is what the reader's saved fields lie on top of (ADR-0017). Resolved together so
-     * no path that commits a pick can leave the panel showing the previous model's defaults.
+     * no path that commits a pick can leave the panel showing the previous model's defaults. The
+     * resource limits come along, since the recommended setup (#591) depends on both.
      */
     private fun SettingsUiState.withSlots(): SettingsUiState = copy(
         // With the slots, since a download that never completes can return the language to English.
@@ -258,7 +265,9 @@ class SettingsViewModel @Inject constructor(
         otherTranslator = translatorChoice.activeOtherTranslator(),
         phoneTranslates = translatorChoice.phoneTranslates(),
         selectedIds = ModelType.entries.mapNotNull { type -> slotSelection.selectedId(type)?.let { type to it } }.toMap(),
-        pendingIds = ModelType.entries.mapNotNull { type -> slotSelection.pendingId(type)?.let { type to it } }.toMap()
+        pendingIds = ModelType.entries.mapNotNull { type -> slotSelection.pendingId(type)?.let { type to it } }.toMap(),
+        resourceLimits = storedResourceLimits(),
+        recommendation = recommendedSetup.recommendation(deviceTotalMemBytes, models.associate { it.id to it.status })
     ).withGenerationProfile()
 
     /** Re-reads what a translator's own screen may have changed since this was built, such as which one takes the pages. */

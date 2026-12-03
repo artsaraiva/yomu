@@ -5,6 +5,7 @@ import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.ModelProfile
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationPromptMode
 import java.io.File
 
@@ -399,6 +400,26 @@ object LlmModelCatalog {
         uncensored(Constants.GEMMA4_E4B_MODEL_ID, Constants.GEMMA4_E4B_UNCENSORED_MODEL_ID, Constants.GEMMA4_E4B_UNCENSORED_MODEL, Constants.GEMMA4_E4B_UNCENSORED_SIZE)
     )
 
+    /**
+     * The ladder (ADR-0026): the rungs Yomu may recommend from, lowest memory first. The owner's judgment, not a
+     * ranking: at most three, none Experimental, each admitted by an emulator check at the smallest phone it is
+     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record.
+     */
+    val LADDER: List<String> = listOf(Constants.QWEN25_15B_MODEL_ID)
+
+    /**
+     * The recommended model for a phone with [totalMemBytes] translating into [language] (ADR-0026): the highest rung
+     * of [ladder] that writes the language and grades Comfortable at default Performance, whatever the reader has set,
+     * else the lowest such rung that fits. A rung the phone can't hold is never offered, so with none left, as on a
+     * phone whose memory can't be read (#298), it is the default.
+     */
+    fun recommended(totalMemBytes: Long, language: TargetLanguage, ladder: List<String> = LADDER): LlmModelOption {
+        val budget = FitBudget(totalMemBytes, DEFAULT_FIT_BUDGET_PERCENT, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
+        val rungs = ladder.mapNotNull(::fromId)
+            .filter { (it.multilingual || language == TargetLanguage.ENGLISH) && fitGrade(it, budget) != FitGrade.WONT_FIT }
+        return rungs.lastOrNull { fitGrade(it, budget) == FitGrade.COMFORTABLE } ?: rungs.firstOrNull() ?: DEFAULT
+    }
+
     fun fromId(id: String?): LlmModelOption? = id?.let { key -> ALL.firstOrNull { it.id == key } }
 
     /** The selected option, or the default when nothing (or an unknown id) is persisted. */
@@ -455,7 +476,8 @@ object LlmModelCatalog {
         return neededBytes(option, budget) <= budgetBytes(budget)
     }
 
-    private fun neededBytes(option: LlmModelOption, budget: FitBudget): Long =
+    /** What [option] holds in memory while it translates: its weights, the resident overhead and its KV cache at the budget's context size. */
+    fun neededBytes(option: LlmModelOption, budget: FitBudget): Long =
         option.sizeBytes + RESIDENT_OVERHEAD_BYTES + option.kvCacheBytesPerToken * budget.contextTokens
 
     private fun budgetBytes(budget: FitBudget): Long = budget.totalMemBytes / 100 * budget.percent

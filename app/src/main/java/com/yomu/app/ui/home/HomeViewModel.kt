@@ -1,13 +1,9 @@
 package com.yomu.app.ui.home
 
 import android.app.ActivityManager
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yomu.app.db.HistoryDao
@@ -17,6 +13,7 @@ import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.OverlayService
 import com.yomu.app.service.PickerGroup
+import com.yomu.app.service.RecommendedSetup
 import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.TranslatorPick
@@ -43,7 +40,8 @@ class HomeViewModel @Inject constructor(
     private val modelManager: ModelManager,
     private val historyDao: HistoryDao,
     private val slotSelection: ModelSlotSelection,
-    private val translatorChoice: TranslatorChoice
+    private val translatorChoice: TranslatorChoice,
+    private val recommendedSetup: RecommendedSetup
 ) : ViewModel() {
     private companion object {
         const val SETUP_COMPLETE = "reading_setup_complete"
@@ -63,33 +61,17 @@ class HomeViewModel @Inject constructor(
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
 
-    private val serviceStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                // No confirmation card: the reading control already turns to "Reading is on", and a card would push Home down.
-                OverlayService.ACTION_SERVICE_STARTED -> _uiState.update { it.copy(isServiceRunning = true, serviceError = false) }
-                OverlayService.ACTION_SERVICE_STOPPED -> _uiState.update { it.copy(isServiceRunning = false) }
-                OverlayService.ACTION_SERVICE_START_FAILED -> _uiState.update {
-                    it.copy(isServiceRunning = false, serviceError = true)
-                }
-            }
-        }
-    }
+    private val serviceStateReceiver = ServiceStateReceiver(_uiState)
 
     init {
         _uiState.update { it.copy(setupLanguageChosen = it.setupComplete || setupLanguage.wasChosen()) }
-        ContextCompat.registerReceiver(context, serviceStateReceiver, IntentFilter().apply {
-            addAction(OverlayService.ACTION_SERVICE_STARTED)
-            addAction(OverlayService.ACTION_SERVICE_STOPPED)
-            addAction(OverlayService.ACTION_SERVICE_START_FAILED)
-        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        serviceStateReceiver.register(context)
         viewModelScope.launch {
             try {
                 modelManager.refreshModelList()
                 modelManager.getAllModels().collect { models ->
                     slotSelection.commitPending(models.associate { it.id to it.status })
                     _uiState.update { it.copy(models = models).withSlots() }
-                    refreshReadiness()
                     _uiState.update { state ->
                         state.copy(
                             setupVisible = state.setupVisible ||
@@ -108,11 +90,8 @@ class HomeViewModel @Inject constructor(
         refreshEnvironment()
     }
 
-    private fun refreshReadiness() = _uiState.update { it.withSlots() }
-
     @Suppress("DEPRECATION")
     fun refreshEnvironment() {
-        refreshReadiness()
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val running = manager.getRunningServices(Int.MAX_VALUE).any {
             it.service.className == OverlayService::class.java.name && it.foreground
@@ -160,6 +139,14 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             slotSelection.pick(type, id, modelManager.getModel(id)?.status, _uiState.value.fitBudget.totalMemBytes)
             _uiState.update { it.withSlots() }
+        }
+    }
+
+    /** Setup's "Use recommended for this phone" (#591): like any setup pick it only records the model; Download fetches it. */
+    fun useRecommended() {
+        viewModelScope.launch {
+            recommendedSetup.use(_uiState.value.fitBudget.totalMemBytes)
+            refreshSlots()
         }
     }
 
@@ -231,8 +218,11 @@ class HomeViewModel @Inject constructor(
     /** The picks, and readiness with them: whether the phone model is needed follows the translator that takes the pages (#536). */
     private fun HomeUiState.withSlots(): HomeUiState {
         val phoneTranslates = translatorChoice.phoneTranslates()
+        val statuses = models.associate { it.id to it.status }
+        val recommended = slotSelection.recommendedId(fitBudget.totalMemBytes)
+        val chosen = ModelType.entries.associateWith { slotSelection.chosenId(it, recommended, statuses) }
         val ready = resolveReadiness(
-            models.associate { it.id to it.status },
+            statuses,
             slotSelection.selectedId(ModelType.DETECTION), slotSelection.selectedId(ModelType.OCR), slotSelection.selectedId(ModelType.LLM),
             Settings.canDrawOverlays(context), phoneTranslates
         )
@@ -241,7 +231,8 @@ class HomeViewModel @Inject constructor(
             phoneTranslates = phoneTranslates,
             // Losing readiness brings setup back, such as the server's address changing with no phone model.
             setupVisible = setupVisible || (readiness == Readiness.Ready && ready != Readiness.Ready),
-            chosenIds = ModelType.entries.associateWith(slotSelection::chosenId),
+            chosenIds = chosen,
+            recommendation = recommendedSetup.recommendation(fitBudget.totalMemBytes, statuses, current = chosen[ModelType.LLM]),
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
             translationPendingId = slotSelection.pendingId(ModelType.LLM),
             // With the slots, since a download that never completes can return the language to English.
@@ -265,7 +256,7 @@ class HomeViewModel @Inject constructor(
 
     /** Closes setup for good once every step is done; false while one is left. */
     fun completeSetup(): Boolean {
-        refreshReadiness()
+        refreshSlots()
         if (!_uiState.value.setupAllDone) return false
         sharedPreferences.edit().putBoolean(SETUP_COMPLETE, true).apply()
         _uiState.update { it.copy(setupComplete = true, setupVisible = false, setupStarted = false) }

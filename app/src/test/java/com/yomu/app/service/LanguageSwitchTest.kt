@@ -37,6 +37,7 @@ class LanguageSwitchTest {
             when (invocation.method.name) {
                 "getModel" -> (invocation.arguments[0] as String).takeIf { it in ready }?.let(::readyEntity)
                 "downloadModel" -> downloads
+                "deviceTotalMemBytes" -> eightGb
                 else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
             }
         }
@@ -75,14 +76,14 @@ class LanguageSwitchTest {
     }
 
     @Test
-    fun `an English-only model in use offers the default with its download size and keeps English`() = runTest {
+    fun `an English-only model in use offers the recommended model with its download size and keeps English`() = runTest {
         val selection = newSelection().withCat()
 
         val offer = selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer
 
         assertEquals(TargetLanguage.SPANISH, offer.language)
         assertEquals(cat, offer.current.id)
-        assertEquals(qwen, offer.model.id)
+        assertEquals(LlmModelCatalog.recommended(eightGb, TargetLanguage.SPANISH).id, offer.model.id)
         assertEquals(LlmModelCatalog.DEFAULT.sizeBytes, offer.downloadBytes)
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }

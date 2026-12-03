@@ -26,12 +26,19 @@ import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.warnedText
 
 /**
- * The phone's side of the Translator page (#548): the downloaded models as cards, the rest to download, and the ones
- * this phone can't hold folded into one row. A model's licence, experimental status and Delete are in its detail.
+ * The phone's side of the Translator page (#548): "Use recommended for this phone" (#591), the downloaded models as
+ * cards, the rest to download, and the ones this phone can't hold folded into one row. The recommended model leads its
+ * group with a badge. A model's licence, experimental status and Delete are in its detail.
  */
 @Composable
-internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, onCancel: (String) -> Unit, onDelete: (String) -> Unit) {
-    val deliverables = state.deliverables[ModelType.LLM].orEmpty()
+internal fun PhoneModelList(
+    state: SettingsUiState,
+    onPick: (String) -> Unit,
+    onCancel: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onUseRecommended: () -> Unit
+) {
+    val deliverables = pinnedFirst(state.deliverables[ModelType.LLM].orEmpty(), state.recommendation.id)
     val statuses = state.models.associate { it.id to it.status }
     val selectedId = state.selectedIds[ModelType.LLM]
     val pendingId = state.pendingIds[ModelType.LLM]
@@ -44,11 +51,12 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
     val pick: (SlotDeliverable) -> Unit = { if (state.switchReasons(it).isNotEmpty()) confirmSwitch = it.id else onPick(it.id) }
     val pickable: (SlotDeliverable) -> Boolean = { state.fits(it) && state.languageBlock(it) == null }
 
+    UseRecommended(state.recommendation, onUseRecommended, Modifier.fillMaxWidth())
     if (groups.downloaded.isNotEmpty()) {
         GroupLabel("Downloaded")
         groups.downloaded.forEach { model ->
             val inUse = state.phoneTranslates && model.id == selectedId
-            DownloadedCard(model, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
+            DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
         }
     }
     val listed = groups.toDownload + if (showMore) groups.more else emptyList()
@@ -61,7 +69,7 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
                     val status = statuses[model.id]
                     val progress = state.downloads[model.id]
                     DownloadRow(
-                        model, status, progress, pickable(model),
+                        model, model.id == state.recommendation.id, status, progress, pickable(model),
                         downloadNote(status, progress, model.id == pendingId, state.languageBlock(model), state.fitGrade(model)),
                         onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
                     )

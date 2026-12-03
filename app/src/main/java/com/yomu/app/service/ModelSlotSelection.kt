@@ -69,9 +69,21 @@ class ModelSlotSelection @Inject constructor(
 
     fun pendingId(type: ModelType): String? = pending[type]
 
-    // Setup offers the curated default for a slot emptied by a delete, so it always has something to download.
-    fun chosenId(type: ModelType): String =
-        pending[type] ?: selectedId(type) ?: ModelManager.SLOT_DEFAULTS.getValue(type)
+    /** The recommended model for a phone with [totalMemBytes] in the reader's language, from [ladder] (ADR-0026). */
+    fun recommendedId(totalMemBytes: Long, ladder: List<String> = LlmModelCatalog.LADDER): String =
+        LlmModelCatalog.recommended(totalMemBytes, chosenLanguage(), ladder).id
+
+    /**
+     * The model setup fetches for [type]'s slot: the waiting pick, else the model in use, else the slot's default, so a
+     * slot emptied by a delete still has something to download. The translation slot's default is [recommendedId]
+     * (#591), and its fallback model is in use only once picked or downloaded ([statuses]): a fresh install starts on
+     * the recommended model, and an existing one keeps its own.
+     */
+    fun chosenId(type: ModelType, recommendedId: String, statuses: Map<String, ModelStatus>): String {
+        if (type != ModelType.LLM) return pending[type] ?: selectedId(type) ?: ModelManager.SLOT_DEFAULTS.getValue(type)
+        val inUse = selectedId(type)?.takeIf { translation.llmModelPicked() || statuses[it] == ModelStatus.READY }
+        return pending[type] ?: inUse ?: recommendedId
+    }
 
     /** The selected models are downloaded; the translation model counts only while the phone takes the pages (#536). */
     fun ready(statuses: Map<String, ModelStatus>): Boolean = ModelType.entries.filter { it != ModelType.LLM || translation.phoneTranslates() }
@@ -82,7 +94,11 @@ class ModelSlotSelection @Inject constructor(
         if (!pickable(type, id, totalMemBytes)) return false
         if (type == ModelType.LLM && pendingLanguage?.first != id) pendingLanguage = null
         when {
-            id == selectedId(type) -> pending.remove(type)
+            id == selectedId(type) -> {
+                pending.remove(type)
+                // Picking the fallback default makes it the reader's own, so setup stops offering the recommended model.
+                if (type == ModelType.LLM && !translation.llmModelPicked()) commit(type, id)
+            }
             status == ModelStatus.READY -> {
                 pending.remove(type)
                 commit(type, id)
@@ -131,8 +147,8 @@ class ModelSlotSelection @Inject constructor(
 
     /**
      * Sets [language] unless the translation model in use, or the one waiting to take over, writes English only;
-     * then the default is offered instead and nothing changes until [accept]. English only is a phone-model
-     * rule, so while a server model takes the pages every language is set.
+     * then the model recommended for this phone and [language] is offered instead and nothing changes until [accept].
+     * English only is a phone-model rule, so while a server model takes the pages every language is set.
      */
     suspend fun switchLanguage(language: TargetLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
@@ -146,7 +162,8 @@ class ModelSlotSelection @Inject constructor(
             languages.save(language)
             return LanguageSwitch.Done
         }
-        val model = options.first { it.id == LlmModelCatalog.DEFAULT.id }
+        val recommended = LlmModelCatalog.recommended(models.deviceTotalMemBytes(), language).id
+        val model = options.first { it.id == recommended }
         val downloaded = models.getModel(model.id)?.status == ModelStatus.READY
         return LanguageSwitch.Offer(language, englishOnly, model, if (downloaded) 0L else model.sizeBytes)
     }
