@@ -2,8 +2,13 @@ package com.yomu.app.ui.home
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.translation.FitBudget
+import com.yomu.app.translation.FitGrade
+import com.yomu.app.translation.LlmModelCatalog
+import com.yomu.core.RuntimeLimits
 import com.yomu.core.toFileSizeString
 
 /** Where one chosen model stands in setup's download (#464). */
@@ -87,6 +92,17 @@ val HomeUiState.setupRunning: Boolean get() = setupStarted && !setupError && !se
 
 /** True when setup leaves the phone model out: the reader chose another translator, or one already takes the pages (#536). */
 val HomeUiState.setupSkipsPhoneModel: Boolean get() = setupTranslatorId != null || !phoneTranslates
+
+/**
+ * Whether setup's kit step warns that this phone has little memory (#595): the recommended model grades Tight at default
+ * Performance, the budget it was recommended at, so the warning reads the phone and not the reader's settings. Only while
+ * the kit carries the phone model, and it never blocks the download.
+ */
+val HomeUiState.setupLowMemory: Boolean
+    get() {
+        val atDefault = FitBudget(fitBudget.totalMemBytes, LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
+        return !setupSkipsPhoneModel && ModelSlotSelection.fitGrade(recommendation.id, atDefault) == FitGrade.TIGHT
+    }
 
 /** The slots setup downloads, in order: detection and OCR always, translation unless another translator takes the pages. */
 val HomeUiState.setupTypes: List<ModelType> get() = ModelType.entries.filter { it != ModelType.LLM || !setupSkipsPhoneModel }

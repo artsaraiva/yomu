@@ -95,7 +95,8 @@ private fun LimitSlider(limit: ResourceLimit, stored: Map<ResourceLimit, Int>, r
     val storedIndex = options.indexOf(stored.getValue(limit)).coerceAtLeast(0)
     // Local while dragging; saved once on release. Keyed on the refusal so a refused change snaps back.
     var index by remember(storedIndex, refusal) { mutableIntStateOf(storedIndex) }
-    SliderRow(limit.label, limitText(limit, options[index]), limit.consequence) {
+    val caption = limitCaption(limit, options[index])
+    SliderRow(limit.label, limitText(limit, options[index]), caption.text, caption.warning) {
         // A one-core phone has a single thread count, and a slider needs two ends.
         if (options.size > 1) {
             SteppedSlider(index, options.size - 1, onMove = { index = it }, onRelease = { onChange(limit, options[index]) })

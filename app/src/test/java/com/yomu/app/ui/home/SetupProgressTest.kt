@@ -15,6 +15,7 @@ import com.yomu.core.Constants
 import com.yomu.core.RuntimeLimits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -214,5 +215,38 @@ class SetupProgressTest {
         assertEquals(listOf(server), state.setupTranslatorOffers())
         assertEquals(server, state.copy(setupTranslatorId = server.translatorId).setupTranslatorGroup())
         assertTrue("nothing to offer once one is chosen", state.copy(setupTranslatorId = server.translatorId).setupTranslatorOffers().isEmpty())
+    }
+
+    private fun budget(gib: Long, percent: Int = LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT) =
+        FitBudget(gib * 1024 * mb, percent, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
+
+    @Test
+    fun `a phone the recommended model grades Tight on is warned, and can still download`() {
+        val state = fresh.copy(fitBudget = budget(3))
+
+        assertTrue(state.setupLowMemory)
+        assertNull("the warning never blocks the download", state.setupKit().tooBig)
+    }
+
+    @Test
+    fun `a phone the recommended model grades Comfortable on is not warned`() {
+        assertFalse(fresh.setupLowMemory)
+    }
+
+    @Test
+    fun `the warning reads the phone at default Performance, not the reader's lowered budget`() {
+        assertFalse(fresh.copy(fitBudget = budget(8, percent = 30)).setupLowMemory)
+    }
+
+    @Test
+    fun `a phone whose memory can't be read is not warned`() {
+        assertFalse(fresh.copy(fitBudget = budget(0)).setupLowMemory)
+    }
+
+    @Test
+    fun `setup that leaves the phone model out does not warn of memory`() {
+        val state = fresh.copy(fitBudget = budget(3), translatorGroups = listOf(server), setupTranslatorId = server.translatorId)
+
+        assertFalse(state.setupLowMemory)
     }
 }

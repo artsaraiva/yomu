@@ -67,9 +67,9 @@ internal fun CollapsibleSection(
     }
 }
 
-/** A slider with its label and value on one line above it and what moving it costs below. */
+/** A slider with its label and value on one line above it and what moving it costs below, in the error colour when [warning]. */
 @Composable
-internal fun SliderRow(label: String, text: SliderText, consequence: String, slider: @Composable () -> Unit) {
+internal fun SliderRow(label: String, text: SliderText, consequence: String, warning: Boolean = false, slider: @Composable () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -77,7 +77,7 @@ internal fun SliderRow(label: String, text: SliderText, consequence: String, sli
             Text(text.value, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.End)
         }
         slider()
-        Text(consequence, style = MaterialTheme.typography.bodySmall, color = muted)
+        Text(consequence, style = MaterialTheme.typography.bodySmall, color = if (warning) MaterialTheme.colorScheme.error else muted)
         text.default?.let { Text("Default $it", style = MaterialTheme.typography.bodySmall, color = muted) }
     }
 }
