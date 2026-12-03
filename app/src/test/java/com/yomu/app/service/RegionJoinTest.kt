@@ -1,12 +1,17 @@
 package com.yomu.app.service
 
 import android.graphics.Bitmap
+import android.graphics.RectF
 import com.yomu.app.overlay.OverlayBounds
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.PipelineResult
+import com.yomu.pipeline.ocr.OcrResult
+import com.yomu.pipeline.translation.TranslatedBubble
 import com.yomu.pipeline.translation.TranslationResult
+import com.yomu.pipeline.typesetting.TypesetBubble
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -98,5 +103,23 @@ class RegionJoinTest {
         val clockTicked = screen(1) { _, y, level -> if (y < 24) 255 - level else level }
 
         assertTrue(joinsLastPage(fingerprint(clockTicked), settings, lastPage(fingerprint(screen(1)))))
+    }
+
+    /** Only a drawn translation hides its bubble, so a region reads again what the page left in Japanese. */
+    @Test
+    fun `the glyph boxes a page drew over are those of its typeset bubbles, not its skipped or unanswered ones`() {
+        val drawn = floatArrayOf(10f, 10f, 60f, 90f)
+        val page = translated.copy(
+            typesetBubbles = listOf(TypesetBubble(1, "Hello", "こんにちは", 14f, listOf("Hello"), drawn)),
+            translationResult = TranslationResult(
+                listOf(TranslatedBubble(1, "こんにちは", "Hello", answered = true), TranslatedBubble(3, "えっ", "えっ", answered = false)),
+                "",
+                0L
+            ),
+            bubbleBounds = linkedMapOf(1 to drawn, 2 to floatArrayOf(100f, 10f, 150f, 90f), 3 to floatArrayOf(200f, 10f, 250f, 90f)),
+            reads = mapOf(2 to OcrResult("よくラるって", 0.738f, floatArrayOf()))
+        )
+
+        assertEquals(listOf(RectF(10f, 10f, 60f, 90f)), page.drawnGlyphBoxes())
     }
 }
