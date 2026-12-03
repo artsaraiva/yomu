@@ -91,7 +91,7 @@ The translated pages Yomu keeps on the phone and lists on Home.
 _Avoid_: history, saved translations
 
 **Region**:
-Part of the screen the reader boxes from the reading panel, so only what is inside it is translated, as a page of its own. Where nothing is detected in the box, the box is read as one bubble.
+Part of the screen the reader boxes from the reading panel, so only what is inside it is translated, as a page of its own. Where nothing is detected in the box, the box is read as one bubble. On the screen of the last page, translated with the same settings, it adds to that page.
 _Avoid_: crop, selection, capture region, area
 
 **Target language**:
