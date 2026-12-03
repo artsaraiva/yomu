@@ -30,6 +30,24 @@ class AdvancedTextTest {
     }
 
     @Test
+    fun `a memory budget up to 60 percent keeps its plain caption`() {
+        assertEquals(LimitCaption("Models that need more are not offered."), limitCaption(ResourceLimit.FIT_BUDGET_PERCENT, 60))
+        assertEquals(LimitCaption("Models that need more are not offered."), limitCaption(ResourceLimit.FIT_BUDGET_PERCENT, 30))
+    }
+
+    @Test
+    fun `a memory budget above 60 percent warns that larger models may close Yomu`() {
+        assertEquals(LimitCaption("Above 60%, larger models may close Yomu.", warning = true), limitCaption(ResourceLimit.FIT_BUDGET_PERCENT, 65))
+        assertEquals(LimitCaption("Above 60%, larger models may close Yomu.", warning = true), limitCaption(ResourceLimit.FIT_BUDGET_PERCENT, 90))
+    }
+
+    @Test
+    fun `the other limits never warn, at any value`() {
+        assertEquals(LimitCaption("Fewer keeps the phone responsive but translates slower."), limitCaption(ResourceLimit.THREADS, 90))
+        assertEquals(LimitCaption("Smaller uses less memory; a long page may go line by line."), limitCaption(ResourceLimit.CONTEXT_TOKENS, 8192))
+    }
+
+    @Test
     fun `the detection threshold shows two decimals and its default once moved`() {
         assertEquals(SliderText("0.25", default = null), thresholdText(0.25f))
         assertEquals(SliderText("0.40", default = "0.25"), thresholdText(0.40f))

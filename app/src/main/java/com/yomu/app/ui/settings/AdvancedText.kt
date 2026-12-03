@@ -2,6 +2,7 @@ package com.yomu.app.ui.settings
 
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.detection.DetectionThresholdStore
+import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.core.GenerationBound
 import com.yomu.core.RuntimeLimits
@@ -94,7 +95,20 @@ internal val ResourceLimit.label: String
         ResourceLimit.FIT_BUDGET_PERCENT -> "Memory budget"
     }
 
-internal val ResourceLimit.consequence: String
+/** What a limit's slider says below it: what moving it costs, in the error colour while it [warning]s. */
+internal data class LimitCaption(val text: String, val warning: Boolean = false)
+
+/**
+ * The caption under [limit]'s slider at [value]. A memory budget above the shipped default warns (#595): the S23 kills
+ * that set the default don't move with the slider, so the larger models it lets in may close Yomu.
+ */
+internal fun limitCaption(limit: ResourceLimit, value: Int): LimitCaption {
+    val default = LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT
+    if (limit == ResourceLimit.FIT_BUDGET_PERCENT && value > default) return LimitCaption("Above $default%, larger models may close Yomu.", warning = true)
+    return LimitCaption(limit.consequence)
+}
+
+private val ResourceLimit.consequence: String
     get() = when (this) {
         ResourceLimit.THREADS -> "Fewer keeps the phone responsive but translates slower."
         ResourceLimit.CONTEXT_TOKENS -> "Smaller uses less memory; a long page may go line by line."
