@@ -2,7 +2,6 @@ package com.yomu.app.service
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
-import com.yomu.app.translation.DeliverableSpeed
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.ResourceLimit
@@ -21,35 +20,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import javax.inject.Singleton
-
-data class SlotDeliverable(
-    val id: String,
-    val name: String,
-    val sizeBytes: Long,
-    val licence: String,
-    val experimental: Boolean = false,
-    val speedOverride: DeliverableSpeed? = null,
-    /** Null for the reading models, which write no language. */
-    val multilingual: Boolean? = null
-) {
-    val languageLabel: String? get() = multilingual?.let { if (it) "${TargetLanguage.entries.size} languages" else "English only" }
-
-    /** Read off the download size unless the entry states its own, so a reader is told the same thing on every device. */
-    val speed: DeliverableSpeed
-        get() = speedOverride ?: when {
-            sizeBytes <= FAST_MAX_BYTES -> DeliverableSpeed.FAST
-            sizeBytes <= MEDIUM_MAX_BYTES -> DeliverableSpeed.MEDIUM
-            else -> DeliverableSpeed.SLOW
-        }
-
-    val slow: Boolean get() = speed == DeliverableSpeed.SLOW
-
-    companion object {
-        private const val GB = 1024L * 1024 * 1024
-        private const val FAST_MAX_BYTES = 3 * GB / 2
-        private const val MEDIUM_MAX_BYTES = 7 * GB / 2
-    }
-}
 
 /**
  * Which curated model fills each slot, and which one is waiting to take over. A model picked before it is READY is
