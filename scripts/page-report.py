@@ -12,11 +12,12 @@ entire screen.
 
 --region translates only that box of the screen, in capture pixels, as a region (#575): the script
 opens the reading panel, taps "Translate part of the screen" and drags the box. Capture pixels are
-screen pixels unless the capture is scaled. Start the box clear of the left and right edges: a drag
-that starts in the system's back-gesture strip goes to the system, not to the box. Repeat --region to
-draw several boxes in turn, each once the one before has finished; a box drawn on the screen of the
-last page joins it (#579). --after-page first translates the whole page and dismisses it with a tap,
-so the boxes join the page; the report is pulled after the last box.
+screen pixels unless the capture is scaled. Start the box clear of the left and right edges, unless
+it starts in the middle 200 dp of the screen's height, which the box layer keeps (#581): elsewhere a
+drag that starts in the system's back-gesture strip goes to the system, not to the box. Repeat
+--region to draw several boxes in turn, each once the one before has finished; a box drawn on the
+screen of the last page joins it (#579). --after-page first translates the whole page and dismisses
+it with a tap, so the boxes join the page; the report is pulled after the last box.
 
 <out-dir> gets the unzipped report (capture.png, page.json, reply.txt) and done.png, a screenshot of
 the drawn page. --compare pairs the bubbles of two pulled reports by position, since bubble ids
