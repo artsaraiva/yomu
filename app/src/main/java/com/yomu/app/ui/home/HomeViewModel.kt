@@ -1,13 +1,9 @@
 package com.yomu.app.ui.home
 
 import android.app.ActivityManager
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yomu.app.db.HistoryDao
@@ -63,26 +59,11 @@ class HomeViewModel @Inject constructor(
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
 
-    private val serviceStateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                // No confirmation card: the reading control already turns to "Reading is on", and a card would push Home down.
-                OverlayService.ACTION_SERVICE_STARTED -> _uiState.update { it.copy(isServiceRunning = true, serviceError = false) }
-                OverlayService.ACTION_SERVICE_STOPPED -> _uiState.update { it.copy(isServiceRunning = false) }
-                OverlayService.ACTION_SERVICE_START_FAILED -> _uiState.update {
-                    it.copy(isServiceRunning = false, serviceError = true)
-                }
-            }
-        }
-    }
+    private val serviceStateReceiver = ServiceStateReceiver(_uiState)
 
     init {
         _uiState.update { it.copy(setupLanguageChosen = it.setupComplete || setupLanguage.wasChosen()) }
-        ContextCompat.registerReceiver(context, serviceStateReceiver, IntentFilter().apply {
-            addAction(OverlayService.ACTION_SERVICE_STARTED)
-            addAction(OverlayService.ACTION_SERVICE_STOPPED)
-            addAction(OverlayService.ACTION_SERVICE_START_FAILED)
-        }, ContextCompat.RECEIVER_NOT_EXPORTED)
+        serviceStateReceiver.register(context)
         viewModelScope.launch {
             try {
                 modelManager.refreshModelList()
