@@ -12,6 +12,7 @@ import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PageRecallStore
 import com.yomu.app.service.RecommendedSetup
+import com.yomu.app.service.ShowAllModelsStore
 import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.Translator
 import com.yomu.app.translation.TranslatorPick
@@ -47,6 +48,7 @@ class SettingsViewModel @Inject constructor(
 
     private val detectionThresholdStore = DetectionThresholdStore(sharedPreferences)
     private val pageRecallStore = PageRecallStore(sharedPreferences)
+    private val showAllModelsStore = ShowAllModelsStore(sharedPreferences)
     private val resourceMonitor = ResourceMonitor(context)
     // Held in a field: SharedPreferences keeps listeners weakly. The overlay's reading panel flips recall while this screen may be open (#401).
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -129,6 +131,11 @@ class SettingsViewModel @Inject constructor(
         require(theme in listOf("system", "day", "night"))
         sharedPreferences.edit().putString(Constants.PREF_THEME, theme).apply()
         _uiState.value = _uiState.value.copy(theme = theme)
+    }
+
+    fun setShowAllModels(on: Boolean) {
+        showAllModelsStore.save(on)
+        refreshSlots()
     }
 
     /** Picks a model for [type]'s slot; a translation model picked here is what the phone then translates with. */
@@ -260,7 +267,8 @@ class SettingsViewModel @Inject constructor(
         selectedIds = ModelType.entries.mapNotNull { type -> slotSelection.selectedId(type)?.let { type to it } }.toMap(),
         pendingIds = ModelType.entries.mapNotNull { type -> slotSelection.pendingId(type)?.let { type to it } }.toMap(),
         resourceLimits = storedResourceLimits(),
-        recommendation = recommendedSetup.recommendation(deviceTotalMemBytes, models.associate { it.id to it.status })
+        recommendation = recommendedSetup.recommendation(deviceTotalMemBytes, models.associate { it.id to it.status }),
+        showAllModels = showAllModelsStore.load()
     ).withGenerationProfile()
 
     /** Re-reads what a translator's own screen may have changed since this was built, such as which one takes the pages. */

@@ -14,6 +14,7 @@ import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.OverlayService
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.service.RecommendedSetup
+import com.yomu.app.service.ShowAllModelsStore
 import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.TranslatorPick
@@ -47,6 +48,7 @@ class HomeViewModel @Inject constructor(
         const val SETUP_COMPLETE = "reading_setup_complete"
     }
 
+    private val showAllModelsStore = ShowAllModelsStore(sharedPreferences)
     private val _uiState = MutableStateFlow(HomeUiState(
         setupComplete = sharedPreferences.getBoolean(SETUP_COMPLETE, false),
         hasRead = sharedPreferences.getBoolean(RecentHistory.HAS_READ, false),
@@ -208,6 +210,12 @@ class HomeViewModel @Inject constructor(
         _uiState.update { it.withSlots() }
     }
 
+    /** The translator sheet's "Show all models" switch (#593), which Settings reads too. */
+    fun setShowAllModels(on: Boolean) {
+        showAllModelsStore.save(on)
+        _uiState.update { it.withSlots() }
+    }
+
     fun deleteModel(id: String) {
         viewModelScope.launch {
             slotSelection.delete(id)
@@ -233,6 +241,8 @@ class HomeViewModel @Inject constructor(
             setupVisible = setupVisible || (readiness == Readiness.Ready && ready != Readiness.Ready),
             chosenIds = chosen,
             recommendation = recommendedSetup.recommendation(fitBudget.totalMemBytes, statuses, current = chosen[ModelType.LLM]),
+            // With the slots, so a switch turned in Settings shows in setup's sheet too.
+            showAllModels = showAllModelsStore.load(),
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
             translationPendingId = slotSelection.pendingId(ModelType.LLM),
             // With the slots, since a download that never completes can return the language to English.

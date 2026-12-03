@@ -58,23 +58,20 @@ internal fun sideNote(side: String, activeTranslator: String, serverReady: Boole
 }
 
 /**
- * The phone's translation models as the Translator page groups them, each in catalog order: the ones [downloaded],
- * the ones offered [toDownload], the rest of those folded behind one row as [more], and the ones [tooBig] for this
- * phone folded behind another. Every model is in exactly one group, so none is out of reach.
+ * The phone's translation models as the Translator page groups them, each in the order listed: the ones [downloaded],
+ * the ones offered [toDownload], and the ones [tooBig] for this phone folded behind one row. Every model is in exactly
+ * one group, so none is out of reach; the "Show all models" switch decides which models are listed (#593).
  */
 internal data class PhoneModels(
     val downloaded: List<SlotDeliverable>,
     val toDownload: List<SlotDeliverable>,
-    val more: List<SlotDeliverable>,
     val tooBig: List<SlotDeliverable>
 )
 
-private const val OFFERED = 3
-
 /**
  * Groups [deliverables]. A downloaded model stays downloaded even when it no longer [fits], so it can still be
- * deleted. A model in [busy] (downloading, or waiting to take over) or whose download failed is never folded away,
- * even if it stopped fitting meanwhile, so its Cancel stays in reach.
+ * deleted. A model in [busy] (downloading, or waiting to take over) is never folded away, even if it stopped fitting
+ * meanwhile, so its Cancel stays in reach.
  */
 internal fun phoneModels(
     deliverables: List<SlotDeliverable>,
@@ -83,10 +80,8 @@ internal fun phoneModels(
     fits: (SlotDeliverable) -> Boolean
 ): PhoneModels {
     val (downloaded, rest) = deliverables.partition { statuses[it.id] == ModelStatus.READY }
-    val (fitting, tooBig) = rest.partition { fits(it) || it.id in busy }
-    val offered = fitting.take(OFFERED).mapTo(mutableSetOf()) { it.id }
-    val (toDownload, more) = fitting.partition { it.id in offered || it.id in busy || statuses[it.id] == ModelStatus.ERROR }
-    return PhoneModels(downloaded, toDownload, more, tooBig)
+    val (toDownload, tooBig) = rest.partition { fits(it) || it.id in busy }
+    return PhoneModels(downloaded, toDownload, tooBig)
 }
 
 /** The two tags on a model's card: how fast it is and the languages it writes. */
@@ -123,8 +118,6 @@ internal fun modelFacts(deliverable: SlotDeliverable, grade: FitGrade): List<Str
         FitGrade.WONT_FIT -> "Needs more memory than this phone has"
     }
 )
-
-internal fun moreLabel(count: Int): String = "Show $count more"
 
 internal fun tooBigLabel(count: Int): String =
     if (count == 1) "1 model needs more memory than this phone has" else "$count models need more memory than this phone has"

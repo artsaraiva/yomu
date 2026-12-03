@@ -105,4 +105,17 @@ class SetupStepsTest {
         assertEquals(SetupPhase.Active, chosen.setupPhases().getValue(SetupStepId.Kit))
         assertEquals(SetupPhase.Done, chosen.copy(phoneTranslates = false, readiness = Readiness.Ready).setupPhases().getValue(SetupStepId.Kit))
     }
+
+    @Test
+    fun `the translator sheet lists the ladder and the chosen model until Show all models is on`() {
+        val experimental = SlotDeliverable("experimental", "Experimental", 2048 * mb, "MIT", experimental = true, multilingual = true)
+        val large = SlotDeliverable("large", "Large", 5120 * mb, "MIT", multilingual = true)
+        val catalog = fresh.copy(
+            deliverables = fresh.deliverables + (ModelType.LLM to listOf(translator, experimental, large)),
+            chosenIds = fresh.chosenIds + (ModelType.LLM to experimental.id)
+        )
+
+        assertEquals(listOf(translator, experimental), catalog.listedModels())
+        assertEquals(listOf(translator, experimental, large), catalog.copy(showAllModels = true).listedModels())
+    }
 }

@@ -1,9 +1,13 @@
 package com.yomu.app.ui.settings
 
+import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
+import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.DeliverableSpeed
 import com.yomu.app.translation.FitGrade
+import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.Translator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,20 +24,20 @@ class TranslatorModelsTest {
         tooBig: Set<String> = emptySet()
     ) = phoneModels(catalog, statuses, busy) { it.id !in tooBig }
 
-    private fun PhoneModels.ids() = listOf(downloaded, toDownload, more, tooBig).map { group -> group.map { it.id } }
+    private fun PhoneModels.ids() = listOf(downloaded, toDownload, tooBig).map { group -> group.map { it.id } }
 
     @Test
-    fun `downloaded models lead, the next few are offered and the rest fold away`() {
+    fun `downloaded models lead and the rest are offered to download`() {
         val groups = group(statuses = mapOf("c" to ModelStatus.READY))
 
-        assertEquals(listOf(listOf("c"), listOf("a", "b", "d"), listOf("e", "f"), emptyList()), groups.ids())
+        assertEquals(listOf(listOf("c"), listOf("a", "b", "d", "e", "f"), emptyList()), groups.ids())
     }
 
     @Test
     fun `models that need more memory than the phone has are set apart`() {
         val groups = group(tooBig = setOf("a", "f"))
 
-        assertEquals(listOf(emptyList(), listOf("b", "c", "d"), listOf("e"), listOf("a", "f")), groups.ids())
+        assertEquals(listOf(emptyList(), listOf("b", "c", "d", "e"), listOf("a", "f")), groups.ids())
     }
 
     @Test
@@ -45,18 +49,10 @@ class TranslatorModelsTest {
     }
 
     @Test
-    fun `a model that is downloading, waiting or failed is never folded away`() {
-        val groups = group(statuses = mapOf("f" to ModelStatus.ERROR), busy = setOf("e"))
-
-        assertEquals(listOf("a", "b", "c", "e", "f"), groups.toDownload.map { it.id })
-        assertEquals(listOf("d"), groups.more.map { it.id })
-    }
-
-    @Test
     fun `a model that stops fitting while it downloads keeps its row, and with it Cancel`() {
         val groups = group(busy = setOf("f"), tooBig = setOf("f"))
 
-        assertEquals(listOf("a", "b", "c", "f"), groups.toDownload.map { it.id })
+        assertEquals(listOf("a", "b", "c", "d", "e", "f"), groups.toDownload.map { it.id })
         assertEquals(emptyList<String>(), groups.tooBig.map { it.id })
     }
 
@@ -127,10 +123,26 @@ class TranslatorModelsTest {
     }
 
     @Test
-    fun `the folded rows say how many models they hold`() {
-        assertEquals("Show 9 more", moreLabel(9))
+    fun `the folded row says how many models it holds`() {
         assertEquals("3 models need more memory than this phone has", tooBigLabel(3))
         assertEquals("1 model needs more memory than this phone has", tooBigLabel(1))
+    }
+
+    @Test
+    fun `the page lists the ladder and the reader's own models until Show all models is on`() {
+        val rung = SlotDeliverable(LlmModelCatalog.LADDER.first(), "Rung", gb, "Apache-2.0", multilingual = true)
+        val downloaded = ModelEntity("e", "e", ModelType.LLM, "e.gguf", 1L, "", "", ModelStatus.READY, version = "1", isRequired = false)
+        val state = SettingsUiState(
+            deliverables = mapOf(ModelType.LLM to catalog + rung),
+            selectedIds = mapOf(ModelType.LLM to "b"),
+            pendingIds = mapOf(ModelType.LLM to "c"),
+            downloads = mapOf("d" to 40),
+            models = listOf(downloaded),
+            recommendation = Recommendation(rung.id)
+        )
+
+        assertEquals(listOf(rung.id, "b", "c", "d", "e"), state.listedModels().map { it.id })
+        assertEquals(listOf(rung.id) + catalog.map { it.id }, state.copy(showAllModels = true).listedModels().map { it.id })
     }
 
     private val phone = Translator.ON_DEVICE_ID
