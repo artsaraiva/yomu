@@ -64,6 +64,7 @@ internal fun KitStep(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
+                if (state.setupLowMemory) Text("This phone has little memory. Yomu may close while translating.")
                 if (state.onMeteredNetwork && !kit.downloaded) Text("You're on mobile data.")
                 PaperButton(if (kit.downloaded) "Continue" else "Download", onDownload, Modifier.fillMaxWidth(), enabled = kit.tooBig == null)
             }
