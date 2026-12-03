@@ -1,14 +1,20 @@
 package com.yomu.app
 
 import android.app.Application
+import com.yomu.app.service.CrashNet
 import dagger.hilt.android.HiltAndroidApp
 import java.security.KeyStore
+import javax.inject.Inject
 
 @HiltAndroidApp
 class YomuApplication : Application() {
+    @Inject lateinit var crashNet: CrashNet
+
     override fun onCreate() {
         super.onCreate()
         clearRetiredHfToken()
+        // Every process start, before any model loads: a phone model that closed the last process is offered a smaller one (#594).
+        crashNet.checkLastRun()
     }
 
     // #187: the HuggingFace sign-in is gone; drop any token an earlier build persisted. Both calls
