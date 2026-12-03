@@ -310,4 +310,17 @@ class PageRecallTest {
         assertNull(recall.recall(fingerprint(page(0)), settings))
         assertNull(recall.recall(fingerprint(page(1)), settings))
     }
+
+    /** A region joined to a page (#579) replaces it, so recalling the screen shows the bubbles the box added. */
+    @Test
+    fun `after a region joins a page, recalling its screen gives the joined page`() {
+        val recall = PageRecall()
+        val tapped = result("page 0")
+        val joined = joinRegion(tapped, result("box", listOf(answered(1, "box"))))
+        recall.remember(fingerprint(page(0)), settings, tapped)
+
+        recall.remember(fingerprint(page(0)), settings, joined)
+
+        assertEquals(joined, recall.recall(fingerprint(page(0)), settings))
+    }
 }
