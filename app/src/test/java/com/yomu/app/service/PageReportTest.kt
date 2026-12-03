@@ -346,4 +346,38 @@ class PageReportTest {
         assertEquals(0, recorded.getAsJsonArray("boxes").size())
         assertTrue(recorded.getAsJsonArray("bubbles").none { it.asJsonObject.has("box") })
     }
+
+    private fun oneBubbleRegion(id: Int, text: String, x: Float) = page(
+        bubbles = listOf(TranslatedBubble(id, "もう一つ", text, answered = true)),
+        bounds = linkedMapOf(id to floatArrayOf(x, 400f, x + 80f, 520f)),
+        rawResponse = "[$id] $text"
+    )
+
+    @Test
+    fun `a page two regions joined lists both boxes, marks only their bubbles and writes each box's reply after the page's`() {
+        val first = PageBox(floatArrayOf(0f, 380f, 300f, 540f), RegionFound.DETECTED, oneBubbleRegion(2, "Again", x = 10f))
+        val second = PageBox(floatArrayOf(400f, 380f, 700f, 540f), RegionFound.FALLBACK, oneBubbleRegion(3, "Once more", x = 410f))
+        val joined = joinRegion(joinRegion(twoBubblePage, first.result), second.result)
+
+        val files = report(joined, boxes = listOf(first, second))
+        val recorded = json(files)
+
+        assertEquals(listOf("detected", "fallback"), recorded.getAsJsonArray("boxes").map { it.asJsonObject["found"].asString })
+        assertEquals(listOf(null, null, 0, 1), recorded.getAsJsonArray("bubbles").map { it.asJsonObject["box"]?.asInt })
+        assertEquals(
+            "[0] Hello\n[1] Goodbye\n--- box 0 ---\n[2] Again\n--- box 1 ---\n[3] Once more",
+            String(files.getValue("reply.txt"))
+        )
+    }
+
+    /** A page that began as a region has that box's reply as its own, so it is written once. */
+    @Test
+    fun `a region joined to a region writes the first box's reply once`() {
+        val first = PageBox(floatArrayOf(0f, 10f, 500f, 300f), RegionFound.DETECTED, twoBubblePage)
+        val second = PageBox(floatArrayOf(0f, 380f, 300f, 540f), RegionFound.DETECTED, oneBubbleRegion(2, "Again", x = 10f))
+
+        val files = report(joinRegion(twoBubblePage, second.result), boxes = listOf(first, second))
+
+        assertEquals("[0] Hello\n[1] Goodbye\n--- box 1 ---\n[2] Again", String(files.getValue("reply.txt")))
+    }
 }

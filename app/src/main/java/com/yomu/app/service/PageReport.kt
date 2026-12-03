@@ -82,6 +82,7 @@ private val gson = GsonBuilder().serializeNulls().disableHtmlEscaping().setPrett
  * read with no Japanese in it keeps its text, marked dropped, and one it was unsure of shows its read as skipped.
  * A recalled page is described by the translation it recalled. The reader's [boxes] are listed in the order drawn,
  * and each bubble found in one names it; the capture is always the full frame, so every box and bubble shares its space.
+ * The reply of each box joined to the page follows the page's own under a `--- box N ---` line (#579).
  */
 fun pageReportFiles(
     capturePng: ByteArray,
@@ -129,8 +130,16 @@ fun pageReportFiles(
     return linkedMapOf(
         "capture.png" to capturePng,
         "page.json" to gson.toJson(withoutNullBoxes(gson.toJsonTree(reported).asJsonObject)).toByteArray(),
-        "reply.txt" to translation.rawResponse.toByteArray()
+        "reply.txt" to reply(page, boxes).toByteArray()
     )
+}
+
+/** [page]'s raw reply, then each box's joined to it. A page that began as a region has its first box's reply as its own. */
+private fun reply(page: PipelineResult, boxes: List<PageBox>): String {
+    val hasOwnBubbles = page.bubbleBounds.keys.any { id -> boxes.none { id in it.result.bubbleBounds } }
+    val joined = boxes.withIndex().drop(if (hasOwnBubbles) 0 else 1)
+    val sections = joined.map { (index, box) -> "--- box $index ---\n${box.result.translationResult.rawResponse}" }
+    return (listOf(page.translationResult.rawResponse) + sections).joinToString("\n")
 }
 
 private fun PipelineResult.reportedTimings() =
