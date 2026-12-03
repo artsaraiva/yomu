@@ -6,6 +6,7 @@ import com.yomu.core.Constants
 import com.yomu.ml.LlamaBridge
 import com.yomu.ml.LlamaTranslationBridge
 import com.yomu.ml.OnnxRuntime
+import com.yomu.app.service.CrashNet
 import com.yomu.app.service.ModelManager
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.Translator
@@ -72,7 +73,8 @@ object PipelineModule {
         llamaBridge: LlamaBridge,
         @ApplicationContext context: Context,
         sharedPreferences: SharedPreferences,
-        modelManager: ModelManager
+        modelManager: ModelManager,
+        crashNet: CrashNet
     ): LlamaTranslationBridge {
         val selected = LlmModelCatalog.selectedOrDefault(sharedPreferences.storedLlmModelId())
         val generation = GenerationProfileStore(sharedPreferences).load(selected.generationDefaults).params
@@ -80,7 +82,7 @@ object PipelineModule {
         val profile = LlmModelCatalog.profileFor(
             selected, llmModelsDir(context), generation, limits.runtime(), limits.fitBudget(modelManager.deviceTotalMemBytes())
         )
-        return LlamaTranslationBridge(llamaBridge, profile)
+        return LlamaTranslationBridge(llamaBridge, profile, crashNet)
     }
 
     @Provides

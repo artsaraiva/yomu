@@ -1,5 +1,6 @@
 package com.yomu.app.ui.home
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -28,5 +29,14 @@ internal class ServiceStateReceiver(private val state: MutableStateFlow<HomeUiSt
             addAction(OverlayService.ACTION_SERVICE_START_FAILED)
         }
         ContextCompat.registerReceiver(context, this, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    /** Whether the service runs in the foreground now: broadcasts sent while Home was gone never reached it. */
+    @Suppress("DEPRECATION")
+    fun isRunning(context: Context): Boolean {
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        return manager.getRunningServices(Int.MAX_VALUE).any {
+            it.service.className == OverlayService::class.java.name && it.foreground
+        }
     }
 }

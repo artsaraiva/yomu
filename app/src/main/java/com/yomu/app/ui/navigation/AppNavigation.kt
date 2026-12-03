@@ -29,6 +29,7 @@ import com.yomu.app.ui.home.SetupScreen
 import com.yomu.app.ui.theme.PaperLoading
 import com.yomu.app.ui.home.HomeScreen
 import com.yomu.app.ui.home.RecentScreen
+import com.yomu.app.ui.home.rememberStartReading
 import androidx.navigation.compose.navigation
 import com.yomu.app.ui.settings.AdvancedSettings
 import com.yomu.app.ui.settings.SettingsScreen
@@ -66,6 +67,8 @@ fun AppNavigation(
     state.languageOffer?.let {
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
     }
+    // Held here, above setup and Home, so the crash question setup's Start reading asks outlives setup closing (#594).
+    val startReading = rememberStartReading(state.crashOffer, viewModel::answerCrashOffer, onRequestScreenCapture)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -85,7 +88,7 @@ fun AppNavigation(
                     BackHandler { setupRoute = null }
                     SetupTranslatorScreen(translatorScreens, destination) { setupRoute = null }
                 }
-                else -> SetupScreen(state, viewModel, onRequestScreenCapture) { setupRoute = it.route }
+                else -> SetupScreen(state, viewModel, startReading) { setupRoute = it.route }
             }
         }
         return
@@ -115,7 +118,7 @@ fun AppNavigation(
         ) {
             composable(HOME) {
                 HomeScreen(
-                    viewModel, hiltViewModel(), onRequestScreenCapture,
+                    viewModel, hiltViewModel(), startReading,
                     onOpenSettings = { navController.navigate(SETTINGS) { launchSingleTop = true } },
                     // Home asks for a section only from its phone models' "More models" row, so Translator opens on that side.
                     onOpenSection = {

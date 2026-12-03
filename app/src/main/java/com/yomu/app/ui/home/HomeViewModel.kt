@@ -1,6 +1,5 @@
 package com.yomu.app.ui.home
 
-import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
@@ -8,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yomu.app.db.HistoryDao
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.CrashRecovery
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
@@ -42,7 +42,8 @@ class HomeViewModel @Inject constructor(
     private val historyDao: HistoryDao,
     private val slotSelection: ModelSlotSelection,
     private val translatorChoice: TranslatorChoice,
-    private val recommendedSetup: RecommendedSetup
+    private val recommendedSetup: RecommendedSetup,
+    private val crashRecovery: CrashRecovery
 ) : ViewModel() {
     private companion object {
         const val SETUP_COMPLETE = "reading_setup_complete"
@@ -92,12 +93,8 @@ class HomeViewModel @Inject constructor(
         refreshEnvironment()
     }
 
-    @Suppress("DEPRECATION")
     fun refreshEnvironment() {
-        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val running = manager.getRunningServices(Int.MAX_VALUE).any {
-            it.service.className == OverlayService::class.java.name && it.foreground
-        }
+        val running = serviceStateReceiver.isRunning(context)
         _uiState.update {
             it.withSlots().copy(
                 isServiceRunning = running,
@@ -203,6 +200,13 @@ class HomeViewModel @Inject constructor(
 
     fun declineLanguageOffer() = _uiState.update { it.copy(languageOffer = null) }
 
+    /** The reader's answer to the crash prompt (#594): accepting picks the smaller model offered, downloading it if needed. */
+    fun answerCrashOffer(accept: Boolean) {
+        viewModelScope.launch {
+            crashRecovery.answer(accept, _uiState.value.fitBudget.totalMemBytes)?.let { downloadIfPending(it) } ?: refreshSlots()
+        }
+    }
+
     private suspend fun downloadIfPending(id: String) {
         _uiState.update { it.withSlots() }
         if (slotSelection.pendingId(ModelType.LLM) != id) return
@@ -241,6 +245,7 @@ class HomeViewModel @Inject constructor(
             setupVisible = setupVisible || (readiness == Readiness.Ready && ready != Readiness.Ready),
             chosenIds = chosen,
             recommendation = recommendedSetup.recommendation(fitBudget.totalMemBytes, statuses, current = chosen[ModelType.LLM]),
+            crashOffer = crashRecovery.offer(fitBudget.totalMemBytes, statuses),
             // With the slots, so a switch turned in Settings shows in setup's sheet too.
             showAllModels = showAllModelsStore.load(),
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
