@@ -207,6 +207,22 @@ object LlmModelCatalog {
             kvCacheBytesPerToken = 24L * 2 * 8 * 112 * 2,
             generationDefaults = GenerationParams()
         ),
+        // Spike #527: Qwen2.5-1.5B with Japanese continued pretraining (TAID). Same architecture as the
+        // default, so the same KV cost and, for a like-for-like run, the default's sampling. Multilingual
+        // only so the spike can ask for the other five targets; the card names Japanese alone.
+        LlmModelOption(
+            id = Constants.TINYSWALLOW_15B_MODEL_ID,
+            displayName = "TinySwallow 1.5B",
+            ggufFileName = Constants.TINYSWALLOW_15B_MODEL,
+            sizeBytes = Constants.TINYSWALLOW_15B_SIZE,
+            licence = "Apache-2.0",
+            multilingual = true,
+            idKeyedBatch = true,
+            promptMode = TranslationPromptMode.TRANSLATION_ONLY,
+            kvCacheBytesPerToken = 28L * 2 * 2 * 128 * 2,
+            generationDefaults = GenerationParams(),
+            experimental = true
+        ),
         LlmModelOption(
             id = Constants.QWEN35_08B_MODEL_ID,
             displayName = "Qwen3.5 0.8B",

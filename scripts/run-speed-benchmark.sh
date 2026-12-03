@@ -68,6 +68,7 @@ MODELS=(
   "vision/hayai_tokenizer.json|https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc/tokenizer.json"
   "vision/hayai_pos_embedding.npy|https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc/pos_embedding.npy"
   "llm/qwen25_1.5b_instruct_q4_k_m.gguf|https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/9eadc66189c7641e1ddd226b8267a9119b2ce2d4/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"
+  "llm/tinyswallow_1.5b_instruct_q5_k_m.gguf|https://huggingface.co/SakanaAI/TinySwallow-1.5B-Instruct-GGUF/resolve/38c003aaf8be9d17af11dece1fbabeb873c567fa/tinyswallow-1.5b-instruct-q5_k_m.gguf"
   "llm/cat_translate_0.8b_q4_k_m.gguf|https://huggingface.co/mradermacher/CAT-Translate-0.8b-GGUF/resolve/834d0624185e964856a1b3c43eb5e114c9c41df5/CAT-Translate-0.8b.Q4_K_M.gguf"
   "llm/cat_translate_1.4b_q4_k_m.gguf|https://huggingface.co/mradermacher/CAT-Translate-1.4b-GGUF/resolve/2eb35647e57b5981c14611e67b9ad205329b498d/CAT-Translate-1.4b.Q4_K_M.gguf"
   "llm/qwen35_0.8b_q4_k_m.gguf|https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf"

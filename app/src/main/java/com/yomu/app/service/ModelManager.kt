@@ -127,6 +127,19 @@ class ModelManager @Inject constructor(
                 version = "1.0",
                 isRequired = false
             ),
+            // Spike #527: SakanaAI's first-party Q5_K_M, pinned revision; sha256 from the issue.
+            ModelEntity(
+                id = Constants.TINYSWALLOW_15B_MODEL_ID,
+                name = "TinySwallow 1.5B Instruct (Q5_K_M)",
+                type = ModelType.LLM,
+                fileName = Constants.TINYSWALLOW_15B_MODEL,
+                fileSize = Constants.TINYSWALLOW_15B_SIZE,
+                downloadUrl = "https://huggingface.co/SakanaAI/TinySwallow-1.5B-Instruct-GGUF/resolve/38c003aaf8be9d17af11dece1fbabeb873c567fa/tinyswallow-1.5b-instruct-q5_k_m.gguf",
+                checksum = "85aab0b1776d358eb04e79f47af7856f21ffc60514dad072c97debb94b7782f2",
+                status = ModelStatus.AVAILABLE,
+                version = "1.0",
+                isRequired = false
+            ),
             ModelEntity(
                 id = Constants.QWEN35_08B_MODEL_ID,
                 name = "Qwen3.5 0.8B (Q4_K_M)",
