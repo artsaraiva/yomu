@@ -16,6 +16,7 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.*
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
@@ -30,7 +31,7 @@ internal fun SlotPicker(
     pendingId: String?,
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
-    fits: (SlotDeliverable) -> Boolean,
+    fitGrade: (SlotDeliverable) -> FitGrade,
     switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
@@ -54,7 +55,7 @@ internal fun SlotPicker(
         }
     }
     if (open) SlotPickerSheet(
-        title, deliverables, selectedId, pendingId, statuses, downloads, fits, switchReasons, languageBlock, phoneModelIdle,
+        title, deliverables, selectedId, pendingId, statuses, downloads, fitGrade, switchReasons, languageBlock, phoneModelIdle,
         onPick, onCancel, onDelete, onDismiss = { open = false }
     )
 }
@@ -69,7 +70,7 @@ internal fun SlotPickerSheet(
     pendingId: String?,
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
-    fits: (SlotDeliverable) -> Boolean,
+    fitGrade: (SlotDeliverable) -> FitGrade,
     switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
@@ -93,7 +94,7 @@ internal fun SlotPickerSheet(
                     pending = deliverable.id == pendingId,
                     status = statuses[deliverable.id],
                     progress = downloads[deliverable.id],
-                    fits = fits(deliverable),
+                    grade = fitGrade(deliverable),
                     languageBlock = languageBlock(deliverable),
                     onPick = { if (switchReasons(deliverable).isNotEmpty()) confirmSwitch = deliverable.id else onPick(deliverable.id) },
                     onCancel = { onCancel(deliverable.id) },
@@ -196,13 +197,23 @@ internal fun deliverableStatus(status: ModelStatus?, progress: Int?, selected: B
     else -> "Not downloaded"
 } + if (pending) " · Takes over when downloaded" else ""
 
-internal fun deliverableDetail(deliverable: SlotDeliverable, fits: Boolean, languageBlock: String? = null): String = listOfNotNull(
+/** A Tight model's label, which every surface draws in the error color (#590). */
+internal const val TIGHT_FIT_LABEL = "Tight fit: may close Yomu"
+
+/** What a row says about a model's fit where space is short: nothing for a Comfortable one (#590). */
+internal fun fitWarning(grade: FitGrade): String? = when (grade) {
+    FitGrade.COMFORTABLE -> null
+    FitGrade.TIGHT -> TIGHT_FIT_LABEL
+    FitGrade.WONT_FIT -> "Needs more memory"
+}
+
+internal fun deliverableDetail(deliverable: SlotDeliverable, grade: FitGrade, languageBlock: String? = null): String = listOfNotNull(
     deliverable.sizeBytes.toFileSizeString(),
     deliverable.speed.label,
     deliverable.languageLabel.takeIf { languageBlock == null },
     deliverable.licence,
     "Experimental".takeIf { deliverable.experimental },
-    if (fits) "Fits this phone" else "Needs more memory",
+    fitWarning(grade) ?: "Fits this phone",
     languageBlock
 ).joinToString(" · ")
 
@@ -213,13 +224,13 @@ private fun DeliverableRow(
     pending: Boolean,
     status: ModelStatus?,
     progress: Int?,
-    fits: Boolean,
+    grade: FitGrade,
     languageBlock: String?,
     onPick: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val pickable = fits && languageBlock == null
+    val pickable = grade != FitGrade.WONT_FIT && languageBlock == null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val statusLabel = deliverableStatus(status, progress, selected, pending)
     Column {
@@ -227,7 +238,7 @@ private fun DeliverableRow(
             RadioButton(selected = selected, onClick = onPick, enabled = pickable)
             Column(Modifier.weight(1f)) {
                 Text(deliverable.name, style = MaterialTheme.typography.titleSmall, color = if (pickable) LocalContentColor.current else muted)
-                Text(deliverableDetail(deliverable, fits, languageBlock), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(warnedText(deliverableDetail(deliverable, grade, languageBlock), TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = muted)
                 Text(
                     statusLabel,
                     style = MaterialTheme.typography.bodySmall,

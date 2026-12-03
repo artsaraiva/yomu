@@ -19,9 +19,11 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.warnedText
 
 /**
  * The phone's side of the Translator page (#548): the downloaded models as cards, the rest to download, and the ones
@@ -46,7 +48,7 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
         GroupLabel("Downloaded")
         groups.downloaded.forEach { model ->
             val inUse = state.phoneTranslates && model.id == selectedId
-            DownloadedCard(model, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model)), { pick(model) }) { detailId = model.id }
+            DownloadedCard(model, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
         }
     }
     val listed = groups.toDownload + if (showMore) groups.more else emptyList()
@@ -60,7 +62,7 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
                     val progress = state.downloads[model.id]
                     DownloadRow(
                         model, status, progress, pickable(model),
-                        downloadNote(status, progress, model.id == pendingId, state.languageBlock(model)),
+                        downloadNote(status, progress, model.id == pendingId, state.languageBlock(model), state.fitGrade(model)),
                         onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
                     )
                 }
@@ -77,7 +79,7 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
 
     deliverables.firstOrNull { it.id == detailId }?.let { model ->
         ModelDetailSheet(
-            model, state.fits(model), downloaded = statuses[model.id] == ModelStatus.READY,
+            model, state.fitGrade(model), downloaded = statuses[model.id] == ModelStatus.READY,
             onDelete = {
                 detailId = null
                 if (model.id == selectedId) confirmDelete = model.id else onDelete(model.id)
@@ -119,11 +121,11 @@ private fun GroupLabel(text: String) {
 
 /** What left the model's card: its size, licence, experimental status and fit, and Delete once it is downloaded. */
 @Composable
-private fun ModelDetailSheet(model: SlotDeliverable, fits: Boolean, downloaded: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
+private fun ModelDetailSheet(model: SlotDeliverable, grade: FitGrade, downloaded: Boolean, onDelete: () -> Unit, onDismiss: () -> Unit) {
     PaperSheet(model.name, onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ModelTags(model)
-            modelFacts(model, fits).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            modelFacts(model, grade).forEach { Text(warnedText(it, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodyMedium) }
             if (downloaded) PaperButton("Delete", onDelete)
         }
     }

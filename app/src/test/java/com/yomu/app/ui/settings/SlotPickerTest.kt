@@ -2,6 +2,7 @@ package com.yomu.app.ui.settings
 
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
+import com.yomu.app.translation.FitGrade
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -13,15 +14,25 @@ class SlotPickerTest {
         val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", gb, "Apache-2.0", multilingual = true)
         val cat = SlotDeliverable("cat", "CAT-Translate 1.4B", gb, "MIT", experimental = true, multilingual = false)
 
-        assertEquals("1.00 GB · Fast · 6 languages · Apache-2.0 · Fits this phone", deliverableDetail(qwen, fits = true))
-        assertEquals("1.00 GB · Fast · English only · MIT · Experimental · Needs more memory", deliverableDetail(cat, fits = false))
+        assertEquals("1.00 GB · Fast · 6 languages · Apache-2.0 · Fits this phone", deliverableDetail(qwen, FitGrade.COMFORTABLE))
+        assertEquals("1.00 GB · Fast · English only · MIT · Experimental · Needs more memory", deliverableDetail(cat, FitGrade.WONT_FIT))
+    }
+
+    @Test
+    fun `a Tight model's detail line warns that it may close Yomu`() {
+        val qwen = SlotDeliverable("qwen", "Qwen3.5 4B", gb, "Apache-2.0", experimental = true, multilingual = true)
+
+        assertEquals(
+            "1.00 GB · Fast · 6 languages · Apache-2.0 · Experimental · Tight fit: may close Yomu",
+            deliverableDetail(qwen, FitGrade.TIGHT)
+        )
     }
 
     @Test
     fun `a reading model's detail line carries no language label`() {
         val ocr = SlotDeliverable("ocr", "manga-ocr", gb, "Apache-2.0 (manga-ocr)")
 
-        assertEquals("1.00 GB · Fast · Apache-2.0 (manga-ocr) · Fits this phone", deliverableDetail(ocr, fits = true))
+        assertEquals("1.00 GB · Fast · Apache-2.0 (manga-ocr) · Fits this phone", deliverableDetail(ocr, FitGrade.COMFORTABLE))
     }
 
     @Test
@@ -30,7 +41,7 @@ class SlotPickerTest {
 
         assertEquals(
             "1.00 GB · Fast · MIT · Fits this phone · Can't write Spanish",
-            deliverableDetail(cat, fits = true, languageBlock = "Can't write Spanish")
+            deliverableDetail(cat, FitGrade.COMFORTABLE, languageBlock = "Can't write Spanish")
         )
     }
 

@@ -15,11 +15,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.PickerGroup
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.TranslatorPickerEntry
+import com.yomu.app.ui.settings.BeforeYouSwitchDialog
 import com.yomu.app.ui.settings.LanguageSheet
 import com.yomu.app.ui.settings.SettingsSection
-import com.yomu.app.ui.settings.BeforeYouSwitchDialog
+import com.yomu.app.ui.settings.TIGHT_FIT_LABEL
 import com.yomu.app.ui.settings.deliverableStatus
+import com.yomu.app.ui.settings.fitWarning
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSheetRow
 import com.yomu.app.ui.theme.PaperSurface
@@ -90,7 +93,7 @@ private fun TranslatorRows(
     GroupHeader("On this phone")
     state.phoneRows().forEach { deliverable ->
         val selected = state.checked(deliverable)
-        val fits = state.fits(deliverable)
+        val grade = state.fitGrade(deliverable)
         val languageBlock = state.languageBlock(deliverable)
         val detail = listOfNotNull(
             deliverableStatus(statuses[deliverable.id], null, selected, deliverable.id == state.translationPendingId),
@@ -98,10 +101,10 @@ private fun TranslatorRows(
             deliverable.speed.label,
             // A blocked model says why instead; "English only" beside "Can't write French" says it twice.
             deliverable.languageLabel.takeIf { languageBlock == null },
-            "Needs more memory".takeUnless { fits },
+            fitWarning(grade),
             languageBlock
         ).joinToString(" · ")
-        PaperSheetRow(deliverable.name, detail, selected, enabled = fits && languageBlock == null) {
+        PaperSheetRow(deliverable.name, detail, selected, enabled = grade != FitGrade.WONT_FIT && languageBlock == null, warning = TIGHT_FIT_LABEL) {
             onPickModel(deliverable.id, state.switchReasons(deliverable).isNotEmpty())
         }
     }

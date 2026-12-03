@@ -44,7 +44,7 @@ internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, typ
         pendingId = state.pendingIds[type],
         statuses = state.models.associate { it.id to it.status },
         downloads = state.downloads,
-        fits = state::fits,
+        fitGrade = state::fitGrade,
         switchReasons = state::switchReasons,
         languageBlock = state::languageBlock,
         phoneModelIdle = false,

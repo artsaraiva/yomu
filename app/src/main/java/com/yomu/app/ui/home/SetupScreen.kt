@@ -114,7 +114,7 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             pendingId = null,
             statuses = state.models.associate { it.id to it.status },
             downloads = emptyMap(),
-            fits = state::fits,
+            fitGrade = state::fitGrade,
             switchReasons = state::switchReasons,
             languageBlock = state::languageBlock,
             phoneModelIdle = !state.phoneTranslates,
