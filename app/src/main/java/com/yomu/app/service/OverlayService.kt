@@ -530,17 +530,15 @@ class OverlayService : Service() {
                 }
                 return@launchTranslation
             }
-            translateCaptured(job, page, settings, autoModeOn, byAutoMode) { shown ->
-                // A setting changed mid-page leaves a result made under neither snapshot.
-                if (pageSettings() == settings) pageRecall.remember(fingerprint, settings, shown, recallBegunAt)
-            }
+            translateCaptured(job, page, settings, autoModeOn, byAutoMode, recallBegunAt)
         }
     }
 
     /**
      * Box mode (#575): after the checks a tap runs, freezes a fresh frame, with the panel gone from it, then shows the box
-     * layer over it. A box big enough is translated from that frame as a page of its own; a smaller one, a tap included,
-     * or a cancel ends box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn.
+     * layer over it. A box big enough is translated from that frame: joined to the last page when the frame shows that
+     * page's screen under its settings (#579), else as a page of its own. A smaller one, a tap included, or a cancel ends
+     * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn.
      */
     private fun startRegion() {
         if (translationJob?.isActive == true) return
@@ -549,12 +547,16 @@ class OverlayService : Service() {
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
             val box = drawnBox(page.bitmap) ?: return@launchTranslation
-            Log.i(TAG, "Region box=$box")
             withContext(Dispatchers.Main) { floatingButton?.setState(FloatingButtonView.State.TRANSLATING) }
             // The reader chose part of this screen, so auto mode must not go on to translate all of it.
             autoMode.started(page.fingerprint)
-            lastPage = null
-            translateCaptured(job, page, pageSettings(), autoModeOn, byAutoMode = false, region = box)
+            val settings = pageSettings()
+            val joining = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
+            Log.i(TAG, "Region box=$box joins=${joining != null}")
+            // A region drawn alone must not leave the page before it to be reported.
+            lastPage = joining
+            val recallBegunAt = pageRecall.timesTurnedOff
+            translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joining = joining)
         }
     }
 
@@ -615,9 +617,11 @@ class OverlayService : Service() {
 
     /**
      * Runs the pipeline on [page], the whole screen or, with [region], only that box of it, streaming OCR previews and
-     * bubbles to the main thread while [job] is active. Keeps the result as the last page, saves a translated one to
-     * Recent and hands it to [onSaved], then ends the page on screen. A region never reaches page recall: its fingerprint
-     * is the whole screen's, so a later tap would recall only the box (#575).
+     * bubbles to the main thread while [job] is active. A region [joining] the last page reads only what that page left
+     * untranslated and is added to it (#579). Keeps the result as the last page, saves what this run translated to Recent
+     * and the page to page recall, as of [recallBegunAt], then ends the page on screen, a joined page drawn whole. A page
+     * that began as a region never reaches page recall: its fingerprint is the whole screen's, so a later tap would recall
+     * only its boxes (#575).
      */
     private suspend fun translateCaptured(
         job: Job,
@@ -625,8 +629,9 @@ class OverlayService : Service() {
         settings: PageSettings,
         autoModeOn: Boolean,
         byAutoMode: Boolean,
+        recallBegunAt: Int,
         region: RectF? = null,
-        onSaved: (PipelineResult) -> Unit = {}
+        joining: PageRecord? = null
     ) {
         val bitmap = page.bitmap
         val callback = object : TranslationPipeline.PipelineCallback {
@@ -691,19 +696,26 @@ class OverlayService : Service() {
                 onBubble = onBubble,
                 ignoredRegions = ignored,
                 targetLanguage = settings.targetLanguage,
-                glossary = settings.glossary
+                glossary = settings.glossary,
+                drawnGlyphBoxes = joining?.page?.drawnGlyphBoxes().orEmpty(),
+                firstId = joining?.page?.nextBubbleId() ?: 1
             )?.let { read ->
-                val bounds = floatArrayOf(region.left, region.top, region.right, region.bottom)
-                PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(PageBox(bounds, read.found, read.page)))
+                val box = PageBox(floatArrayOf(region.left, region.top, region.right, region.bottom), read.found, read.page)
+                joining?.joined(box) ?: PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(box))
             }
         }
         if (record != null) lastPage = record
-        val end = pageEnd(record?.page, translationSelection.translator(settings.translator), autoModeOn, region = region != null)
+        // A joined page's run is the box just added to it; any other page's run is the page.
+        val result = if (joining != null) record?.boxes?.last()?.result else record?.page
+        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
-        if (shown != null && shown.translationResult.translations.isNotEmpty()) {
+        if (record != null && shown != null && shown.translationResult.translations.isNotEmpty()) {
             savePage(shown)
-            onSaved(shown)
+            // A setting changed mid-page leaves a result made under neither snapshot.
+            if (pageSettings() == settings && beganOnWholeScreen(record.page, record.boxes)) {
+                pageRecall.remember(record.fingerprint, settings, record.page, recallBegunAt)
+            }
         }
         // Only the phone's own failure says something about its model files; another translator's leaves nothing to recheck.
         if (end.failure != null && settings.translator == Translator.ON_DEVICE_ID) {
@@ -712,10 +724,12 @@ class OverlayService : Service() {
             modelManager.refreshModelList()
         }
         val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
+        // Drawn whole even when the box added nothing, so the reader is back where they were (#579).
+        val drawn = if (joining != null) record?.page else shown
         withContext(Dispatchers.Main) {
             floatingButtonOverlay.hideProgress()
-            if (shown != null) {
-                showFinishedPage(shown, end.statusLine, noticeMs, tapAction(end.action))
+            if (drawn != null) {
+                showFinishedPage(drawn, end.statusLine, noticeMs, tapAction(end.action))
             } else {
                 // The OCR pass may already have drawn its bubbles, and that overlay is
                 // untouchable — without this the reader is left with pinned Japanese (#308).
