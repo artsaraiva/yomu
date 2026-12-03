@@ -147,7 +147,7 @@ class ModelSlotSelection @Inject constructor(
 
     /**
      * Sets [language] unless the translation model in use, or the one waiting to take over, writes English only;
-     * then the default is offered instead and nothing changes until [accept]. English only is a phone-model
+     * then the model recommended for this phone and [language] is offered instead and nothing changes until [accept]. English only is a phone-model
      * rule, so while a server model takes the pages every language is set.
      */
     suspend fun switchLanguage(language: TargetLanguage): LanguageSwitch {
@@ -162,7 +162,8 @@ class ModelSlotSelection @Inject constructor(
             languages.save(language)
             return LanguageSwitch.Done
         }
-        val model = options.first { it.id == LlmModelCatalog.DEFAULT.id }
+        val recommended = LlmModelCatalog.recommended(models.deviceTotalMemBytes(), language).id
+        val model = options.first { it.id == recommended }
         val downloaded = models.getModel(model.id)?.status == ModelStatus.READY
         return LanguageSwitch.Offer(language, englishOnly, model, if (downloaded) 0L else model.sizeBytes)
     }
