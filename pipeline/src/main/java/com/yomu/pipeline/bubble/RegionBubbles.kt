@@ -15,10 +15,12 @@ data class RegionBubbles(val bubbles: List<Bubble>, val found: RegionFound)
  * box. Each text and balloon box moves into frame coordinates, and a bubble centred in one of [ignored] is dropped. With
  * none left, the region is read as one bubble whose glyph box is the region: it has no balloon box, since a balloon box
  * with no interior found is drawn as the ellipse inside it, while a glyph box alone fills the white around it or itself.
+ * Ids count from [firstId] as the detector's count from 1, so a region joining a page numbers on after its bubbles (#579).
  */
-fun regionBubbles(region: RectF, detectedInCrop: List<Bubble>, ignored: List<RectF>): RegionBubbles {
+fun regionBubbles(region: RectF, detectedInCrop: List<Bubble>, ignored: List<RectF>, firstId: Int = 1): RegionBubbles {
     val inFrame = detectedInCrop.map { bubble ->
         bubble.copy(
+            id = bubble.id + firstId - 1,
             boundingBox = bubble.boundingBox.offsetBy(region),
             textRegion = bubble.textRegion?.offsetBy(region),
             balloonBox = bubble.balloonBox?.offsetBy(region)
@@ -26,7 +28,7 @@ fun regionBubbles(region: RectF, detectedInCrop: List<Bubble>, ignored: List<Rec
     }.centeredOutside(ignored)
     if (inFrame.isNotEmpty()) return RegionBubbles(inFrame, RegionFound.DETECTED)
     // The reader drew this box around text, so it is as sure a find as any.
-    return RegionBubbles(listOf(Bubble(id = 1, boundingBox = RectF(region), confidence = 1f, textRegion = RectF(region))), RegionFound.FALLBACK)
+    return RegionBubbles(listOf(Bubble(id = firstId, boundingBox = RectF(region), confidence = 1f, textRegion = RectF(region))), RegionFound.FALLBACK)
 }
 
 /** [page] cropped to [region], taken in whole pixels inside it, with the box in [page] the crop covers. */

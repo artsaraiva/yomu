@@ -249,4 +249,76 @@ class TranslationPipelineTest {
         assertEquals(mapOf(1 to "12:00"), result?.page?.droppedReads)
         assertTrue(slot.pages.isEmpty())
     }
+
+    /** A region joining a page (#579) reads only what the page has not drawn a translation over. */
+    @Test
+    fun `a region joining a page drops a bubble centred in a drawn glyph box and keeps one elsewhere`() = runTest {
+        // The crop starts at (0, 100): the speech bubble, already drawn, and the terse line below it.
+        val speechInCrop = Bubble(1, RectF(100f, 0f, 180f, 200f), 0.9f)
+        val terseInCrop = Bubble(2, RectF(10f, 220f, 100f, 290f), 0.9f)
+
+        val result = pipeline(speechInCrop, terseInCrop).processRegion(
+            page(),
+            RectF(0f, 100f, 400f, 400f),
+            targetLanguage = TargetLanguage.ENGLISH,
+            drawnGlyphBoxes = listOf(RectF(100f, 100f, 180f, 300f))
+        )
+
+        assertEquals(listOf("御意"), reads)
+        assertEquals(RegionFound.DETECTED, result?.found)
+        assertEquals(listOf(listOf(10f, 320f, 100f, 390f)), result?.page?.bubbleBounds?.values?.map { it.toList() })
+    }
+
+    @Test
+    fun `a region whose every bubble is already drawn is read as one bubble`() = runTest {
+        val terseInCrop = Bubble(1, RectF(0f, 0f, 90f, 70f), 0.9f)
+        val box = RectF(10f, 320f, 100f, 390f)
+
+        val result = pipeline(terseInCrop).processRegion(page(), box, targetLanguage = TargetLanguage.ENGLISH, drawnGlyphBoxes = listOf(box))
+
+        assertEquals(RegionFound.FALLBACK, result?.found)
+        assertEquals(listOf("御意"), reads)
+    }
+
+    /** A joined page's ids stay unique, so its bubble cards, streamed bubbles and report never mix two bubbles up. */
+    @Test
+    fun `a region's bubbles are numbered from the first id it is given`() = runTest {
+        val speechInCrop = Bubble(1, RectF(100f, 0f, 180f, 200f), 0.9f)
+        val terseInCrop = Bubble(2, RectF(10f, 220f, 100f, 290f), 0.9f)
+
+        val result = pipeline(speechInCrop, terseInCrop).processRegion(
+            page(), RectF(0f, 100f, 400f, 400f), targetLanguage = TargetLanguage.ENGLISH, firstId = 8
+        )
+
+        assertEquals(listOf(8, 9), result?.page?.bubbleBounds?.keys?.toList())
+        assertEquals(listOf(8 to "こんにちは", 9 to "御意"), slot.pagePairs().flatten())
+    }
+
+    @Test
+    fun `a region read as one bubble takes the first id it is given`() = runTest {
+        val result = pipeline().processRegion(page(), RectF(10f, 320f, 100f, 390f), targetLanguage = TargetLanguage.ENGLISH, firstId = 8)
+
+        assertEquals(listOf(8), result?.page?.bubbleBounds?.keys?.toList())
+    }
+
+    /** A white page with a balloon outline centred at (150, 200), radii 80 by 120, so a bubble in it can grow. */
+    private fun pageWithBalloon(): Bitmap = page().apply {
+        for (y in 0 until height) for (x in 0 until width) {
+            val nx = (x - 150) / 80.0
+            val ny = (y - 200) / 120.0
+            if (nx * nx + ny * ny in 0.95..1.05) setPixel(x, y, Color.BLACK)
+        }
+    }
+
+    @Test
+    fun `a region joining a page keeps its fill clear of a translation the page drew`() = runTest {
+        val speechInCrop = Bubble(2, RectF(110f, 150f, 190f, 250f), 0.9f)
+        val drawn = RectF(195f, 120f, 205f, 140f)
+
+        val result = pipeline(speechInCrop).processRegion(
+            pageWithBalloon(), RectF(0f, 0f, 400f, 400f), targetLanguage = TargetLanguage.ENGLISH, drawnGlyphBoxes = listOf(drawn)
+        )
+
+        assertEquals(listOf(110f, 150f, 190f, 250f), result?.page?.typesetBubbles?.single()?.boundingBox?.toList())
+    }
 }

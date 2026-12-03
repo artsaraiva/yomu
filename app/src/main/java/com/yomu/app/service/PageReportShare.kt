@@ -13,11 +13,13 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 /**
- * The page the overlay last showed, in memory only, so the reader can report it. A recalled page
- * carries the result it recalled, with the capture that recalled it. A region carries its box in [boxes].
+ * The page the overlay last showed, in memory only, so the reader can report it and a region can join it. A recalled
+ * page carries the result it recalled, with the capture that recalled it and its [fingerprint]. A region carries its box
+ * in [boxes].
  */
 class PageRecord(
     val capture: Bitmap,
+    val fingerprint: PageFingerprint,
     val page: PipelineResult,
     val settings: PageSettings,
     val recalled: Boolean,

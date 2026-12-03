@@ -50,16 +50,19 @@ internal data class BubbleInterior(val renderBox: FloatArray, val shape: Balloon
  * keeps its detector box when its box would reach another bubble's glyphs, which would paint two
  * translations over each other (#88); a balloon's shape must miss them too. Without a balloon the
  * interior can be a whole panel holding other balloons, whose glyphs the lines already stay clear of.
+ * [drawnGlyphBoxes] are bubbles a joined page already drew over (#579): they count as other bubbles, with no area of their own.
  */
 fun bubbleRenderAreas(
     bitmap: Bitmap,
     textBoxes: Map<Int, FloatArray>,
-    balloonBoxes: Map<Int, FloatArray> = emptyMap()
+    balloonBoxes: Map<Int, FloatArray> = emptyMap(),
+    drawnGlyphBoxes: List<FloatArray> = emptyList()
 ): Map<Int, RenderArea> = textBoxes.mapValues { (id, glyphs) ->
     val balloon = balloonBoxes[id]
     val interior = if (balloon != null) balloonInterior(bitmap, glyphs, balloon) else bubbleInterior(bitmap, glyphs)
-    val reachesOther = interior != null && textBoxes.any { (otherId, other) ->
-        otherId != id && (intersects(interior.renderBox, other) || balloon != null && shapeMeets(interior.shape, other))
+    val others = textBoxes.filterKeys { it != id }.values + drawnGlyphBoxes
+    val reachesOther = interior != null && others.any { other ->
+        intersects(interior.renderBox, other) || balloon != null && shapeMeets(interior.shape, other)
     }
     if (interior == null || reachesOther) RenderArea(glyphs, null, glyphs)
     else RenderArea(interior.renderBox, interior.shape, glyphs)

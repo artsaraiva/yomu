@@ -153,7 +153,7 @@ echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 5. **Tap the floating button.** Status appears while it runs, then translated bubbles cover the Japanese ones.
 6. **Tap again** to cancel. To stop the overlay, hold the button and tap *Stop service*.
 
-To translate part of the screen, hold the button, tap *Translate part of the screen* and drag a box over it. A box with no bubble found in it is read as one bubble, which also works for a sign or a bubble Yomu missed.
+To translate part of the screen, hold the button, tap *Translate part of the screen* and drag a box over it. A box with no bubble found in it is read as one bubble, which also works for a sign or a bubble Yomu missed. A box drawn on the page you just translated adds to that page, so its translations stay on screen.
 
 Settings let you pick the target language, switch translation models, adjust the bubble confidence threshold and font scale, and cap the CPU and memory the model uses.
 
