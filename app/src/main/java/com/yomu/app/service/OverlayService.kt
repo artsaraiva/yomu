@@ -521,7 +521,7 @@ class OverlayService : Service() {
             val recalled = if (recall) pageRecall.recall(fingerprint, settings) else null
             Log.i(TAG, "Page recall hit=${recalled != null} ignored=$ignored")
             recalled?.let { page ->
-                lastPage = PageRecord(bitmap, page, settings, recalled = true)
+                lastPage = PageRecord(bitmap, fingerprint, page, settings, recalled = true)
                 withContext(Dispatchers.Main) {
                     // Idle before the notice: a recall is instant, so a spinning button would read as a stall.
                     floatingButton?.setState(FloatingButtonView.State.IDLE)
@@ -681,7 +681,7 @@ class OverlayService : Service() {
                 ignoredRegions = ignored,
                 targetLanguage = settings.targetLanguage,
                 glossary = settings.glossary
-            )?.let { PageRecord(bitmap, it, settings, recalled = false) }
+            )?.let { PageRecord(bitmap, page.fingerprint, it, settings, recalled = false) }
         } else {
             translationPipeline.processRegion(
                 bitmap,
@@ -694,7 +694,7 @@ class OverlayService : Service() {
                 glossary = settings.glossary
             )?.let { read ->
                 val bounds = floatArrayOf(region.left, region.top, region.right, region.bottom)
-                PageRecord(bitmap, read.page, settings, recalled = false, boxes = listOf(PageBox(bounds, read.found, read.page)))
+                PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(PageBox(bounds, read.found, read.page)))
             }
         }
         if (record != null) lastPage = record
