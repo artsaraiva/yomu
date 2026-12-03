@@ -249,4 +249,34 @@ class TranslationPipelineTest {
         assertEquals(mapOf(1 to "12:00"), result?.page?.droppedReads)
         assertTrue(slot.pages.isEmpty())
     }
+
+    /** A region joining a page (#579) reads only what the page has not drawn a translation over. */
+    @Test
+    fun `a region joining a page drops a bubble centred in a drawn glyph box and keeps one elsewhere`() = runTest {
+        // The crop starts at (0, 100): the speech bubble, already drawn, and the terse line below it.
+        val speechInCrop = Bubble(1, RectF(100f, 0f, 180f, 200f), 0.9f)
+        val terseInCrop = Bubble(2, RectF(10f, 220f, 100f, 290f), 0.9f)
+
+        val result = pipeline(speechInCrop, terseInCrop).processRegion(
+            page(),
+            RectF(0f, 100f, 400f, 400f),
+            targetLanguage = TargetLanguage.ENGLISH,
+            drawnGlyphBoxes = listOf(RectF(100f, 100f, 180f, 300f))
+        )
+
+        assertEquals(listOf("御意"), reads)
+        assertEquals(RegionFound.DETECTED, result?.found)
+        assertEquals(listOf(listOf(10f, 320f, 100f, 390f)), result?.page?.bubbleBounds?.values?.map { it.toList() })
+    }
+
+    @Test
+    fun `a region whose every bubble is already drawn is read as one bubble`() = runTest {
+        val terseInCrop = Bubble(1, RectF(0f, 0f, 90f, 70f), 0.9f)
+        val box = RectF(10f, 320f, 100f, 390f)
+
+        val result = pipeline(terseInCrop).processRegion(page(), box, targetLanguage = TargetLanguage.ENGLISH, drawnGlyphBoxes = listOf(box))
+
+        assertEquals(RegionFound.FALLBACK, result?.found)
+        assertEquals(listOf("御意"), reads)
+    }
 }

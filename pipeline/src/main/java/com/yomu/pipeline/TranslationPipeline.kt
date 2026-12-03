@@ -106,7 +106,8 @@ class TranslationPipeline(
     /**
      * Reads only [region] of [bitmap], a box in its pixels, as a page of its own, otherwise as [processPage] does. The
      * detector looks at the crop, the box is read as one bubble when no bubble is left in it, and every later stage runs
-     * on the whole [bitmap], so a box drawn through a balloon still fills the balloon.
+     * on the whole [bitmap], so a box drawn through a balloon still fills the balloon. A region joining a page passes the
+     * glyph boxes the page drew translations over in [drawnGlyphBoxes]: a bubble centred in one is not read again (#579).
      */
     suspend fun processRegion(
         bitmap: Bitmap,
@@ -116,12 +117,14 @@ class TranslationPipeline(
         onBubble: ((TypesetBubble) -> Unit)? = null,
         ignoredRegions: List<RectF> = emptyList(),
         targetLanguage: TargetLanguage,
-        glossary: List<GlossaryEntry> = emptyList()
+        glossary: List<GlossaryEntry> = emptyList(),
+        drawnGlyphBoxes: List<RectF> = emptyList()
     ): RegionResult? = inference.withLock {
         var found = RegionFound.DETECTED
         runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, glossary) { page ->
             val (crop, box) = cropToRegion(page, region)
-            regionBubbles(box, bubbleDetector.detect(crop, confidenceThreshold), ignoredRegions).also { found = it.found }.bubbles
+            val detected = bubbleDetector.detect(crop, confidenceThreshold)
+            regionBubbles(box, detected, ignoredRegions + drawnGlyphBoxes).also { found = it.found }.bubbles
         }?.let { RegionResult(it, found) }
     }
 
