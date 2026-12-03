@@ -3,6 +3,7 @@ package com.yomu.app.translation
 import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationPromptMode
 import com.yomu.core.withinBounds
 import java.io.File
@@ -38,7 +39,6 @@ class LlmModelCatalogTest {
     @Test
     fun `every Qwen experimental entry is an Apache-2_0 page-batch entry`() {
         val qwen = listOf(
-            Constants.QWEN35_08B_MODEL_ID,
             Constants.QWEN35_2B_MODEL_ID,
             Constants.QWEN35_4B_MODEL_ID,
             Constants.QWEN35_9B_MODEL_ID,
@@ -52,6 +52,16 @@ class LlmModelCatalogTest {
             assertEquals(id, TranslationPromptMode.TRANSLATION_ONLY, option.promptMode)
             assertEquals(id, "Apache-2.0", option.licence)
         }
+    }
+
+    @Test
+    fun `Qwen3_5 0_8B translates per line, since it copies an id-keyed page back in Japanese`() {
+        // #602: given the id-keyed page, it echoed 9 of 15 pages under every sampling tried; per line, none.
+        val option = LlmModelCatalog.fromId(Constants.QWEN35_08B_MODEL_ID)!!
+
+        assertFalse(option.idKeyedBatch)
+        assertEquals(TranslationPromptMode.TRANSLATION_ONLY, option.promptMode)
+        assertEquals("Apache-2.0", option.licence)
     }
 
     @Test
@@ -261,7 +271,7 @@ class LlmModelCatalogTest {
 
     @Test
     fun `the low-storage floor still fits a 4GB device`() {
-        val floor = LlmModelCatalog.fromId(Constants.CAT_TRANSLATION_MODEL_ID)!!
+        val floor = LlmModelCatalog.fromId(LlmModelCatalog.LADDER.first())!!
         assertTrue(LlmModelCatalog.canRunOnDevice(floor, fit(fourGb)))
     }
 
@@ -522,6 +532,20 @@ class LlmModelCatalogTest {
             assertTrue("$id is not in the catalog", rung != null)
             assertFalse(id, rung!!.experimental)
         }
+    }
+
+    @Test
+    fun `Qwen3_5 0_8B is the floor rung, below Qwen2_5 1_5B`() {
+        // It passed its rung check on a 4 GB AVD (#602), so a 4 GB-class phone gets a model it holds comfortably.
+        assertEquals(listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID), LlmModelCatalog.LADDER)
+    }
+
+    @Test
+    fun `a 4 GB-class phone is recommended Qwen3_5 0_8B and the S23 Qwen2_5 1_5B`() {
+        val fourGbClass = 4_060_704L * 1024 // Yomu_4G's MemTotal, 3.87 GiB
+
+        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH).id)
+        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH).id)
     }
 
     @Test

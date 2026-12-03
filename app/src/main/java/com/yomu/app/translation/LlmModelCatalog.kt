@@ -49,9 +49,9 @@ data class LlmModelOption(
      */
     val multilingual: Boolean,
     /** Per-model (#84): a model that can emit one id-keyed reply for the whole page carries true and
-     *  routes to the grammar-constrained page-level batch call (ADR-0013); CAT-Translate 0.8b cannot
-     *  and stays per-line. Read by the slot, and by the settings screen, which hides the
-     *  per-line-only capture-context switch when it is true. */
+     *  routes to the grammar-constrained page-level batch call (ADR-0013); CAT-Translate 0.8b cannot,
+     *  and Qwen3.5 0.8B copies the page back (#602), so both stay per-line. Read by the slot, and by the
+     *  settings screen, which hides the per-line-only capture-context switch when it is true. */
     val idKeyedBatch: Boolean,
     val promptMode: TranslationPromptMode,
     /**
@@ -214,12 +214,13 @@ object LlmModelCatalog {
             sizeBytes = Constants.QWEN35_08B_SIZE,
             licence = "Apache-2.0",
             multilingual = true,
-            idKeyedBatch = true,
+            // Per line (#602): given the id-keyed page, its likeliest reply is the page itself, so most pages came
+            // back in Japanese under every sampling tried. One line at a time it translates.
+            idKeyedBatch = false,
             promptMode = TranslationPromptMode.TRANSLATION_ONLY,
             // 6 of its 24 layers hold a KV cache; the 18 DeltaNet layers keep a fixed ~19 MiB state instead.
             kvCacheBytesPerToken = 6L * 2 * 2 * 256 * 2,
-            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f),
-            experimental = true
+            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f)
         ),
         LlmModelOption(
             id = Constants.QWEN35_2B_MODEL_ID,
@@ -403,9 +404,10 @@ object LlmModelCatalog {
     /**
      * The ladder (ADR-0026): the rungs Yomu may recommend from, lowest memory first. The owner's judgment, not a
      * ranking: at most three, none Experimental, each admitted by an emulator check at the smallest phone it is
-     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record.
+     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record; Qwen3.5 0.8B, the floor, passed its check on a
+     * 4 GB AVD translating per line (#602).
      */
-    val LADDER: List<String> = listOf(Constants.QWEN25_15B_MODEL_ID)
+    val LADDER: List<String> = listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID)
 
     /**
      * The recommended model for a phone with [totalMemBytes] translating into [language] (ADR-0026): the highest rung
