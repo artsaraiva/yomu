@@ -33,6 +33,7 @@ import sys
 import time
 import zipfile
 from pathlib import Path
+from typing import Callable
 
 APP = "com.yomu.app"
 PHOTOS = "com.google.android.apps.photos"
@@ -144,7 +145,7 @@ def draw_region(button: tuple[int, int], region: tuple[int, int, int, int]) -> N
     adb("shell", f"input swipe {left} {top} {right} {bottom} 600")
 
 
-def run_until_ended(start) -> None:
+def run_until_ended(start: Callable[[], object]) -> None:
     """Runs [start], which begins a page or a region, and waits for the service to log that it ended."""
     # logcat -T takes the device's own clock in this format, not an epoch.
     since = adb("shell", "date '+%m-%d %H:%M:%S.000'").strip()

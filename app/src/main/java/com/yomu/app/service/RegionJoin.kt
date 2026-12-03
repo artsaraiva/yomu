@@ -42,3 +42,10 @@ fun PageRecord.joined(box: PageBox): PageRecord =
 
 /** The id a region joining this page numbers its bubbles from: one past the highest the page detected. */
 fun PipelineResult.nextBubbleId(): Int = (bubbleBounds.keys.maxOrNull() ?: 0) + 1
+
+/**
+ * Whether [page] has bubbles of its own, found on the whole screen, beside those of the [boxes] joined to it (#579).
+ * A page that began as a region has only its boxes' bubbles, and its first box's run is its own.
+ */
+fun beganOnWholeScreen(page: PipelineResult, boxes: List<PageBox>): Boolean =
+    page.bubbleBounds.keys.any { id -> boxes.none { id in it.result.bubbleBounds } }

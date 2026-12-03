@@ -551,12 +551,12 @@ class OverlayService : Service() {
             // The reader chose part of this screen, so auto mode must not go on to translate all of it.
             autoMode.started(page.fingerprint)
             val settings = pageSettings()
-            val joining = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
-            Log.i(TAG, "Region box=$box joins=${joining != null}")
+            val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
+            Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
             // A region drawn alone must not leave the page before it to be reported.
-            lastPage = joining
+            lastPage = joinedTo
             val recallBegunAt = pageRecall.timesTurnedOff
-            translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joining = joining)
+            translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo)
         }
     }
 
@@ -617,8 +617,8 @@ class OverlayService : Service() {
 
     /**
      * Runs the pipeline on [page], the whole screen or, with [region], only that box of it, streaming OCR previews and
-     * bubbles to the main thread while [job] is active. A region [joining] the last page reads only what that page left
-     * untranslated and is added to it (#579). Keeps the result as the last page, saves what this run translated to Recent
+     * bubbles to the main thread while [job] is active. A region joining [joinedTo], the last page, reads only what that
+     * page left untranslated and is added to it (#579). Keeps the result as the last page, saves what this run translated to Recent
      * and the page to page recall, as of [recallBegunAt], then ends the page on screen, a joined page drawn whole. A page
      * that began as a region never reaches page recall: its fingerprint is the whole screen's, so a later tap would recall
      * only its boxes (#575).
@@ -631,7 +631,7 @@ class OverlayService : Service() {
         byAutoMode: Boolean,
         recallBegunAt: Int,
         region: RectF? = null,
-        joining: PageRecord? = null
+        joinedTo: PageRecord? = null
     ) {
         val bitmap = page.bitmap
         val callback = object : TranslationPipeline.PipelineCallback {
@@ -697,16 +697,16 @@ class OverlayService : Service() {
                 ignoredRegions = ignored,
                 targetLanguage = settings.targetLanguage,
                 glossary = settings.glossary,
-                drawnGlyphBoxes = joining?.page?.drawnGlyphBoxes().orEmpty(),
-                firstId = joining?.page?.nextBubbleId() ?: 1
+                drawnGlyphBoxes = joinedTo?.page?.drawnGlyphBoxes().orEmpty(),
+                firstId = joinedTo?.page?.nextBubbleId() ?: 1
             )?.let { read ->
                 val box = PageBox(floatArrayOf(region.left, region.top, region.right, region.bottom), read.found, read.page)
-                joining?.joined(box) ?: PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(box))
+                joinedTo?.joined(box) ?: PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(box))
             }
         }
         if (record != null) lastPage = record
         // A joined page's run is the box just added to it; any other page's run is the page.
-        val result = if (joining != null) record?.boxes?.last()?.result else record?.page
+        val result = if (joinedTo != null) record?.boxes?.last()?.result else record?.page
         val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
@@ -725,7 +725,7 @@ class OverlayService : Service() {
         }
         val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
         // Drawn whole even when the box added nothing, so the reader is back where they were (#579).
-        val drawn = if (joining != null) record?.page else shown
+        val drawn = if (joinedTo != null) record?.page else shown
         withContext(Dispatchers.Main) {
             floatingButtonOverlay.hideProgress()
             if (drawn != null) {

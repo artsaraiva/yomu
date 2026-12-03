@@ -130,7 +130,7 @@ class RegionJoinTest {
     private fun drawnBubble(id: Int, text: String) = TypesetBubble(id, text, "原文$id", 14f, listOf(text), floatArrayOf(id * 10f, 0f, id * 10f + 8f, 8f))
 
     /** A page of [ids], each answered, drawn and read, with timings and a reply of its own run. */
-    private fun run(ids: List<Int>, reply: String, totalMs: Long, outcome: TranslationOutcome = TranslationOutcome.SUCCESS) = PipelineResult(
+    private fun pageRun(ids: List<Int>, reply: String, totalMs: Long, outcome: TranslationOutcome = TranslationOutcome.SUCCESS) = PipelineResult(
         typesetBubbles = ids.map { drawnBubble(it, "Line $it") },
         translationResult = TranslationResult(ids.map { TranslatedBubble(it, "原文$it", "Line $it", answered = true) }, reply, totalMs / 2, outcome),
         pageWidth = width,
@@ -146,8 +146,8 @@ class RegionJoinTest {
 
     @Test
     fun `a joined page holds the page's bubbles, then the region's, with every id, bound and read`() {
-        val page = run(listOf(1, 2), "[1] Line 1\n[2] Line 2", totalMs = 9_000L)
-        val region = run(listOf(3, 4), "[3] Line 3\n[4] Line 4", totalMs = 3_000L)
+        val page = pageRun(listOf(1, 2), "[1] Line 1\n[2] Line 2", totalMs = 9_000L)
+        val region = pageRun(listOf(3, 4), "[3] Line 3\n[4] Line 4", totalMs = 3_000L)
 
         val joined = joinRegion(page, region)
 
@@ -162,8 +162,8 @@ class RegionJoinTest {
     /** The region's own timings and reply live in its box, so the page's describe the page's own run. */
     @Test
     fun `a joined page keeps the page's size, timings, reply and outcome`() {
-        val page = run(listOf(1, 2), "page reply", totalMs = 9_000L)
-        val region = run(listOf(3), "region reply", totalMs = 3_000L, outcome = TranslationOutcome.TIMEOUT)
+        val page = pageRun(listOf(1, 2), "page reply", totalMs = 9_000L)
+        val region = pageRun(listOf(3), "region reply", totalMs = 3_000L, outcome = TranslationOutcome.TIMEOUT)
 
         val joined = joinRegion(page, region)
 
@@ -177,9 +177,9 @@ class RegionJoinTest {
 
     @Test
     fun `a joined last page keeps its capture, fingerprint and settings and adds each box in the order drawn`() {
-        val last = lastPage(fingerprint(screen(1))).let { PageRecord(it.capture, it.fingerprint, run(listOf(1, 2), "page", 9_000L), settings, recalled = true) }
-        val first = PageBox(floatArrayOf(0f, 0f, 40f, 40f), RegionFound.DETECTED, run(listOf(3), "first", 2_000L))
-        val second = PageBox(floatArrayOf(50f, 0f, 90f, 40f), RegionFound.FALLBACK, run(listOf(4), "second", 1_000L))
+        val last = lastPage(fingerprint(screen(1))).let { PageRecord(it.capture, it.fingerprint, pageRun(listOf(1, 2), "page", 9_000L), settings, recalled = true) }
+        val first = PageBox(floatArrayOf(0f, 0f, 40f, 40f), RegionFound.DETECTED, pageRun(listOf(3), "first", 2_000L))
+        val second = PageBox(floatArrayOf(50f, 0f, 90f, 40f), RegionFound.FALLBACK, pageRun(listOf(4), "second", 1_000L))
 
         val joined = last.joined(first).joined(second)
 
@@ -194,6 +194,6 @@ class RegionJoinTest {
     /** Detection numbers from 1 and leaves gaps where it drops a bubble, so the highest id is the one to follow. */
     @Test
     fun `a region joining a page numbers on from the page's highest bubble id`() {
-        assertEquals(8, run(listOf(2, 7, 5), "page", 9_000L).nextBubbleId())
+        assertEquals(8, pageRun(listOf(2, 7, 5), "page", 9_000L).nextBubbleId())
     }
 }

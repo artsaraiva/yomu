@@ -108,8 +108,7 @@ class TranslationPipeline(
      * detector looks at the crop, the box is read as one bubble when no bubble is left in it, and every later stage runs
      * on the whole [bitmap], so a box drawn through a balloon still fills the balloon. A region joining a page passes the
      * glyph boxes the page drew translations over in [drawnGlyphBoxes]: a bubble centred in one is not read again, and no
-     * fill reaches one (#579).
-     * Its bubbles are numbered from [firstId], one past the page's highest, so the joined page's ids stay unique.
+     * fill reaches one (#579). Its bubbles are numbered from [firstId], one past the page's highest, so ids stay unique.
      */
     suspend fun processRegion(
         bitmap: Bitmap,

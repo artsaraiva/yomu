@@ -16,13 +16,6 @@ data class ReportOrigin(val appVersion: String, val device: String)
  */
 class PageBox(val bounds: FloatArray, val found: RegionFound, val result: PipelineResult)
 
-/**
- * Whether [page] has bubbles of its own, found on the whole screen, beside those of the [boxes] joined to it (#579).
- * A page that began as a region has only its boxes' bubbles, and its first box's run is its own.
- */
-fun beganOnWholeScreen(page: PipelineResult, boxes: List<PageBox>): Boolean =
-    page.bubbleBounds.keys.any { id -> boxes.none { id in it.result.bubbleBounds } }
-
 private class ReportedBubble(
     val id: Int,
     val bounds: FloatArray,
