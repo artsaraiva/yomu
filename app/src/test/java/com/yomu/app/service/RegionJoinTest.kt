@@ -9,12 +9,14 @@ import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.TranslationPipeline.Stage
+import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.TranslatedBubble
 import com.yomu.pipeline.translation.TranslationResult
 import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -171,5 +173,21 @@ class RegionJoinTest {
         assertEquals("page reply", joined.translationResult.rawResponse)
         assertEquals(4_500L, joined.translationResult.translationTimeMs)
         assertEquals(TranslationOutcome.SUCCESS, joined.translationResult.outcome)
+    }
+
+    @Test
+    fun `a joined last page keeps its capture, fingerprint and settings and adds each box in the order drawn`() {
+        val last = lastPage(fingerprint(screen(1))).let { PageRecord(it.capture, it.fingerprint, run(listOf(1, 2), "page", 9_000L), settings, recalled = true) }
+        val first = PageBox(floatArrayOf(0f, 0f, 40f, 40f), RegionFound.DETECTED, run(listOf(3), "first", 2_000L))
+        val second = PageBox(floatArrayOf(50f, 0f, 90f, 40f), RegionFound.FALLBACK, run(listOf(4), "second", 1_000L))
+
+        val joined = last.joined(first).joined(second)
+
+        assertSame(last.capture, joined.capture)
+        assertSame(last.fingerprint, joined.fingerprint)
+        assertEquals(settings, joined.settings)
+        assertTrue(joined.recalled)
+        assertEquals(listOf(first, second), joined.boxes)
+        assertEquals(listOf(1, 2, 3, 4), joined.page.typesetBubbles.map { it.bubbleId })
     }
 }

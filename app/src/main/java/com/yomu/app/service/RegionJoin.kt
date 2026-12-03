@@ -32,3 +32,10 @@ fun joinRegion(page: PipelineResult, region: PipelineResult): PipelineResult = p
     reads = page.reads + region.reads,
     droppedReads = page.droppedReads + region.droppedReads
 )
+
+/**
+ * This last page with [box], a region drawn on its screen, joined to it: the page gains the box's bubbles, and the box
+ * follows the earlier ones. Capture and fingerprint stay the page's first, so every box shares the capture's space.
+ */
+fun PageRecord.joined(box: PageBox): PageRecord =
+    PageRecord(capture, fingerprint, joinRegion(page, box.result), settings, recalled, boxes + box)
