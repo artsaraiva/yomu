@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yomu.app.service.Recommendation
-import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.core.toFileSizeString
@@ -38,10 +37,6 @@ internal fun recommendedSummary(recommendation: Recommendation): String {
     val reset = "resets Performance to defaults".takeIf { recommendation.resetsLimits }
     return listOfNotNull(switch, reset).joinToString(" and ").replaceFirstChar(Char::uppercase) + "."
 }
-
-/** [deliverables] with the recommended one first, so the picker leads with it (#591); the rest keep their order. */
-internal fun pinnedFirst(deliverables: List<SlotDeliverable>, recommendedId: String?): List<SlotDeliverable> =
-    deliverables.sortedByDescending { it.id == recommendedId }
 
 /**
  * "Use recommended for this phone" (#591): a button that first shows what [recommendation] changes, and confirming

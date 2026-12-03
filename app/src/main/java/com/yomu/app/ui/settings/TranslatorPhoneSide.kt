@@ -27,8 +27,9 @@ import com.yomu.app.ui.theme.warnedText
 
 /**
  * The phone's side of the Translator page (#548): "Use recommended for this phone" (#591), the downloaded models as
- * cards, the rest to download, and the ones this phone can't hold folded into one row. The recommended model leads its
- * group with a badge. A model's licence, experimental status and Delete are in its detail.
+ * cards, the rest to download, the ones this phone can't hold folded into one row, and "Show all models" (#593), which
+ * lists the whole catalog instead of the short list. The recommended model leads its group with a badge. A model's
+ * licence, experimental status and Delete are in its detail.
  */
 @Composable
 internal fun PhoneModelList(
@@ -36,14 +37,14 @@ internal fun PhoneModelList(
     onPick: (String) -> Unit,
     onCancel: (String) -> Unit,
     onDelete: (String) -> Unit,
-    onUseRecommended: () -> Unit
+    onUseRecommended: () -> Unit,
+    onShowAllModels: (Boolean) -> Unit
 ) {
-    val deliverables = pinnedFirst(state.deliverables[ModelType.LLM].orEmpty(), state.recommendation.id)
+    val deliverables = state.listedModels()
     val statuses = state.models.associate { it.id to it.status }
     val selectedId = state.selectedIds[ModelType.LLM]
     val pendingId = state.pendingIds[ModelType.LLM]
     val groups = phoneModels(deliverables, statuses, state.downloads.keys + setOfNotNull(pendingId), state::fits)
-    var showMore by rememberSaveable { mutableStateOf(false) }
     var showTooBig by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
@@ -59,12 +60,11 @@ internal fun PhoneModelList(
             DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
         }
     }
-    val listed = groups.toDownload + if (showMore) groups.more else emptyList()
-    if (listed.isNotEmpty() || groups.more.isNotEmpty()) {
+    if (groups.toDownload.isNotEmpty()) {
         GroupLabel(if (groups.downloaded.isEmpty()) "To download" else "More to download")
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
-                listed.forEachIndexed { index, model ->
+                groups.toDownload.forEachIndexed { index, model ->
                     if (index > 0) Divider(Modifier.padding(horizontal = 16.dp))
                     val status = statuses[model.id]
                     val progress = state.downloads[model.id]
@@ -74,16 +74,13 @@ internal fun PhoneModelList(
                         onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
                     )
                 }
-                if (groups.more.isNotEmpty()) {
-                    if (listed.isNotEmpty()) Divider(Modifier.padding(horizontal = 16.dp))
-                    FoldRow(if (showMore) "Show fewer" else moreLabel(groups.more.size), showMore) { showMore = !showMore }
-                }
             }
         }
     }
     if (groups.tooBig.isNotEmpty()) {
         TooBigCard(groups.tooBig, showTooBig, onToggle = { showTooBig = !showTooBig }) { detailId = it.id }
     }
+    ShowAllModels(state.showAllModels, onShowAllModels)
 
     deliverables.firstOrNull { it.id == detailId }?.let { model ->
         ModelDetailSheet(

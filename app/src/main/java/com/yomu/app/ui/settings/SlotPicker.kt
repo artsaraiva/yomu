@@ -62,9 +62,9 @@ internal fun SlotPicker(
 }
 
 /**
- * The slot's full model list, opened from [SlotPicker]'s card or from setup's Change link (#464). Given a
- * [recommendation], the translator's sheet pins the recommended model first with its badge, under "Use recommended
- * for this phone" (#591).
+ * The slot's model list, opened from [SlotPicker]'s card or from setup's Change link (#464), in the order given. Given
+ * a [recommendation], the translator's sheet badges the recommended model under "Use recommended for this phone"
+ * (#591); given [onShowAllModels], it ends with the "Show all models" switch (#593).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,7 +84,9 @@ internal fun SlotPickerSheet(
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
     recommendation: Recommendation? = null,
-    onUseRecommended: () -> Unit = {}
+    onUseRecommended: () -> Unit = {},
+    showAllModels: Boolean = false,
+    onShowAllModels: ((Boolean) -> Unit)? = null
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
@@ -95,7 +97,7 @@ internal fun SlotPickerSheet(
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge)
             recommendation?.let { UseRecommended(it, onUseRecommended) }
-            pinnedFirst(deliverables, recommendation?.id).forEach { deliverable ->
+            deliverables.forEach { deliverable ->
                 DeliverableRow(
                     deliverable = deliverable,
                     recommended = deliverable.id == recommendation?.id,
@@ -110,6 +112,7 @@ internal fun SlotPickerSheet(
                     onDelete = { if (deliverable.id == selectedId) confirmDelete = deliverable.id else onDelete(deliverable.id) }
                 )
             }
+            onShowAllModels?.let { ShowAllModels(showAllModels, it) }
         }
     }
     confirmDelete?.let { id ->

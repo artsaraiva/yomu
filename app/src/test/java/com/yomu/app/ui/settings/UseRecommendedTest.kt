@@ -8,8 +8,6 @@ import org.junit.Test
 class UseRecommendedTest {
     private val gb = 1024L * 1024 * 1024
     private val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", gb, "Apache-2.0", multilingual = true)
-    private val cat = SlotDeliverable("cat", "CAT-Translate 0.8B", gb / 2, "MIT", multilingual = false)
-    private val hy = SlotDeliverable("hy", "Hy-MT2 1.8B", gb, "Apache-2.0", experimental = true, multilingual = true)
 
     @Test
     fun `the summary names the model, its download and the Performance reset`() {
@@ -27,11 +25,5 @@ class UseRecommendedTest {
     @Test
     fun `on the recommended model the summary lists only the Performance reset`() {
         assertEquals("Resets Performance to defaults.", recommendedSummary(Recommendation(qwen.id, resetsLimits = true)))
-    }
-
-    @Test
-    fun `the recommended model is pinned first and the rest keep their order`() {
-        assertEquals(listOf(qwen, cat, hy), pinnedFirst(listOf(cat, qwen, hy), qwen.id))
-        assertEquals(listOf(cat, qwen, hy), pinnedFirst(listOf(cat, qwen, hy), null))
     }
 }

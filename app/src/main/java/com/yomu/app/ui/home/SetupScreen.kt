@@ -109,7 +109,7 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
     if (changingTranslator) {
         SlotPickerSheet(
             title = "Translator",
-            deliverables = state.deliverables[ModelType.LLM].orEmpty(),
+            deliverables = state.listedModels(),
             selectedId = state.chosenIds[ModelType.LLM],
             pendingId = null,
             statuses = state.models.associate { it.id to it.status },
@@ -129,7 +129,9 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             onUseRecommended = {
                 viewModel.useRecommended()
                 changingTranslator = false
-            }
+            },
+            showAllModels = state.showAllModels,
+            onShowAllModels = viewModel::setShowAllModels
         )
     }
 }
