@@ -6,7 +6,9 @@ import com.yomu.app.overlay.OverlayBounds
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.TargetLanguage
+import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
+import com.yomu.pipeline.TranslationPipeline.Stage
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.TranslatedBubble
 import com.yomu.pipeline.translation.TranslationResult
@@ -121,5 +123,53 @@ class RegionJoinTest {
         )
 
         assertEquals(listOf(RectF(10f, 10f, 60f, 90f)), page.drawnGlyphBoxes())
+    }
+
+    private fun drawnBubble(id: Int, text: String) = TypesetBubble(id, text, "原文$id", 14f, listOf(text), floatArrayOf(id * 10f, 0f, id * 10f + 8f, 8f))
+
+    /** A page of [ids], each answered, drawn and read, with timings and a reply of its own run. */
+    private fun run(ids: List<Int>, reply: String, totalMs: Long, outcome: TranslationOutcome = TranslationOutcome.SUCCESS) = PipelineResult(
+        typesetBubbles = ids.map { drawnBubble(it, "Line $it") },
+        translationResult = TranslationResult(ids.map { TranslatedBubble(it, "原文$it", "Line $it", answered = true) }, reply, totalMs / 2, outcome),
+        pageWidth = width,
+        pageHeight = height,
+        totalTimeMs = totalMs,
+        timeToFirstBubbleMs = totalMs / 3,
+        stageTimesMs = mapOf(Stage.BUBBLE_DETECTION to totalMs / 10, Stage.TRANSLATION to totalMs / 2),
+        bubbleBounds = ids.associateWith { floatArrayOf(it * 10f, 0f, it * 10f + 8f, 8f) },
+        reads = ids.associateWith { OcrResult("原文$it", 0.95f, floatArrayOf()) },
+        droppedReads = mapOf(ids.last() + 100 to "12:00"),
+        typesetMs = totalMs / 20
+    )
+
+    @Test
+    fun `a joined page holds the page's bubbles, then the region's, with every id, bound and read`() {
+        val page = run(listOf(1, 2), "[1] Line 1\n[2] Line 2", totalMs = 9_000L)
+        val region = run(listOf(3, 4), "[3] Line 3\n[4] Line 4", totalMs = 3_000L)
+
+        val joined = joinRegion(page, region)
+
+        assertEquals(listOf(1, 2, 3, 4), joined.typesetBubbles.map { it.bubbleId })
+        assertEquals(page.translationResult.translations + region.translationResult.translations, joined.translationResult.translations)
+        assertEquals(listOf(1, 2, 3, 4), joined.bubbleBounds.keys.toList())
+        assertEquals(listOf(30f, 0f, 38f, 8f), joined.bubbleBounds.getValue(3).toList())
+        assertEquals(listOf(1, 2, 3, 4), joined.reads.keys.toList())
+        assertEquals(mapOf(102 to "12:00", 104 to "12:00"), joined.droppedReads)
+    }
+
+    /** The region's own timings and reply live in its box, so the page's describe the page's own run. */
+    @Test
+    fun `a joined page keeps the page's size, timings, reply and outcome`() {
+        val page = run(listOf(1, 2), "page reply", totalMs = 9_000L)
+        val region = run(listOf(3), "region reply", totalMs = 3_000L, outcome = TranslationOutcome.TIMEOUT)
+
+        val joined = joinRegion(page, region)
+
+        assertEquals(listOf(width, height), listOf(joined.pageWidth, joined.pageHeight))
+        assertEquals(listOf(9_000L, 3_000L, 450L), listOf(joined.totalTimeMs, joined.timeToFirstBubbleMs, joined.typesetMs))
+        assertEquals(page.stageTimesMs, joined.stageTimesMs)
+        assertEquals("page reply", joined.translationResult.rawResponse)
+        assertEquals(4_500L, joined.translationResult.translationTimeMs)
+        assertEquals(TranslationOutcome.SUCCESS, joined.translationResult.outcome)
     }
 }

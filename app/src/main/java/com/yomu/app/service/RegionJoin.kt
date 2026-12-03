@@ -17,3 +17,18 @@ fun joinsLastPage(frozen: PageFingerprint, settings: PageSettings, lastPage: Pag
  */
 fun PipelineResult.drawnGlyphBoxes(): List<RectF> =
     typesetBubbles.mapNotNull { bubble -> bubbleBounds[bubble.bubbleId]?.let { RectF(it[0], it[1], it[2], it[3]) } }
+
+/**
+ * [page] with [region]'s bubbles added after its own, so its translations keep their stacking and never change. The ids
+ * are unique, as the region numbered on after the page's. Size, timings, reply and outcome stay the page's own run's: the
+ * region's are kept in its box.
+ */
+fun joinRegion(page: PipelineResult, region: PipelineResult): PipelineResult = page.copy(
+    typesetBubbles = page.typesetBubbles + region.typesetBubbles,
+    translationResult = page.translationResult.copy(
+        translations = page.translationResult.translations + region.translationResult.translations
+    ),
+    bubbleBounds = page.bubbleBounds + region.bubbleBounds,
+    reads = page.reads + region.reads,
+    droppedReads = page.droppedReads + region.droppedReads
+)
