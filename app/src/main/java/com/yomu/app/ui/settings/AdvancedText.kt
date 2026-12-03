@@ -95,7 +95,7 @@ internal val ResourceLimit.label: String
         ResourceLimit.FIT_BUDGET_PERCENT -> "Memory budget"
     }
 
-/** What a limit's slider says below it: what moving it costs, in the error colour while it [warning]s. */
+/** What a limit's slider says below it: what moving it costs, or a [warning] the slider shows in the error colour. */
 internal data class LimitCaption(val text: String, val warning: Boolean = false)
 
 /**
