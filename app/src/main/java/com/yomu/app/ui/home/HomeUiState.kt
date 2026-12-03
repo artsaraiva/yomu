@@ -5,6 +5,7 @@ import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.db.entities.TranslationEntity
+import com.yomu.app.service.CrashOffer
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
@@ -47,6 +48,8 @@ data class HomeUiState(
     val setupLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
+    /** The crash of the phone model in use the reader hasn't answered, with the smaller model offered (#594), or null. */
+    val crashOffer: CrashOffer? = null,
     /** The registered translators' groups, listed in the picker after the phone's (#534). */
     val translatorGroups: List<PickerGroup> = emptyList(),
     /** The one action a translator puts on Home, such as a server to set up, or null for none. */

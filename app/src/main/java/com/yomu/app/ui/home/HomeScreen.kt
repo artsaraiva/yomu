@@ -55,6 +55,8 @@ fun HomeScreen(
                 IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
             }
         }
+        // Above the reading control: it says why Yomu closed last time before the reader starts again (#594).
+        state.crashOffer?.let { offer -> item { CrashCard(offer, viewModel::answerCrashOffer) } }
         item { ReadingHero(state, onRequestScreenCapture, viewModel::stopService, viewModel::openSetup) }
         if (state.serviceError) item {
             PaperError("Couldn't start reading. Tap Start reading to try again.", viewModel::dismissServiceError)
