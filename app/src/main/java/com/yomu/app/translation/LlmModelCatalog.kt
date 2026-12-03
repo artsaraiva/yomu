@@ -50,8 +50,8 @@ data class LlmModelOption(
     val multilingual: Boolean,
     /** Per-model (#84): a model that can emit one id-keyed reply for the whole page carries true and
      *  routes to the grammar-constrained page-level batch call (ADR-0013); CAT-Translate 0.8b cannot,
-     *  and Qwen3.5 0.8B copies the page back (#602), so both stay per-line. Read by the slot, and by the settings screen, which hides the
-     *  per-line-only capture-context switch when it is true. */
+     *  and Qwen3.5 0.8B copies the page back (#602), so both stay per-line. Read by the slot, and by the
+     *  settings screen, which hides the per-line-only capture-context switch when it is true. */
     val idKeyedBatch: Boolean,
     val promptMode: TranslationPromptMode,
     /**
