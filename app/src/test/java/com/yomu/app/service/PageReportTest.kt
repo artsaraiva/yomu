@@ -380,4 +380,16 @@ class PageReportTest {
 
         assertEquals("[0] Hello\n[1] Goodbye\n--- box 1 ---\n[2] Again", String(files.getValue("reply.txt")))
     }
+
+    /** A region's fingerprint is the whole screen's, so only a page that began there may be recalled for it. */
+    @Test
+    fun `a page began on the whole screen unless every bubble on it is a box's`() {
+        val region = PageBox(floatArrayOf(0f, 380f, 300f, 540f), RegionFound.DETECTED, oneBubbleRegion(2, "Again", x = 10f))
+        val alone = PageBox(floatArrayOf(0f, 10f, 500f, 300f), RegionFound.DETECTED, twoBubblePage)
+
+        assertTrue(beganOnWholeScreen(twoBubblePage, boxes = emptyList()))
+        assertTrue(beganOnWholeScreen(joinRegion(twoBubblePage, region.result), listOf(region)))
+        assertFalse(beganOnWholeScreen(twoBubblePage, listOf(alone)))
+        assertFalse(beganOnWholeScreen(joinRegion(twoBubblePage, region.result), listOf(alone, region)))
+    }
 }
