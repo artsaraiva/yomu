@@ -55,16 +55,16 @@ class SetupLanguageTest {
         language.choose(TargetLanguage.BRAZILIAN_PORTUGUESE)
 
         assertEquals(TargetLanguage.BRAZILIAN_PORTUGUESE, slots.targetLanguage())
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM))
+        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
     }
 
     @Test
-    fun `a language an English-only translator can't write puts the default translator in the kit`() = runTest {
+    fun `a language an English-only translator can't write puts the recommended translator in the kit`() = runTest {
         slots.pick(ModelType.LLM, Constants.CAT_TRANSLATION_MODEL_ID, ModelStatus.AVAILABLE, eightGb)
 
         language.choose(TargetLanguage.SPANISH)
 
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM))
+        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
         assertEquals(TargetLanguage.SPANISH, slots.chosenLanguage())
     }
 

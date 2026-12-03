@@ -275,17 +275,47 @@ class ModelSlotSelectionTest {
 
         assertEquals(
             listOf(Constants.BUBBLE_DETECTION_MODEL_ID, Constants.HAYAI_OCR_MODEL_ID, Constants.CAT_TRANSLATION_MODEL_ID),
-            ModelType.entries.map(selection::chosenId)
+            ModelType.entries.map { selection.chosenId(it, floor, emptyMap()) }
         )
     }
 
+    // Stands in for a recommended model other than the default, which the one-rung ladder can't produce yet.
+    private val floor = Constants.QWEN35_08B_MODEL_ID
+
     @Test
-    fun `a cleared slot is set up with its curated default`() = runTest {
+    fun `a cleared translation slot is set up with the recommended model`() = runTest {
         selection.pick(ModelType.LLM, Constants.CAT_TRANSLATION_MODEL_ID, ModelStatus.READY, eightGb)
         selection.delete(Constants.CAT_TRANSLATION_MODEL_ID)
 
         assertNull(selection.selectedId(ModelType.LLM))
-        assertEquals(LlmModelCatalog.DEFAULT.id, selection.chosenId(ModelType.LLM))
+        assertEquals(floor, selection.chosenId(ModelType.LLM, floor, emptyMap()))
+    }
+
+    @Test
+    fun `a fresh install is set up with the recommended model, not the default`() {
+        assertEquals(floor, selection.chosenId(ModelType.LLM, floor, emptyMap()))
+    }
+
+    @Test
+    fun `an install already translating with the downloaded default keeps it in setup`() {
+        assertEquals(
+            LlmModelCatalog.DEFAULT.id,
+            selection.chosenId(ModelType.LLM, floor, mapOf(LlmModelCatalog.DEFAULT.id to ModelStatus.READY))
+        )
+    }
+
+    @Test
+    fun `a model the reader picked is kept in setup over the recommended one`() = runTest {
+        selection.pick(ModelType.LLM, Constants.CAT_TRANSLATION_MODEL_ID, ModelStatus.READY, eightGb)
+
+        assertEquals(Constants.CAT_TRANSLATION_MODEL_ID, selection.chosenId(ModelType.LLM, floor, emptyMap()))
+    }
+
+    @Test
+    fun `picking the default in setup keeps it over the recommended model`() = runTest {
+        selection.pick(ModelType.LLM, LlmModelCatalog.DEFAULT.id, ModelStatus.AVAILABLE, eightGb)
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.chosenId(ModelType.LLM, floor, emptyMap()))
     }
 
     private fun deleted(id: String): Boolean =

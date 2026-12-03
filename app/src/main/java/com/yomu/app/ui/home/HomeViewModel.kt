@@ -231,8 +231,10 @@ class HomeViewModel @Inject constructor(
     /** The picks, and readiness with them: whether the phone model is needed follows the translator that takes the pages (#536). */
     private fun HomeUiState.withSlots(): HomeUiState {
         val phoneTranslates = translatorChoice.phoneTranslates()
+        val statuses = models.associate { it.id to it.status }
+        val recommended = slotSelection.recommendedId(fitBudget.totalMemBytes)
         val ready = resolveReadiness(
-            models.associate { it.id to it.status },
+            statuses,
             slotSelection.selectedId(ModelType.DETECTION), slotSelection.selectedId(ModelType.OCR), slotSelection.selectedId(ModelType.LLM),
             Settings.canDrawOverlays(context), phoneTranslates
         )
@@ -241,7 +243,8 @@ class HomeViewModel @Inject constructor(
             phoneTranslates = phoneTranslates,
             // Losing readiness brings setup back, such as the server's address changing with no phone model.
             setupVisible = setupVisible || (readiness == Readiness.Ready && ready != Readiness.Ready),
-            chosenIds = ModelType.entries.associateWith(slotSelection::chosenId),
+            chosenIds = ModelType.entries.associateWith { slotSelection.chosenId(it, recommended, statuses) },
+            recommendedId = recommended,
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
             translationPendingId = slotSelection.pendingId(ModelType.LLM),
             // With the slots, since a download that never completes can return the language to English.

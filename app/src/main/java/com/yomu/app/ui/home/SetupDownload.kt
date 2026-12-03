@@ -25,7 +25,7 @@ internal class SetupDownload(
         try {
             modelManager.refreshModelList()
             for (type in state.value.setupTypes) {
-                val id = slotSelection.chosenId(type)
+                val id = slotSelection.chosenId(type, state.value.recommendedId, state.value.models.associate { it.id to it.status })
                 // Refused before downloading: pick would turn it down afterwards, leaving a download that never takes over.
                 // Its row already says it is too big, so setup just returns to the Download button.
                 if (!ModelSlotSelection.fits(id, slotSelection.fitBudget(state.value.fitBudget.totalMemBytes))) {

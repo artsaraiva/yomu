@@ -37,6 +37,8 @@ data class HomeUiState(
     val setupFailedId: String? = null,
     val deliverables: Map<ModelType, List<SlotDeliverable>> = emptyMap(),
     val chosenIds: Map<ModelType, String> = emptyMap(),
+    /** The model Yomu recommends for this phone (ADR-0026), which setup preselects and the picker pins first. */
+    val recommendedId: String = LlmModelCatalog.DEFAULT.id,
     val translationSelectedId: String? = null,
     val translationPendingId: String? = null,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
