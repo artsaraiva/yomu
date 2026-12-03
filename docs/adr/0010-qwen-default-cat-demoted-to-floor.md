@@ -1,5 +1,7 @@
 # Qwen2.5-1.5B-Instruct becomes the curated default; CAT-Translate-0.8b is demoted to the low-storage floor
 
+> **Revised in part by [#602](https://github.com/artsaraiva/yomu/issues/602) (2026-12-03), under [ADR-0026](0026-recommend-a-model-from-a-curated-ladder.md).** The low-storage floor is now **Qwen3.5 0.8B**, not CAT-Translate-0.8b. It passed ADR-0026's rung check on a 4 GB AVD and is the ladder's lowest rung, so a phone where Qwen2.5-1.5B grades Tight is recommended it. It translates per line, because given an id-keyed page it copies the page back in Japanese. CAT-Translate-0.8b stays in the catalog as a selectable, English-only entry; it was never the floor candidate, since it refused about a third of bubbles on the S23 ([#78](https://github.com/artsaraiva/yomu/issues/78), [#72](https://github.com/artsaraiva/yomu/issues/72)). The default, Qwen2.5-1.5B-Instruct, and the rest of this ADR stand.
+
 **Status:** accepted, 2026-08-18. Exercises the promote trigger [ADR-0009](0009-selectable-translation-model-set.md) named ("a shortlist model proves clearly better *and* safe on the mid-range floor → promoting it to default is a separate decision"). This is that decision.
 
 > **Numbers are historical ([ADR-0015](0015-quality-belongs-to-the-model.md), 2026-09-15).** The decision stands. The bake-off figures below record why Qwen won; they are not a bar a future model must beat, and the eval that produced them is retired.
