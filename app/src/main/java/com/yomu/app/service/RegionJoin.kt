@@ -39,3 +39,6 @@ fun joinRegion(page: PipelineResult, region: PipelineResult): PipelineResult = p
  */
 fun PageRecord.joined(box: PageBox): PageRecord =
     PageRecord(capture, fingerprint, joinRegion(page, box.result), settings, recalled, boxes + box)
+
+/** The id a region joining this page numbers its bubbles from: one past the highest the page detected. */
+fun PipelineResult.nextBubbleId(): Int = (bubbleBounds.keys.maxOrNull() ?: 0) + 1

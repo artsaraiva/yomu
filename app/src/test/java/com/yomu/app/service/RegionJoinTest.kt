@@ -190,4 +190,10 @@ class RegionJoinTest {
         assertEquals(listOf(first, second), joined.boxes)
         assertEquals(listOf(1, 2, 3, 4), joined.page.typesetBubbles.map { it.bubbleId })
     }
+
+    /** Detection numbers from 1 and leaves gaps where it drops a bubble, so the highest id is the one to follow. */
+    @Test
+    fun `a region joining a page numbers on from the page's highest bubble id`() {
+        assertEquals(8, run(listOf(2, 7, 5), "page", 9_000L).nextBubbleId())
+    }
 }
