@@ -300,4 +300,25 @@ class TranslationPipelineTest {
 
         assertEquals(listOf(8), result?.page?.bubbleBounds?.keys?.toList())
     }
+
+    /** A white page with a balloon outline centred at (150, 200), radii 80 by 120, so a bubble in it can grow. */
+    private fun pageWithBalloon(): Bitmap = page().apply {
+        for (y in 0 until height) for (x in 0 until width) {
+            val nx = (x - 150) / 80.0
+            val ny = (y - 200) / 120.0
+            if (nx * nx + ny * ny in 0.95..1.05) setPixel(x, y, Color.BLACK)
+        }
+    }
+
+    @Test
+    fun `a region joining a page keeps its fill clear of a translation the page drew`() = runTest {
+        val speechInCrop = Bubble(2, RectF(110f, 150f, 190f, 250f), 0.9f)
+        val drawn = RectF(195f, 120f, 205f, 140f)
+
+        val result = pipeline(speechInCrop).processRegion(
+            pageWithBalloon(), RectF(0f, 0f, 400f, 400f), targetLanguage = TargetLanguage.ENGLISH, drawnGlyphBoxes = listOf(drawn)
+        )
+
+        assertEquals(listOf(110f, 150f, 190f, 250f), result?.page?.typesetBubbles?.single()?.boundingBox?.toList())
+    }
 }
