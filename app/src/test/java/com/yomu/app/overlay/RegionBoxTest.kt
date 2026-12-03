@@ -8,9 +8,11 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The phone is 1080 × 2400 at 2.75 density, so 32 dp is 88 px. */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
 class RegionBoxTest {
 
     private fun box(start: PointF, end: PointF, scale: Float = 1f) =
