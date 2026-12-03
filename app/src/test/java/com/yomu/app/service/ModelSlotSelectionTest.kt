@@ -113,6 +113,8 @@ class ModelSlotSelectionTest {
 
     private val oneGb = 1L * 1024 * 1024 * 1024
     private val eightGb = 8L * 1024 * 1024 * 1024
+    private val twelveGb = 12L * 1024 * 1024 * 1024
+    private val galaxyS23 = 7_242_452L * 1024
 
     @Test
     fun `picking a model that isn't downloaded records a pending choice and leaves the stored selection unchanged`() = runTest {
@@ -426,25 +428,43 @@ class ModelSlotSelectionTest {
         assertEquals("Apache-2.0", llm.single { it.id == LlmModelCatalog.DEFAULT.id }.licence)
     }
 
-    @Test
-    fun `only a Slow deliverable that fits needs the warning`() {
-        val id = LlmModelCatalog.DEFAULT.id
-        val fast = SlotDeliverable(id, "Fits and fast", oneGb, "MIT")
-        val slow = SlotDeliverable(id, "Fits and slow", 4L * 1024 * 1024 * 1024, "MIT")
+    private fun llm(id: String) = selection.deliverables(ModelType.LLM).single { it.id == id }
 
-        assertTrue(ModelSlotSelection.fits(id, selection.fitBudget(eightGb)))
-        assertTrue(ModelSlotSelection.needsSlowWarning(slow, selection.fitBudget(eightGb)))
-        assertFalse(ModelSlotSelection.needsSlowWarning(fast, selection.fitBudget(eightGb)))
+    private fun switchReasons(id: String, totalMemBytes: Long) =
+        ModelSlotSelection.switchReasons(llm(id), selection.fitBudget(totalMemBytes))
+
+    @Test
+    fun `a fast model that fits comfortably switches without asking`() {
+        assertEquals(emptySet<SwitchReason>(), switchReasons(LlmModelCatalog.DEFAULT.id, eightGb))
     }
 
     @Test
-    fun `a Slow deliverable that does not fit never asks`() {
-        // No curated deliverable is Slow yet, so the id of one outside the budget carries a Slow size here.
-        val tooBig = SlotDeliverable(Constants.CAT_TRANSLATION_14B_MODEL_ID, "Too big", 4L * 1024 * 1024 * 1024, "MIT")
+    fun `a Tight model asks that it may close Yomu`() {
+        assertEquals(setOf(SwitchReason.TIGHT), switchReasons(Constants.QWEN35_4B_MODEL_ID, galaxyS23))
+    }
 
-        assertTrue(tooBig.slow)
-        assertFalse(ModelSlotSelection.fits(tooBig.id, selection.fitBudget(oneGb)))
-        assertFalse(ModelSlotSelection.needsSlowWarning(tooBig, selection.fitBudget(oneGb)))
+    @Test
+    fun `the default asks too where it is Tight`() {
+        assertEquals(setOf(SwitchReason.TIGHT), switchReasons(LlmModelCatalog.DEFAULT.id, 7L * 1024 * 1024 * 1024 / 2))
+    }
+
+    @Test
+    fun `a Slow model that fits comfortably asks only that it is slow`() {
+        // No curated entry is both Slow and Comfortable on a phone yet, so the default's id carries a Slow size here.
+        val slow = SlotDeliverable(LlmModelCatalog.DEFAULT.id, "Fits and slow", 4L * 1024 * 1024 * 1024, "MIT")
+
+        assertEquals(setOf(SwitchReason.SLOW), ModelSlotSelection.switchReasons(slow, selection.fitBudget(eightGb)))
+    }
+
+    @Test
+    fun `a Slow model that is also Tight lists both reasons`() {
+        assertEquals(setOf(SwitchReason.SLOW, SwitchReason.TIGHT), switchReasons(Constants.QWEN35_9B_MODEL_ID, twelveGb))
+    }
+
+    @Test
+    fun `a model that won't fit never asks, since it can't be picked`() {
+        assertTrue(llm(Constants.QWEN35_9B_MODEL_ID).slow)
+        assertEquals(emptySet<SwitchReason>(), switchReasons(Constants.QWEN35_9B_MODEL_ID, eightGb))
     }
 
     private fun deliverableOf(sizeBytes: Long) = SlotDeliverable("size-only", "Size only", sizeBytes, "MIT")

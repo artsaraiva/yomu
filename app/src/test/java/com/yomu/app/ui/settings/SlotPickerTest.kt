@@ -1,6 +1,7 @@
 package com.yomu.app.ui.settings
 
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.service.SwitchReason
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -31,6 +32,12 @@ class SlotPickerTest {
             "1.00 GB · Fast · MIT · Fits this phone · Can't write Spanish",
             deliverableDetail(cat, fits = true, languageBlock = "Can't write Spanish")
         )
+    }
+
+    @Test
+    fun `the switch dialog says what each reason means for the reader`() {
+        assertEquals("It takes longer to translate each page.", switchReasonText(SwitchReason.SLOW))
+        assertEquals("It needs most of this phone's memory. Yomu may close while translating.", switchReasonText(SwitchReason.TIGHT))
     }
 
     @Test

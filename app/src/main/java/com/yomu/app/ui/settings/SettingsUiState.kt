@@ -7,7 +7,9 @@ import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PageRecallStore
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitBudget
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.Translator
 import com.yomu.app.translation.TranslatorPick
@@ -79,8 +81,9 @@ data class SettingsUiState(
 
     fun fits(deliverable: SlotDeliverable): Boolean = ModelSlotSelection.fits(deliverable.id, fitBudget())
 
-    fun needsSlowWarning(deliverable: SlotDeliverable): Boolean =
-        ModelSlotSelection.needsSlowWarning(deliverable, fitBudget())
+    fun fitGrade(deliverable: SlotDeliverable): FitGrade = ModelSlotSelection.fitGrade(deliverable.id, fitBudget())
+
+    fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget())
 
     fun languageBlock(deliverable: SlotDeliverable): String? = ModelSlotSelection.languageBlock(deliverable, targetLanguage)
 

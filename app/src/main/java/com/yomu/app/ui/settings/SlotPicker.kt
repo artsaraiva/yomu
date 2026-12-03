@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.service.SwitchReason
 import com.yomu.app.ui.theme.*
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
@@ -30,7 +31,7 @@ internal fun SlotPicker(
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
     fits: (SlotDeliverable) -> Boolean,
-    needsSlowWarning: (SlotDeliverable) -> Boolean,
+    switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
     onPick: (String) -> Unit,
@@ -53,7 +54,7 @@ internal fun SlotPicker(
         }
     }
     if (open) SlotPickerSheet(
-        title, deliverables, selectedId, pendingId, statuses, downloads, fits, needsSlowWarning, languageBlock, phoneModelIdle,
+        title, deliverables, selectedId, pendingId, statuses, downloads, fits, switchReasons, languageBlock, phoneModelIdle,
         onPick, onCancel, onDelete, onDismiss = { open = false }
     )
 }
@@ -69,7 +70,7 @@ internal fun SlotPickerSheet(
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
     fits: (SlotDeliverable) -> Boolean,
-    needsSlowWarning: (SlotDeliverable) -> Boolean,
+    switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
     onPick: (String) -> Unit,
@@ -78,7 +79,7 @@ internal fun SlotPickerSheet(
     onDismiss: () -> Unit
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmSlow by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -94,7 +95,7 @@ internal fun SlotPickerSheet(
                     progress = downloads[deliverable.id],
                     fits = fits(deliverable),
                     languageBlock = languageBlock(deliverable),
-                    onPick = { if (needsSlowWarning(deliverable)) confirmSlow = deliverable.id else onPick(deliverable.id) },
+                    onPick = { if (switchReasons(deliverable).isNotEmpty()) confirmSwitch = deliverable.id else onPick(deliverable.id) },
                     onCancel = { onCancel(deliverable.id) },
                     onDelete = { if (deliverable.id == selectedId) confirmDelete = deliverable.id else onDelete(deliverable.id) }
                 )
@@ -111,13 +112,14 @@ internal fun SlotPickerSheet(
             onKeep = { confirmDelete = null }
         )
     }
-    confirmSlow?.let { id ->
-        SlowDeliverableDialog(
+    deliverables.firstOrNull { it.id == confirmSwitch }?.let { deliverable ->
+        BeforeYouSwitchDialog(
+            switchReasons(deliverable),
             onConfirm = {
-                confirmSlow = null
-                onPick(id)
+                confirmSwitch = null
+                onPick(deliverable.id)
             },
-            onDismiss = { confirmSlow = null }
+            onDismiss = { confirmSwitch = null }
         )
     }
 }
@@ -151,14 +153,25 @@ internal fun DeleteSelectedDialog(phoneModelIdle: Boolean, onDelete: () -> Unit,
     )
 }
 
-/** Every surface that picks a model asks the same thing, so a Slow pick reads the same wherever it starts. */
+/** What the "Before you switch" dialog says for [reason] (#590). */
+internal fun switchReasonText(reason: SwitchReason): String = when (reason) {
+    SwitchReason.SLOW -> "It takes longer to translate each page."
+    SwitchReason.TIGHT -> "It needs most of this phone's memory. Yomu may close while translating."
+}
+
+/**
+ * Every surface that picks a model asks the same thing before a switch to a Slow or Tight one, listing each of
+ * [reasons] in one dialog so the reader is asked once. Cancelling keeps the current selection.
+ */
 @Composable
-internal fun SlowDeliverableDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun BeforeYouSwitchDialog(reasons: Set<SwitchReason>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("This model is slow") },
-        text = { Text("It is a large model and takes longer to translate each page. Pick it anyway?") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Pick it") } },
+        title = { Text("Before you switch") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { reasons.forEach { Text(switchReasonText(it)) } }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Switch") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }

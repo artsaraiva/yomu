@@ -10,7 +10,9 @@ import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitBudget
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
@@ -67,8 +69,9 @@ data class HomeUiState(
 
     fun fits(deliverable: SlotDeliverable): Boolean = ModelSlotSelection.fits(deliverable.id, fitBudget)
 
-    fun needsSlowWarning(deliverable: SlotDeliverable): Boolean =
-        ModelSlotSelection.needsSlowWarning(deliverable, fitBudget)
+    fun fitGrade(deliverable: SlotDeliverable): FitGrade = ModelSlotSelection.fitGrade(deliverable.id, fitBudget)
+
+    fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget)
 
     fun languageBlock(deliverable: SlotDeliverable): String? = ModelSlotSelection.languageBlock(deliverable, targetLanguage)
 

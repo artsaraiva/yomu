@@ -37,9 +37,9 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
     var showMore by rememberSaveable { mutableStateOf(false) }
     var showTooBig by rememberSaveable { mutableStateOf(false) }
     var detailId by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmSlow by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    val pick: (SlotDeliverable) -> Unit = { if (state.needsSlowWarning(it)) confirmSlow = it.id else onPick(it.id) }
+    val pick: (SlotDeliverable) -> Unit = { if (state.switchReasons(it).isNotEmpty()) confirmSwitch = it.id else onPick(it.id) }
     val pickable: (SlotDeliverable) -> Boolean = { state.fits(it) && state.languageBlock(it) == null }
 
     if (groups.downloaded.isNotEmpty()) {
@@ -95,13 +95,14 @@ internal fun PhoneModelList(state: SettingsUiState, onPick: (String) -> Unit, on
             onKeep = { confirmDelete = null }
         )
     }
-    confirmSlow?.let { id ->
-        SlowDeliverableDialog(
+    deliverables.firstOrNull { it.id == confirmSwitch }?.let { model ->
+        BeforeYouSwitchDialog(
+            state.switchReasons(model),
             onConfirm = {
-                confirmSlow = null
-                onPick(id)
+                confirmSwitch = null
+                onPick(model.id)
             },
-            onDismiss = { confirmSlow = null }
+            onDismiss = { confirmSwitch = null }
         )
     }
 }

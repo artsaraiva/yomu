@@ -45,7 +45,7 @@ internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, typ
         statuses = state.models.associate { it.id to it.status },
         downloads = state.downloads,
         fits = state::fits,
-        needsSlowWarning = state::needsSlowWarning,
+        switchReasons = state::switchReasons,
         languageBlock = state::languageBlock,
         phoneModelIdle = false,
         onPick = { viewModel.pickModel(type, it) },

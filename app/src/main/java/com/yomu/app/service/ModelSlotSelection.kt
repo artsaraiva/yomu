@@ -3,6 +3,7 @@ package com.yomu.app.service
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.FitBudget
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.TargetLanguageStore
@@ -20,6 +21,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import javax.inject.Singleton
+
+/** Why a switch to a model asks first (#590): it translates each page slowly, or it may close Yomu while it loads. */
+enum class SwitchReason { SLOW, TIGHT }
 
 /**
  * Which curated model fills each slot, and which one is waiting to take over. A model picked before it is READY is
@@ -254,14 +258,23 @@ class ModelSlotSelection @Inject constructor(
             !onServer && language != TargetLanguage.ENGLISH && deliverables.none { it.multilingual == true && fits(it) }
         }
 
-        /** A Slow deliverable asks before gigabytes are downloaded; one that doesn't fit can't be picked at all. */
-        fun needsSlowWarning(deliverable: SlotDeliverable, budget: FitBudget): Boolean =
-            deliverable.slow && fits(deliverable.id, budget)
-
-        // Only translation models have a fit budget. Unreadable RAM (0 bytes) leaves only the exempt default (#298).
-        fun fits(id: String, budget: FitBudget): Boolean {
-            val option = LlmModelCatalog.fromId(id) ?: return true
-            return LlmModelCatalog.canRunOnDevice(option, budget)
+        /**
+         * What a switch to [deliverable] asks about first (#590), downloaded or not; empty switches straight away. One
+         * that won't fit asks nothing, since it can't be picked at all.
+         */
+        fun switchReasons(deliverable: SlotDeliverable, budget: FitBudget): Set<SwitchReason> {
+            val grade = fitGrade(deliverable.id, budget)
+            if (grade == FitGrade.WONT_FIT) return emptySet()
+            return setOfNotNull(SwitchReason.SLOW.takeIf { deliverable.slow }, SwitchReason.TIGHT.takeIf { grade == FitGrade.TIGHT })
         }
+
+        // Only translation models have a fit budget, so a reading model always fits (#588 leaves them ungraded).
+        fun fitGrade(id: String, budget: FitBudget): FitGrade {
+            val option = LlmModelCatalog.fromId(id) ?: return FitGrade.COMFORTABLE
+            return LlmModelCatalog.fitGrade(option, budget)
+        }
+
+        // Unreadable RAM (0 bytes) leaves only the exempt default (#298).
+        fun fits(id: String, budget: FitBudget): Boolean = fitGrade(id, budget) != FitGrade.WONT_FIT
     }
 }
