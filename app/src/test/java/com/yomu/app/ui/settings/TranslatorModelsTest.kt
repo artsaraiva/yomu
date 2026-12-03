@@ -3,6 +3,7 @@ package com.yomu.app.ui.settings
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.DeliverableSpeed
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.Translator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -79,27 +80,49 @@ class TranslatorModelsTest {
     fun `a downloaded model's line says whether it is in use, then its size`() {
         val model = catalog.first()
 
-        assertEquals("In use · 1.00 GB", downloadedLine(model, inUse = true, languageBlock = null))
-        assertEquals("Downloaded · 1.00 GB", downloadedLine(model, inUse = false, languageBlock = null))
-        assertEquals("Downloaded · 1.00 GB · Can't write Spanish", downloadedLine(model, inUse = false, languageBlock = "Can't write Spanish"))
+        assertEquals("In use · 1.00 GB", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals("Downloaded · 1.00 GB", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals(
+            "Downloaded · 1.00 GB · Can't write Spanish",
+            downloadedLine(model, inUse = false, languageBlock = "Can't write Spanish", FitGrade.COMFORTABLE)
+        )
+    }
+
+    @Test
+    fun `a downloaded model that doesn't fit comfortably says so`() {
+        val model = catalog.first()
+
+        assertEquals("In use · 1.00 GB · Tight fit: may close Yomu", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.TIGHT))
+        assertEquals("Downloaded · 1.00 GB · Needs more memory", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.WONT_FIT))
     }
 
     @Test
     fun `a model to download says nothing until something is happening to it`() {
-        assertNull(downloadNote(ModelStatus.AVAILABLE, progress = null, pending = false, languageBlock = null))
-        assertEquals("Downloading 42% · Takes over when downloaded", downloadNote(ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null))
-        assertEquals("Couldn't download", downloadNote(ModelStatus.ERROR, null, pending = false, languageBlock = null))
-        assertEquals("Can't write Spanish", downloadNote(ModelStatus.AVAILABLE, null, pending = false, languageBlock = "Can't write Spanish"))
+        val fits = FitGrade.COMFORTABLE
+        assertNull(downloadNote(ModelStatus.AVAILABLE, progress = null, pending = false, languageBlock = null, fits))
+        assertEquals("Downloading 42% · Takes over when downloaded", downloadNote(ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, fits))
+        assertEquals("Couldn't download", downloadNote(ModelStatus.ERROR, null, pending = false, languageBlock = null, fits))
+        assertEquals("Can't write Spanish", downloadNote(ModelStatus.AVAILABLE, null, pending = false, languageBlock = "Can't write Spanish", fits))
+    }
+
+    @Test
+    fun `a Tight model to download warns that it may close Yomu`() {
+        assertEquals("Tight fit: may close Yomu", downloadNote(ModelStatus.AVAILABLE, null, pending = false, languageBlock = null, FitGrade.TIGHT))
+        assertEquals(
+            "Downloading 42% · Takes over when downloaded · Tight fit: may close Yomu",
+            downloadNote(ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, FitGrade.TIGHT)
+        )
     }
 
     @Test
     fun `a model's detail holds what left its card`() {
         val plain = SlotDeliverable("q", "Qwen", gb, "Apache-2.0", multilingual = true)
 
-        assertEquals(listOf("1.00 GB", "Licence: Apache-2.0"), modelFacts(plain, fits = true))
+        assertEquals(listOf("1.00 GB", "Licence: Apache-2.0"), modelFacts(plain, FitGrade.COMFORTABLE))
+        assertEquals(listOf("1.00 GB", "Licence: Apache-2.0", "Tight fit: may close Yomu"), modelFacts(plain, FitGrade.TIGHT))
         assertEquals(
             listOf("1.00 GB", "Licence: Apache-2.0", "Experimental", "Needs more memory than this phone has"),
-            modelFacts(plain.copy(experimental = true), fits = false)
+            modelFacts(plain.copy(experimental = true), FitGrade.WONT_FIT)
         )
     }
 

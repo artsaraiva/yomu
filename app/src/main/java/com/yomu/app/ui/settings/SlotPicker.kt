@@ -15,6 +15,8 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.service.SwitchReason
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.*
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
@@ -29,8 +31,8 @@ internal fun SlotPicker(
     pendingId: String?,
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
-    fits: (SlotDeliverable) -> Boolean,
-    needsSlowWarning: (SlotDeliverable) -> Boolean,
+    fitGrade: (SlotDeliverable) -> FitGrade,
+    switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
     onPick: (String) -> Unit,
@@ -53,7 +55,7 @@ internal fun SlotPicker(
         }
     }
     if (open) SlotPickerSheet(
-        title, deliverables, selectedId, pendingId, statuses, downloads, fits, needsSlowWarning, languageBlock, phoneModelIdle,
+        title, deliverables, selectedId, pendingId, statuses, downloads, fitGrade, switchReasons, languageBlock, phoneModelIdle,
         onPick, onCancel, onDelete, onDismiss = { open = false }
     )
 }
@@ -68,8 +70,8 @@ internal fun SlotPickerSheet(
     pendingId: String?,
     statuses: Map<String, ModelStatus>,
     downloads: Map<String, Int>,
-    fits: (SlotDeliverable) -> Boolean,
-    needsSlowWarning: (SlotDeliverable) -> Boolean,
+    fitGrade: (SlotDeliverable) -> FitGrade,
+    switchReasons: (SlotDeliverable) -> Set<SwitchReason>,
     languageBlock: (SlotDeliverable) -> String?,
     phoneModelIdle: Boolean,
     onPick: (String) -> Unit,
@@ -78,7 +80,7 @@ internal fun SlotPickerSheet(
     onDismiss: () -> Unit
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmSlow by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
@@ -92,9 +94,9 @@ internal fun SlotPickerSheet(
                     pending = deliverable.id == pendingId,
                     status = statuses[deliverable.id],
                     progress = downloads[deliverable.id],
-                    fits = fits(deliverable),
+                    grade = fitGrade(deliverable),
                     languageBlock = languageBlock(deliverable),
-                    onPick = { if (needsSlowWarning(deliverable)) confirmSlow = deliverable.id else onPick(deliverable.id) },
+                    onPick = { if (switchReasons(deliverable).isNotEmpty()) confirmSwitch = deliverable.id else onPick(deliverable.id) },
                     onCancel = { onCancel(deliverable.id) },
                     onDelete = { if (deliverable.id == selectedId) confirmDelete = deliverable.id else onDelete(deliverable.id) }
                 )
@@ -111,13 +113,14 @@ internal fun SlotPickerSheet(
             onKeep = { confirmDelete = null }
         )
     }
-    confirmSlow?.let { id ->
-        SlowDeliverableDialog(
+    deliverables.firstOrNull { it.id == confirmSwitch }?.let { deliverable ->
+        BeforeYouSwitchDialog(
+            switchReasons(deliverable),
             onConfirm = {
-                confirmSlow = null
-                onPick(id)
+                confirmSwitch = null
+                onPick(deliverable.id)
             },
-            onDismiss = { confirmSlow = null }
+            onDismiss = { confirmSwitch = null }
         )
     }
 }
@@ -151,14 +154,25 @@ internal fun DeleteSelectedDialog(phoneModelIdle: Boolean, onDelete: () -> Unit,
     )
 }
 
-/** Every surface that picks a model asks the same thing, so a Slow pick reads the same wherever it starts. */
+/** What the "Before you switch" dialog says for [reason] (#590). */
+internal fun switchReasonText(reason: SwitchReason): String = when (reason) {
+    SwitchReason.SLOW -> "It takes longer to translate each page."
+    SwitchReason.TIGHT -> "It needs most of this phone's memory. Yomu may close while translating."
+}
+
+/**
+ * Every surface that picks a model asks the same thing before a switch to a Slow or Tight one, listing each of
+ * [reasons] in one dialog so the reader is asked once. Cancelling keeps the current selection.
+ */
 @Composable
-internal fun SlowDeliverableDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+internal fun BeforeYouSwitchDialog(reasons: Set<SwitchReason>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("This model is slow") },
-        text = { Text("It is a large model and takes longer to translate each page. Pick it anyway?") },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Pick it") } },
+        title = { Text("Before you switch") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { reasons.forEach { Text(switchReasonText(it)) } }
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text("Switch") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
@@ -183,13 +197,23 @@ internal fun deliverableStatus(status: ModelStatus?, progress: Int?, selected: B
     else -> "Not downloaded"
 } + if (pending) " · Takes over when downloaded" else ""
 
-internal fun deliverableDetail(deliverable: SlotDeliverable, fits: Boolean, languageBlock: String? = null): String = listOfNotNull(
+/** A Tight model's label, which every surface draws in the error color (#590). */
+internal const val TIGHT_FIT_LABEL = "Tight fit: may close Yomu"
+
+/** What a row says about a model's fit where space is short: nothing for a Comfortable one (#590). */
+internal fun fitWarning(grade: FitGrade): String? = when (grade) {
+    FitGrade.COMFORTABLE -> null
+    FitGrade.TIGHT -> TIGHT_FIT_LABEL
+    FitGrade.WONT_FIT -> "Needs more memory"
+}
+
+internal fun deliverableDetail(deliverable: SlotDeliverable, grade: FitGrade, languageBlock: String? = null): String = listOfNotNull(
     deliverable.sizeBytes.toFileSizeString(),
     deliverable.speed.label,
     deliverable.languageLabel.takeIf { languageBlock == null },
     deliverable.licence,
     "Experimental".takeIf { deliverable.experimental },
-    if (fits) "Fits this phone" else "Needs more memory",
+    fitWarning(grade) ?: "Fits this phone",
     languageBlock
 ).joinToString(" · ")
 
@@ -200,13 +224,13 @@ private fun DeliverableRow(
     pending: Boolean,
     status: ModelStatus?,
     progress: Int?,
-    fits: Boolean,
+    grade: FitGrade,
     languageBlock: String?,
     onPick: () -> Unit,
     onCancel: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val pickable = fits && languageBlock == null
+    val pickable = grade != FitGrade.WONT_FIT && languageBlock == null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val statusLabel = deliverableStatus(status, progress, selected, pending)
     Column {
@@ -214,7 +238,7 @@ private fun DeliverableRow(
             RadioButton(selected = selected, onClick = onPick, enabled = pickable)
             Column(Modifier.weight(1f)) {
                 Text(deliverable.name, style = MaterialTheme.typography.titleSmall, color = if (pickable) LocalContentColor.current else muted)
-                Text(deliverableDetail(deliverable, fits, languageBlock), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(warnedText(deliverableDetail(deliverable, grade, languageBlock), TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = muted)
                 Text(
                     statusLabel,
                     style = MaterialTheme.typography.bodySmall,

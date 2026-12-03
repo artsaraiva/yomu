@@ -2,6 +2,7 @@ package com.yomu.app.ui.settings
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.Translator
 import com.yomu.core.toFileSizeString
 
@@ -94,24 +95,33 @@ internal fun modelTags(deliverable: SlotDeliverable): List<String> = listOfNotNu
     deliverable.languageLabel
 )
 
-internal fun downloadedLine(deliverable: SlotDeliverable, inUse: Boolean, languageBlock: String?): String = listOfNotNull(
+internal fun downloadedLine(deliverable: SlotDeliverable, inUse: Boolean, languageBlock: String?, grade: FitGrade): String = listOfNotNull(
     deliverableStatus(ModelStatus.READY, null, inUse, pending = false),
     deliverable.sizeBytes.toFileSizeString(),
+    fitWarning(grade),
     languageBlock
 ).joinToString(" · ")
 
-/** What a model that isn't downloaded says under its name: its download's state, or why it can't be picked. Null for neither. */
-internal fun downloadNote(status: ModelStatus?, progress: Int?, pending: Boolean, languageBlock: String?): String? = listOfNotNull(
+/**
+ * What a model that isn't downloaded says under its name: its download's state, a fit that isn't Comfortable, or why it
+ * can't be picked. Null for none.
+ */
+internal fun downloadNote(status: ModelStatus?, progress: Int?, pending: Boolean, languageBlock: String?, grade: FitGrade): String? = listOfNotNull(
     deliverableStatus(status, progress, selected = false, pending).takeIf { progress != null || pending || status == ModelStatus.ERROR },
+    fitWarning(grade),
     languageBlock
 ).joinToString(" · ").ifEmpty { null }
 
 /** What a model's detail lists: the facts its card leaves out. */
-internal fun modelFacts(deliverable: SlotDeliverable, fits: Boolean): List<String> = listOfNotNull(
+internal fun modelFacts(deliverable: SlotDeliverable, grade: FitGrade): List<String> = listOfNotNull(
     deliverable.sizeBytes.toFileSizeString(),
     "Licence: ${deliverable.licence}",
     "Experimental".takeIf { deliverable.experimental },
-    "Needs more memory than this phone has".takeUnless { fits }
+    when (grade) {
+        FitGrade.COMFORTABLE -> null
+        FitGrade.TIGHT -> TIGHT_FIT_LABEL
+        FitGrade.WONT_FIT -> "Needs more memory than this phone has"
+    }
 )
 
 internal fun moreLabel(count: Int): String = "Show $count more"

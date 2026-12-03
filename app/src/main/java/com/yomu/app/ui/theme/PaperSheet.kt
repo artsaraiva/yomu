@@ -26,6 +26,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 
 /** A bottom sheet on raised paper with [title] over scrolling [content]. */
@@ -45,9 +48,12 @@ fun PaperSheet(title: String, onDismiss: () -> Unit, content: @Composable Column
     }
 }
 
-/** One choice in a [PaperSheet]: a check beside the [checked] one, and [detail] under the title when there is one. */
+/**
+ * One choice in a [PaperSheet]: a check beside the [checked] one, and [detail] under the title when there is one, with
+ * any [warning] in it in the error color.
+ */
 @Composable
-internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, enabled: Boolean = true, warning: String? = null, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -56,7 +62,18 @@ internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, ena
         if (checked) Icon(Icons.Default.Check, contentDescription = "Selected") else Spacer(Modifier.size(24.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) LocalContentColor.current else muted)
-            detail?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+            detail?.let { Text(warnedText(it, warning), style = MaterialTheme.typography.bodySmall, color = muted) }
         }
+    }
+}
+
+/** [text] with [warning] in it drawn in the error color, so a risk stands out of a muted detail line (#590). */
+@Composable
+internal fun warnedText(text: String, warning: String?): AnnotatedString {
+    val error = MaterialTheme.colorScheme.error
+    return buildAnnotatedString {
+        append(text)
+        val start = warning?.let(text::indexOf) ?: -1
+        if (warning != null && start >= 0) addStyle(SpanStyle(color = error), start, start + warning.length)
     }
 }

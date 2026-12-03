@@ -45,6 +45,7 @@ import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.warnedText
 import com.yomu.core.toFileSizeString
 
 /** A downloaded model: tapping the card picks it, and the picked one is outlined. Its detail opens from the dots. */
@@ -64,7 +65,7 @@ internal fun DownloadedCard(model: SlotDeliverable, inUse: Boolean, pickable: Bo
                         model.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         color = if (pickable) LocalContentColor.current else muted
                     )
-                    Text(line, style = MaterialTheme.typography.bodySmall, color = muted)
+                    Text(warnedText(line, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 ModelTags(model)
             }
@@ -114,7 +115,7 @@ private fun ModelSummary(model: SlotDeliverable, pickable: Boolean, note: String
     ) {
         Text(model.name, style = MaterialTheme.typography.titleMedium, color = if (pickable) LocalContentColor.current else muted)
         ModelTags(model)
-        note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else muted) }
+        note?.let { Text(warnedText(it, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else muted) }
     }
 }
 

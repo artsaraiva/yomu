@@ -447,6 +447,74 @@ class LlmModelCatalogTest {
     }
 
     @Test
+    fun `on the S23 at defaults the models lmkd killed grade Tight`() {
+        // #319, #291–#295: the Tight ones are exactly the models the S23's phone checks saw killed while loading.
+        fun grade(id: String) = LlmModelCatalog.fitGrade(LlmModelCatalog.fromId(id)!!, fit(galaxyS23))
+
+        listOf(
+            Constants.QWEN25_15B_MODEL_ID,
+            Constants.QWEN35_2B_MODEL_ID,
+            Constants.HY_MT2_18B_MODEL_ID,
+            Constants.TERNARY_BONSAI_4B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.COMFORTABLE, grade(it)) }
+        listOf(
+            Constants.MINISTRAL3_3B_MODEL_ID,
+            Constants.TERNARY_BONSAI_8B_MODEL_ID,
+            Constants.QWEN35_4B_MODEL_ID,
+            Constants.QWEN3_4B_2507_MODEL_ID,
+            Constants.GEMMA4_E2B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.TIGHT, grade(it)) }
+        listOf(
+            Constants.QWEN35_9B_MODEL_ID,
+            Constants.QWEN35_9B_UNCENSORED_MODEL_ID,
+            Constants.MINISTRAL3_8B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.WONT_FIT, grade(it)) }
+    }
+
+    @Test
+    fun `on 3_5 GiB the default grades Tight and stays pickable`() {
+        val budget = fit(7L * 1024 * 1024 * 1024 / 2)
+
+        assertEquals(FitGrade.TIGHT, LlmModelCatalog.fitGrade(LlmModelCatalog.DEFAULT, budget))
+        assertTrue(LlmModelCatalog.canRunOnDevice(LlmModelCatalog.DEFAULT, budget))
+    }
+
+    @Test
+    fun `the default never grades Won't fit, even on a tiny phone at a low budget`() {
+        assertEquals(FitGrade.TIGHT, LlmModelCatalog.fitGrade(LlmModelCatalog.DEFAULT, fit(1L, percent = 30)))
+    }
+
+    private val phones = listOf(3L, 4L, 6L, 8L, 12L, 16L).map { it * 1024 * 1024 * 1024 } + galaxyS23
+
+    @Test
+    fun `at a 90 percent budget a model that fits only above 60 percent grades Tight`() {
+        val onlyAbove60 = phones.flatMap { ram ->
+            LlmModelCatalog.ALL.filter { !LlmModelCatalog.canRunOnDevice(it, fit(ram)) && LlmModelCatalog.canRunOnDevice(it, fit(ram, percent = 90)) }
+                .map { it to ram }
+        }
+
+        assertTrue("no entry fits only above 60%, so this checks nothing", onlyAbove60.isNotEmpty())
+        onlyAbove60.forEach { (option, ram) ->
+            assertEquals("${option.displayName} on $ram", FitGrade.TIGHT, LlmModelCatalog.fitGrade(option, fit(ram, percent = 90)))
+        }
+    }
+
+    @Test
+    fun `Comfortable and the repack decision agree for every entry and budget`() {
+        // Readable RAM only: unknown RAM repacks every entry (#298) while only the exempt default can be picked.
+        val budgets = phones.flatMap { ram ->
+            listOf(30, 45, 60, 75, 90).flatMap { percent -> listOf(1024, 2048, 4096).map { fit(ram, percent, it) } }
+        }
+
+        LlmModelCatalog.ALL.forEach { option ->
+            budgets.forEach { budget ->
+                val repacks = LlmModelCatalog.profileFor(option, File("m"), GenerationParams(), RuntimeLimits(), budget).repackWeights
+                assertEquals("${option.displayName} at $budget", repacks, LlmModelCatalog.fitGrade(option, budget) == FitGrade.COMFORTABLE)
+            }
+        }
+    }
+
+    @Test
     fun `profileFor repacks when the device memory is unknown`() {
         LlmModelCatalog.ALL.forEach { option ->
             assertTrue(option.displayName, LlmModelCatalog.profileFor(option, File("m"), GenerationParams(), RuntimeLimits(), fit(0L)).repackWeights)
