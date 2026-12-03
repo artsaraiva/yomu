@@ -147,8 +147,8 @@ class ModelSlotSelection @Inject constructor(
 
     /**
      * Sets [language] unless the translation model in use, or the one waiting to take over, writes English only;
-     * then the model recommended for this phone and [language] is offered instead and nothing changes until [accept]. English only is a phone-model
-     * rule, so while a server model takes the pages every language is set.
+     * then the model recommended for this phone and [language] is offered instead and nothing changes until [accept].
+     * English only is a phone-model rule, so while a server model takes the pages every language is set.
      */
     suspend fun switchLanguage(language: TargetLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
