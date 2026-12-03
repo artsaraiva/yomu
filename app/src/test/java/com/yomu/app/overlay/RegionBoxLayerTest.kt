@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.graphics.PointF
+import android.graphics.Rect
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -84,11 +85,25 @@ class RegionBoxLayerTest {
         assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
     }
 
+    /**
+     * Gesture navigation takes a touch that starts on a side edge as Back (#581). Android lets a window keep at most
+     * 200 dp of each edge from it, so the layer keeps the middle 200 dp: 600 px at xxhdpi.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "xxhdpi")
+    fun `a drag can start on either side edge in the middle of the screen`() {
+        val (view, _) = shown()
+
+        view.layout(0, 0, 1080, 2400)
+
+        assertEquals(listOf(Rect(0, 900, 1080, 1500)), view.systemGestureExclusionRects)
+    }
+
     @Test
     fun `the layer tells a screen reader what to do`() {
         val (view, _) = shown()
 
-        assertEquals("Drag a box over the text · Tap to cancel", view.contentDescription)
+        assertEquals("Drag a box over the text · Start away from the edge · Tap to cancel", view.contentDescription)
     }
 
     @Test

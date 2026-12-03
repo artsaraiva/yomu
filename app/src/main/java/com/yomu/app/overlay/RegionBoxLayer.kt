@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.PointF
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
 import android.text.Layout
@@ -22,7 +23,7 @@ import android.view.WindowManager
  * The full-screen window a region is drawn on (#575): a dim scrim with a hint along the top, and the box being dragged
  * cut clear of it with a light outline, so the page under it reads. Added after every other overlay, it sits above the
  * floating button and takes every touch, a drag that starts on the button included. It takes no focus, so the back key
- * still reaches the app.
+ * still reaches the app. With gesture navigation it keeps the middle of each side edge from the Back gesture (#581).
  */
 class RegionBoxLayer(private val context: Context, private val windowManager: WindowManager) {
     private var view: View? = null
@@ -96,6 +97,13 @@ private class RegionBoxView(
         hint = StaticLayout.Builder.obtain(HINT, 0, HINT.length, hintPaint, (width - 2 * margin).coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            // A drag that starts on a side edge would go Back to the app under the layer. Android keeps at most 200 dp
+            // of each edge for a window, so only the middle is claimed; the hint covers the rest.
+            val band = (EDGE_BAND_DP * density).toInt()
+            val top = (height - band) / 2
+            systemGestureExclusionRects = listOf(Rect(0, top, width, top + band))
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -141,8 +149,9 @@ private class RegionBoxView(
     }
 
     private companion object {
-        const val HINT = "Drag a box over the text · Tap to cancel"
+        const val HINT = "Drag a box over the text · Start away from the edge · Tap to cancel"
         const val SCRIM = 0x99000000.toInt()
         const val MARGIN_DP = 24
+        const val EDGE_BAND_DP = 200
     }
 }
