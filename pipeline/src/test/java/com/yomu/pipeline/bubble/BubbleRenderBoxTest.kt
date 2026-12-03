@@ -2,6 +2,7 @@ package com.yomu.pipeline.bubble
 
 import android.graphics.Bitmap
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,6 +112,19 @@ class BubbleRenderBoxTest {
 
         assertArrayEquals(glyphs, areas.getValue(1).box, 0f)
         assertNull("no shape that would cover the neighbour", areas.getValue(1).shape)
+    }
+
+    /** A region joining a page (#579) must not paint over a translation the page already drew. */
+    @Test
+    fun `a grown box reaching a glyph box already drawn over keeps its glyph box, and the drawn one gets no area`() {
+        val pixels = page(width = 600, height = 800, cx = 400, cy = 500)
+        val glyphs = floatArrayOf(392f, 455f, 408f, 545f)
+        val drawn = floatArrayOf(430f, 400f, 440f, 420f)
+        val areas = bubbleRenderAreas(bitmap(600, 800, pixels), mapOf(8 to glyphs), drawnGlyphBoxes = listOf(drawn))
+
+        assertEquals(setOf(8), areas.keys)
+        assertArrayEquals(glyphs, areas.getValue(8).box, 0f)
+        assertNull("no shape that would cover the drawn translation", areas.getValue(8).shape)
     }
 
     @Test
