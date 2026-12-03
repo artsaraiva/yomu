@@ -447,6 +447,31 @@ class LlmModelCatalogTest {
     }
 
     @Test
+    fun `on the S23 at defaults the models lmkd killed grade Tight`() {
+        // #319, #291–#295: the Tight ones are exactly the models the S23's phone checks saw killed while loading.
+        fun grade(id: String) = LlmModelCatalog.fitGrade(LlmModelCatalog.fromId(id)!!, fit(galaxyS23))
+
+        listOf(
+            Constants.QWEN25_15B_MODEL_ID,
+            Constants.QWEN35_2B_MODEL_ID,
+            Constants.HY_MT2_18B_MODEL_ID,
+            Constants.TERNARY_BONSAI_4B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.COMFORTABLE, grade(it)) }
+        listOf(
+            Constants.MINISTRAL3_3B_MODEL_ID,
+            Constants.TERNARY_BONSAI_8B_MODEL_ID,
+            Constants.QWEN35_4B_MODEL_ID,
+            Constants.QWEN3_4B_2507_MODEL_ID,
+            Constants.GEMMA4_E2B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.TIGHT, grade(it)) }
+        listOf(
+            Constants.QWEN35_9B_MODEL_ID,
+            Constants.QWEN35_9B_UNCENSORED_MODEL_ID,
+            Constants.MINISTRAL3_8B_MODEL_ID
+        ).forEach { assertEquals(it, FitGrade.WONT_FIT, grade(it)) }
+    }
+
+    @Test
     fun `profileFor repacks when the device memory is unknown`() {
         LlmModelCatalog.ALL.forEach { option ->
             assertTrue(option.displayName, LlmModelCatalog.profileFor(option, File("m"), GenerationParams(), RuntimeLimits(), fit(0L)).repackWeights)

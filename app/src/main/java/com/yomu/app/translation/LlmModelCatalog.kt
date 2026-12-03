@@ -87,6 +87,16 @@ data class LlmModelOption(
 /** The speed label a deliverable shows in the picker (ADR-0017). */
 enum class DeliverableSpeed(val label: String) { FAST("Fast"), MEDIUM("Medium"), SLOW("Slow") }
 
+/** How a translation model fits this phone's memory (#590): what the picker labels it and what a switch to it warns of. */
+enum class FitGrade {
+    /** A second copy of its weights fits too: the line the S23's lmkd kills sat beyond (#319). */
+    COMFORTABLE,
+    /** Inside the reader's budget but not Comfortable, so lmkd may close Yomu while it loads. */
+    TIGHT,
+    /** Outside the reader's budget, so it can't be picked. */
+    WONT_FIT
+}
+
 /** The RAM a translation model must fit inside on this device: [percent] of [totalMemBytes], at [contextTokens]. */
 data class FitBudget(val totalMemBytes: Long, val percent: Int, val contextTokens: Int)
 
@@ -411,14 +421,26 @@ object LlmModelCatalog {
             generation = generation,
             runtime = runtime,
             systemMessage = option.systemMessage,
-            repackWeights = repacksWeights(option, budget),
+            repackWeights = roomForSecondCopy(option, budget),
             multilingual = option.multilingual
         )
 
+    /**
+     * How [option] fits [budget] (#590): Comfortable when a second copy of its weights fits too, the line the repack
+     * decision draws; Tight when it only passes [canRunOnDevice]; Won't fit otherwise. The default passes
+     * [canRunOnDevice] on every phone, so it grades Comfortable or Tight and is never Won't fit.
+     */
+    fun fitGrade(option: LlmModelOption, budget: FitBudget): FitGrade = when {
+        !canRunOnDevice(option, budget) -> FitGrade.WONT_FIT
+        roomForSecondCopy(option, budget) -> FitGrade.COMFORTABLE
+        else -> FitGrade.TIGHT
+    }
+
     // The repacked copy is anonymous memory lmkd counts against the app, so repack only when a second
-    // copy of the weights fits (#319). Capped at the shipped percent: raising the budget shows more
-    // entries, but the S23 kills that measured this threshold do not move with it.
-    private fun repacksWeights(option: LlmModelOption, budget: FitBudget): Boolean {
+    // copy of the weights fits (#319); Comfortable reads the same line, so the two can't drift (#590).
+    // Capped at the shipped percent: raising the budget shows more entries, but the S23 kills that
+    // measured this threshold do not move with it.
+    private fun roomForSecondCopy(option: LlmModelOption, budget: FitBudget): Boolean {
         if (budget.totalMemBytes <= 0L) return true
         val capped = budget.copy(percent = minOf(budget.percent, DEFAULT_FIT_BUDGET_PERCENT))
         return neededBytes(option, capped) + option.sizeBytes <= budgetBytes(capped)
