@@ -89,7 +89,6 @@ class HomeViewModel @Inject constructor(
                 modelManager.getAllModels().collect { models ->
                     slotSelection.commitPending(models.associate { it.id to it.status })
                     _uiState.update { it.copy(models = models).withSlots() }
-                    refreshReadiness()
                     _uiState.update { state ->
                         state.copy(
                             setupVisible = state.setupVisible ||
@@ -108,11 +107,8 @@ class HomeViewModel @Inject constructor(
         refreshEnvironment()
     }
 
-    private fun refreshReadiness() = _uiState.update { it.withSlots() }
-
     @Suppress("DEPRECATION")
     fun refreshEnvironment() {
-        refreshReadiness()
         val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val running = manager.getRunningServices(Int.MAX_VALUE).any {
             it.service.className == OverlayService::class.java.name && it.foreground
@@ -268,7 +264,7 @@ class HomeViewModel @Inject constructor(
 
     /** Closes setup for good once every step is done; false while one is left. */
     fun completeSetup(): Boolean {
-        refreshReadiness()
+        refreshSlots()
         if (!_uiState.value.setupAllDone) return false
         sharedPreferences.edit().putBoolean(SETUP_COMPLETE, true).apply()
         _uiState.update { it.copy(setupComplete = true, setupVisible = false, setupStarted = false) }
