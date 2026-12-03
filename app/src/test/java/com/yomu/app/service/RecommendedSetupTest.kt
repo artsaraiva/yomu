@@ -121,30 +121,36 @@ class RecommendedSetupTest {
 
     @Test
     fun `on the recommended model at default Performance nothing changes`() {
-        assertNull(recommended.change(qwen, eightGb, emptyMap()))
+        assertEquals(Recommendation(qwen), recommended.recommendation(eightGb, emptyMap()))
+        assertTrue(recommended.recommendation(eightGb, emptyMap()).inUse)
     }
 
     @Test
-    fun `another model switches to the recommended one, naming its download`() {
-        assertEquals(
-            RecommendedChange(deliverable(qwen), LlmModelCatalog.DEFAULT.sizeBytes, resetsLimits = false),
-            recommended.change(qwen2b, eightGb, emptyMap())
-        )
-        assertEquals(
-            RecommendedChange(deliverable(qwen), 0L, resetsLimits = false),
-            recommended.change(qwen2b, eightGb, mapOf(qwen to ModelStatus.READY))
-        )
+    fun `another model switches to the recommended one, naming its download`() = runTest {
+        slots.pick(ModelType.LLM, qwen2b, ModelStatus.READY, eightGb)
+
+        assertEquals(Recommendation(qwen, deliverable(qwen), LlmModelCatalog.DEFAULT.sizeBytes), recommended.recommendation(eightGb, emptyMap()))
+        assertEquals(Recommendation(qwen, deliverable(qwen), 0L), recommended.recommendation(eightGb, mapOf(qwen to ModelStatus.READY)))
+        assertFalse(recommended.recommendation(eightGb, emptyMap()).inUse)
+    }
+
+    @Test
+    fun `a model waiting to take over counts as the reader's`() = runTest {
+        slots.pick(ModelType.LLM, qwen2b, ModelStatus.AVAILABLE, eightGb)
+
+        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap()).switchTo?.id)
     }
 
     @Test
     fun `a limit off its default resets Performance, and only that, on the recommended model`() {
         ResourceLimitsStore(prefs).save(ResourceLimit.THREADS, 1)
 
-        assertEquals(RecommendedChange(null, 0L, resetsLimits = true), recommended.change(qwen, eightGb, emptyMap()))
+        assertEquals(Recommendation(qwen, resetsLimits = true), recommended.recommendation(eightGb, emptyMap()))
     }
 
     @Test
-    fun `an empty slot switches to the recommended model`() {
-        assertEquals(qwen, recommended.change(null, eightGb, emptyMap())?.switchTo?.id)
+    fun `setup's chosen model stands in for the reader's`() {
+        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap(), current = qwen2b).switchTo?.id)
+        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap(), current = null).switchTo?.id)
     }
 }

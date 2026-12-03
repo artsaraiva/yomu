@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.LanguageSwitch
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitGrade
@@ -60,7 +61,11 @@ internal fun SlotPicker(
     )
 }
 
-/** The slot's full model list, opened from [SlotPicker]'s card or from setup's Change link (#464). */
+/**
+ * The slot's full model list, opened from [SlotPicker]'s card or from setup's Change link (#464). Given a
+ * [recommendation], the translator's sheet pins the recommended model first with its badge, under "Use recommended
+ * for this phone" (#591).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SlotPickerSheet(
@@ -77,7 +82,9 @@ internal fun SlotPickerSheet(
     onPick: (String) -> Unit,
     onCancel: (String) -> Unit,
     onDelete: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    recommendation: Recommendation? = null,
+    onUseRecommended: () -> Unit = {}
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
@@ -87,9 +94,11 @@ internal fun SlotPickerSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Text(title, style = MaterialTheme.typography.titleLarge)
-            deliverables.forEach { deliverable ->
+            recommendation?.let { UseRecommended(it, onUseRecommended) }
+            pinnedFirst(deliverables, recommendation?.id).forEach { deliverable ->
                 DeliverableRow(
                     deliverable = deliverable,
+                    recommended = deliverable.id == recommendation?.id,
                     selected = deliverable.id == selectedId,
                     pending = deliverable.id == pendingId,
                     status = statuses[deliverable.id],
@@ -220,6 +229,7 @@ internal fun deliverableDetail(deliverable: SlotDeliverable, grade: FitGrade, la
 @Composable
 private fun DeliverableRow(
     deliverable: SlotDeliverable,
+    recommended: Boolean,
     selected: Boolean,
     pending: Boolean,
     status: ModelStatus?,
@@ -237,6 +247,7 @@ private fun DeliverableRow(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = selected, onClick = onPick, enabled = pickable)
             Column(Modifier.weight(1f)) {
+                if (recommended) RecommendedBadge()
                 Text(deliverable.name, style = MaterialTheme.typography.titleSmall, color = if (pickable) LocalContentColor.current else muted)
                 Text(warnedText(deliverableDetail(deliverable, grade, languageBlock), TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = muted)
                 Text(

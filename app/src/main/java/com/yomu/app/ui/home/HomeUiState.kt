@@ -9,6 +9,7 @@ import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PickerGroup
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitBudget
@@ -37,8 +38,8 @@ data class HomeUiState(
     val setupFailedId: String? = null,
     val deliverables: Map<ModelType, List<SlotDeliverable>> = emptyMap(),
     val chosenIds: Map<ModelType, String> = emptyMap(),
-    /** The model Yomu recommends for this phone (ADR-0026), which setup preselects and the picker pins first. */
-    val recommendedId: String = LlmModelCatalog.DEFAULT.id,
+    /** The model Yomu recommends for this phone (ADR-0026), which setup preselects, and what using it changes from the chosen one. */
+    val recommendation: Recommendation = Recommendation(LlmModelCatalog.DEFAULT.id),
     val translationSelectedId: String? = null,
     val translationPendingId: String? = null,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,

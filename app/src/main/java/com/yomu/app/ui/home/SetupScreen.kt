@@ -124,7 +124,12 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             },
             onCancel = {},
             onDelete = viewModel::deleteModel,
-            onDismiss = { changingTranslator = false }
+            onDismiss = { changingTranslator = false },
+            recommendation = state.recommendation,
+            onUseRecommended = {
+                viewModel.useRecommended()
+                changingTranslator = false
+            }
         )
     }
 }

@@ -1,6 +1,6 @@
 package com.yomu.app.ui.settings
 
-import com.yomu.app.service.RecommendedChange
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -15,18 +15,18 @@ class UseRecommendedTest {
     fun `the summary names the model, its download and the Performance reset`() {
         assertEquals(
             "Switches to Qwen2.5 1.5B Instruct (1.00 GB download) and resets Performance to defaults.",
-            recommendedSummary(RecommendedChange(qwen, gb, resetsLimits = true))
+            recommendedSummary(Recommendation(qwen.id, qwen, gb, resetsLimits = true))
         )
     }
 
     @Test
     fun `a downloaded model is switched to without naming a download`() {
-        assertEquals("Switches to Qwen2.5 1.5B Instruct.", recommendedSummary(RecommendedChange(qwen, 0L, resetsLimits = false)))
+        assertEquals("Switches to Qwen2.5 1.5B Instruct.", recommendedSummary(Recommendation(qwen.id, qwen, 0L)))
     }
 
     @Test
     fun `on the recommended model the summary lists only the Performance reset`() {
-        assertEquals("Resets Performance to defaults.", recommendedSummary(RecommendedChange(null, 0L, resetsLimits = true)))
+        assertEquals("Resets Performance to defaults.", recommendedSummary(Recommendation(qwen.id, resetsLimits = true)))
     }
 
     @Test

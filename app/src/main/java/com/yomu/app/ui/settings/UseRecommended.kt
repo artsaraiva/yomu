@@ -21,7 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.yomu.app.service.RecommendedChange
+import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
@@ -30,12 +30,12 @@ import com.yomu.core.toFileSizeString
 private const val USE_RECOMMENDED = "Use recommended for this phone"
 
 /** What confirming "Use recommended for this phone" does, listing only the parts that change (#591). */
-internal fun recommendedSummary(change: RecommendedChange): String {
-    val switch = change.switchTo?.let { model ->
-        val download = if (change.downloadBytes > 0) " (${change.downloadBytes.toFileSizeString()} download)" else ""
-        "switches to ${model.name}$download"
+internal fun recommendedSummary(recommendation: Recommendation): String {
+    val switch = recommendation.switchTo?.let { model ->
+        val bytes = recommendation.downloadBytes
+        "switches to ${model.name}" + if (bytes > 0) " (${bytes.toFileSizeString()} download)" else ""
     }
-    val reset = "resets Performance to defaults".takeIf { change.resetsLimits }
+    val reset = "resets Performance to defaults".takeIf { recommendation.resetsLimits }
     return listOfNotNull(switch, reset).joinToString(" and ").replaceFirstChar(Char::uppercase) + "."
 }
 
@@ -44,13 +44,13 @@ internal fun pinnedFirst(deliverables: List<SlotDeliverable>, recommendedId: Str
     deliverables.sortedByDescending { it.id == recommendedId }
 
 /**
- * "Use recommended for this phone" (#591): a button that first shows what [change] does, and confirming calls [onUse].
- * With nothing to change, a line saying the reader is on the recommended setup.
+ * "Use recommended for this phone" (#591): a button that first shows what [recommendation] changes, and confirming
+ * calls [onUse]. On the recommended setup, a line saying so instead.
  */
 @Composable
-internal fun UseRecommended(change: RecommendedChange?, onUse: () -> Unit, modifier: Modifier = Modifier) {
+internal fun UseRecommended(recommendation: Recommendation, onUse: () -> Unit, modifier: Modifier = Modifier) {
     var confirming by rememberSaveable { mutableStateOf(false) }
-    if (change == null) {
+    if (recommendation.inUse) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(LocalYomuColors.current.success))
             Text("You're using the recommended setup", style = MaterialTheme.typography.bodyMedium)
@@ -62,7 +62,7 @@ internal fun UseRecommended(change: RecommendedChange?, onUse: () -> Unit, modif
         AlertDialog(
             onDismissRequest = { confirming = false },
             title = { Text("$USE_RECOMMENDED?") },
-            text = { Text(recommendedSummary(change)) },
+            text = { Text(recommendedSummary(recommendation)) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false

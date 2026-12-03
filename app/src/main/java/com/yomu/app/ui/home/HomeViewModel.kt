@@ -13,6 +13,7 @@ import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.OverlayService
 import com.yomu.app.service.PickerGroup
+import com.yomu.app.service.RecommendedSetup
 import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.TranslatorPick
@@ -39,7 +40,8 @@ class HomeViewModel @Inject constructor(
     private val modelManager: ModelManager,
     private val historyDao: HistoryDao,
     private val slotSelection: ModelSlotSelection,
-    private val translatorChoice: TranslatorChoice
+    private val translatorChoice: TranslatorChoice,
+    private val recommendedSetup: RecommendedSetup
 ) : ViewModel() {
     private companion object {
         const val SETUP_COMPLETE = "reading_setup_complete"
@@ -140,6 +142,14 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Setup's "Use recommended for this phone" (#591): like any setup pick it only records the model; Download fetches it. */
+    fun useRecommended() {
+        viewModelScope.launch {
+            recommendedSetup.use(_uiState.value.fitBudget.totalMemBytes)
+            refreshSlots()
+        }
+    }
+
     /**
      * Home's quick pick of a phone model, which the phone then translates with. Unlike setup, a model that isn't
      * downloaded starts downloading and takes over when READY.
@@ -210,6 +220,7 @@ class HomeViewModel @Inject constructor(
         val phoneTranslates = translatorChoice.phoneTranslates()
         val statuses = models.associate { it.id to it.status }
         val recommended = slotSelection.recommendedId(fitBudget.totalMemBytes)
+        val chosen = ModelType.entries.associateWith { slotSelection.chosenId(it, recommended, statuses) }
         val ready = resolveReadiness(
             statuses,
             slotSelection.selectedId(ModelType.DETECTION), slotSelection.selectedId(ModelType.OCR), slotSelection.selectedId(ModelType.LLM),
@@ -220,8 +231,8 @@ class HomeViewModel @Inject constructor(
             phoneTranslates = phoneTranslates,
             // Losing readiness brings setup back, such as the server's address changing with no phone model.
             setupVisible = setupVisible || (readiness == Readiness.Ready && ready != Readiness.Ready),
-            chosenIds = ModelType.entries.associateWith { slotSelection.chosenId(it, recommended, statuses) },
-            recommendedId = recommended,
+            chosenIds = chosen,
+            recommendation = recommendedSetup.recommendation(fitBudget.totalMemBytes, statuses, current = chosen[ModelType.LLM]),
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
             translationPendingId = slotSelection.pendingId(ModelType.LLM),
             // With the slots, since a download that never completes can return the language to English.
