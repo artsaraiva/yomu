@@ -90,6 +90,10 @@ _Avoid_: bug bundle, diagnostics dump, crash report
 The translated pages Yomu keeps on the phone and lists on Home.
 _Avoid_: history, saved translations
 
+**Region**:
+Part of the screen the reader boxes from the reading panel, so only what is inside it is translated, as a page of its own. Where nothing is detected in the box, the box is read as one bubble.
+_Avoid_: crop, selection, capture region, area
+
 **Target language**:
 The language the reader reads translations in. The source is always Japanese; English is the default and the only target an English-only [[deliverable]] can produce.
 _Avoid_: output language, destination language, locale

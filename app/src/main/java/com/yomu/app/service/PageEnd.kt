@@ -21,6 +21,9 @@ internal data class PageEnd(
     val switchesAutoModeOff: Boolean = false
 )
 
+/** What a region whose bubbles all failed OCR's gates says. */
+private const val NOTHING_READABLE = "Nothing readable in the box"
+
 /**
  * How a page that stopped before the pipeline gave a result ends: [statusLine] is what the status line says, or null
  * when nothing needs saying; [switchesAutoModeOff] is whether the page switches auto mode off.
@@ -33,9 +36,10 @@ internal data class StoppedPage(val statusLine: String?, val switchesAutoModeOff
  * at least one bubble was answered, as a server that failed mid-reply keeps the bubbles it streamed. A message with an
  * action puts its label on the status line's last line (#534). A page with no failure also carries [translator]'s
  * note, on its own line under the untranslated count (#557); a failure keeps the status line to itself, save for
- * saying auto mode is off when [autoModeOn], since a failed page switches it off (#573).
+ * saying auto mode is off when [autoModeOn], since a failed page switches it off (#573). A [region] with nothing left to
+ * translate says so, since a tighter box may read (#575); that is no failure.
  */
-internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeOn: Boolean = false): PageEnd {
+internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeOn: Boolean = false, region: Boolean = false): PageEnd {
     val translation = result?.translationResult
     val message = translation?.errorCode?.let { translator?.readerMessage(it) }
     val failure = translation?.let { page -> message?.text ?: page.readerFailure() }
@@ -45,6 +49,7 @@ internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeO
         listOfNotNull(if (shown != null) text else "Failed: $text", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
     }
     val statusLine = failureLine ?: shown?.let {
+        if (region && it.translationResult.translations.isEmpty()) return@let NOTHING_READABLE
         listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote()).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action

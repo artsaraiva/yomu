@@ -8,6 +8,7 @@ import com.yomu.core.PageTranslation
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.bubble.BubbleDetector
+import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.context.ContextAssembler
 import com.yomu.pipeline.ocr.OcrEngine
 import com.yomu.pipeline.ocr.OcrResult
@@ -44,6 +45,7 @@ class TranslationPipelineTest {
     private val confidenceByCropWidth = mapOf(70 to 0.738f, 90 to 0.898f)
     private val reads = mutableListOf<String>()
     private val cropWidths = mutableListOf<Int>()
+    private val detectedSizes = mutableListOf<Pair<Int, Int>>()
     private val slot = FakeTranslationSlot(PageTranslation(mapOf(2 to "Hello", 3 to "What?"), "", 1L))
 
     private fun pipeline(vararg boxes: Bubble) = TranslationPipeline(
@@ -57,7 +59,7 @@ class TranslationPipelineTest {
     private fun detector(boxes: List<Bubble>): BubbleDetector = Mockito.mock(BubbleDetector::class.java) { invocation ->
         when (invocation.method.name) {
             "isModelLoaded" -> true
-            "detect" -> boxes
+            "detect" -> boxes.also { detectedSizes += invocation.getArgument<Bitmap>(0).let { it.width to it.height } }
             else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
         }
     }
@@ -201,6 +203,50 @@ class TranslationPipelineTest {
 
         assertNull(result)
         assertEquals(listOf(TranslationPipeline.Stage.BUBBLE_DETECTION to "No speech bubbles found on this page"), errors)
+        assertTrue(slot.pages.isEmpty())
+    }
+
+    @Test
+    fun `a region's detector sees only the crop, and its bubbles come back in frame coordinates`() = runTest {
+        // The speech bubble as the detector finds it in a crop that starts at (100, 100).
+        val speechInCrop = Bubble(2, RectF(0f, 0f, 80f, 200f), 0.9f)
+
+        val result = pipeline(speechInCrop).processRegion(page(), RectF(100f, 100f, 300f, 350f), targetLanguage = TargetLanguage.ENGLISH)
+
+        assertEquals(listOf(200 to 250), detectedSizes)
+        assertEquals(RegionFound.DETECTED, result?.found)
+        assertEquals(listOf(100f, 100f, 180f, 300f), result?.page?.bubbleBounds?.getValue(2)?.toList())
+        assertEquals(listOf(listOf(2 to "こんにちは")), slot.pagePairs())
+    }
+
+    @Test
+    fun `a region with nothing detected in it is read as one bubble through OCR`() = runTest {
+        val box = RectF(10f, 320f, 100f, 390f)
+
+        val result = pipeline().processRegion(page(), box, targetLanguage = TargetLanguage.ENGLISH)
+
+        assertEquals(RegionFound.FALLBACK, result?.found)
+        assertEquals(listOf(90), cropWidths)
+        assertEquals(listOf(listOf(1 to "御意")), slot.pagePairs())
+        assertEquals(listOf(10f, 320f, 100f, 390f), result?.page?.bubbleBounds?.getValue(1)?.toList())
+    }
+
+    /** Drawing a box does not let a garbled read through (#366): the page comes back with nothing to translate. */
+    @Test
+    fun `an unsure read of a region's box gives a page with no translations and no model call`() = runTest {
+        val result = pipeline().processRegion(page(), RectF(300f, 100f, 370f, 300f), targetLanguage = TargetLanguage.ENGLISH)
+
+        assertEquals(RegionFound.FALLBACK, result?.found)
+        assertEquals(listOf("よくラるって"), reads)
+        assertTrue(checkNotNull(result).page.translationResult.translations.isEmpty())
+        assertTrue(slot.pages.isEmpty())
+    }
+
+    @Test
+    fun `a region's box read with no Japanese in it is never translated`() = runTest {
+        val result = pipeline().processRegion(page(), RectF(10f, 5f, 60f, 35f), targetLanguage = TargetLanguage.ENGLISH)
+
+        assertEquals(mapOf(1 to "12:00"), result?.page?.droppedReads)
         assertTrue(slot.pages.isEmpty())
     }
 }

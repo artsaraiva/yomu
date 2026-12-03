@@ -35,7 +35,9 @@ class ReadingPanel(
     private val onFontSizeChanged: (Float) -> Unit,
     private val onThresholdChanged: (Float) -> Unit,
     private val hasLastPage: () -> Boolean,
+    private val isTranslating: () -> Boolean,
     private val onTranslateAgainRequested: () -> Unit,
+    private val onRegionRequested: () -> Unit,
     private val onReportRequested: () -> Unit,
     private val onOpenAppRequested: () -> Unit,
     private val onStopRequested: () -> Unit,
@@ -46,7 +48,8 @@ class ReadingPanel(
     private val inkTexts = mutableListOf<TextView>()
     private val mutedTexts = mutableListOf<TextView>()
     private val shapedButtons = mutableListOf<Button>()
-    private val lastPageButtons = mutableListOf<Button>()
+    /** Each button that is enabled only while its rule holds, such as the last page's actions once a page exists. */
+    private val enabledWhen = mutableMapOf<Button, () -> Boolean>()
     private val choiceButtons = mutableMapOf<BubblesFound, Button>()
     private var bubblesLabel: TextView? = null
     private var fontSizeLabel: TextView? = null
@@ -100,7 +103,7 @@ class ReadingPanel(
         inkTexts.clear()
         mutedTexts.clear()
         shapedButtons.clear()
-        lastPageButtons.clear()
+        enabledWhen.clear()
         choiceButtons.clear()
         bubblesLabel = null
         fontSizeLabel = null
@@ -132,7 +135,8 @@ class ReadingPanel(
         refreshFontSize()
     }
 
-    fun refreshLastPageAvailability() = lastPageButtons.forEach { it.isEnabled = hasLastPage() }
+    /** Re-checks the buttons that need a last page, or no page translating, after either changes. */
+    fun refreshAvailability() = enabledWhen.forEach { (button, enabled) -> button.isEnabled = enabled() }
 
     fun updateThreshold(value: Float) {
         threshold = DetectionThresholdStore.snap(value)
@@ -156,7 +160,11 @@ class ReadingPanel(
             })
             addView(textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
         })
-        addView(row(topMargin = 12).apply {
+        addView(shapedButton("Translate part of the screen") { remove(); onRegionRequested() }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+            enabledWhen[this] = { !isTranslating() }
+        })
+        addView(row(topMargin = 8).apply {
             addView(lastPageButton("Translate again", onTranslateAgainRequested))
             addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
         })
@@ -197,7 +205,7 @@ class ReadingPanel(
             addView(textButton("Stop reading", onStopRequested))
         })
         refreshFontSize()
-        refreshLastPageAvailability()
+        refreshAvailability()
     }
 
     private fun stepFontSize(scale: Float) {
@@ -239,7 +247,7 @@ class ReadingPanel(
     private fun lastPageButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
         // As tall as its neighbour, whose label may wrap at a large font scale.
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-        lastPageButtons.add(this)
+        enabledWhen[this] = hasLastPage
     }
 
     private fun label(text: String): TextView = TextView(context).apply {

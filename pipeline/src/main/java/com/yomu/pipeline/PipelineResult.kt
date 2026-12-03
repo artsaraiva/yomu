@@ -1,5 +1,6 @@
 package com.yomu.pipeline
 
+import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.TranslationResult
 import com.yomu.pipeline.typesetting.TypesetBubble
@@ -23,3 +24,6 @@ data class PipelineResult(
     /** Finding each bubble's render area and typesetting its translation, summed over the page. */
     val typesetMs: Long = 0L
 )
+
+/** A region read as a [page] of its own, and how its bubbles were [found]. */
+data class RegionResult(val page: PipelineResult, val found: RegionFound)
