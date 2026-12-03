@@ -61,8 +61,6 @@ class SettingsViewModel @Inject constructor(
             sharedPreferences.edit().putString(Constants.PREF_THEME, "night").apply()
         }
         _uiState.value = SettingsUiState(
-            translationMode = sharedPreferences.getString(Constants.PREF_TRANSLATION_MODE, "local") ?: "local",
-            sourceLanguage = sharedPreferences.getString(Constants.PREF_SOURCE_LANGUAGE, "ja") ?: "ja",
             deliverables = ModelType.entries.associateWith(slotSelection::deliverables),
             deviceTotalMemBytes = modelManager.deviceTotalMemBytes(),
             fontSizeScale = sharedPreferences.getFloat(Constants.PREF_FONT_SIZE_SCALE, Constants.DEFAULT_FONT_SIZE_SCALE),
@@ -131,11 +129,6 @@ class SettingsViewModel @Inject constructor(
         require(theme in listOf("system", "day", "night"))
         sharedPreferences.edit().putString(Constants.PREF_THEME, theme).apply()
         _uiState.value = _uiState.value.copy(theme = theme)
-    }
-
-    fun setTranslationMode(mode: String) {
-        sharedPreferences.edit().putString(Constants.PREF_TRANSLATION_MODE, mode).apply()
-        _uiState.value = _uiState.value.copy(translationMode = mode)
     }
 
     /** Picks a model for [type]'s slot; a translation model picked here is what the phone then translates with. */

@@ -21,11 +21,9 @@ import com.yomu.core.GenerationParams
 import com.yomu.core.TargetLanguage
 
 data class SettingsUiState(
-    val translationMode: String = "local",
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
-    val sourceLanguage: String = "ja",
     val deliverables: Map<ModelType, List<SlotDeliverable>> = emptyMap(),
     val selectedIds: Map<ModelType, String> = emptyMap(),
     val pendingIds: Map<ModelType, String> = emptyMap(),
