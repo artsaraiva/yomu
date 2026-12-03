@@ -69,6 +69,10 @@ class ModelSlotSelection @Inject constructor(
 
     fun pendingId(type: ModelType): String? = pending[type]
 
+    /** The recommended model for a phone with [totalMemBytes] in the reader's language, from [ladder] (ADR-0026). */
+    fun recommendedId(totalMemBytes: Long, ladder: List<String> = LlmModelCatalog.LADDER): String =
+        LlmModelCatalog.recommended(totalMemBytes, chosenLanguage(), ladder).id
+
     // Setup offers the curated default for a slot emptied by a delete, so it always has something to download.
     fun chosenId(type: ModelType): String =
         pending[type] ?: selectedId(type) ?: ModelManager.SLOT_DEFAULTS.getValue(type)

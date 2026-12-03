@@ -4,12 +4,14 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.DeliverableSpeed
 import com.yomu.app.translation.FitBudget
+import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.core.Constants
+import com.yomu.core.TargetLanguage
 import com.yomu.ml.LlamaTranslationBridge
 import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.bubble.BubbleDetector
@@ -468,4 +470,56 @@ class ModelSlotSelectionTest {
     }
 
     private fun deliverableOf(sizeBytes: Long) = SlotDeliverable("size-only", "Size only", sizeBytes, "MIT")
+
+    private val twoGb = 2L * 1024 * 1024 * 1024
+    private val fourGb = 4L * 1024 * 1024 * 1024
+
+    // Shaped like the ladder ADR-0026 plans: a floor below the default and a top rung above it.
+    private val ladder = listOf(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.DEFAULT.id, Constants.QWEN35_4B_MODEL_ID)
+
+    @Test
+    fun `the recommended model is the highest rung that fits comfortably`() {
+        assertEquals(Constants.QWEN35_08B_MODEL_ID, selection.recommendedId(fourGb, ladder))
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(eightGb, ladder))
+        assertEquals(Constants.QWEN35_4B_MODEL_ID, selection.recommendedId(twelveGb, ladder))
+    }
+
+    @Test
+    fun `a rung that can't write the reader's language is passed over`() {
+        val englishOnlyFloor = listOf(Constants.CAT_TRANSLATION_MODEL_ID, LlmModelCatalog.DEFAULT.id)
+
+        assertEquals(Constants.CAT_TRANSLATION_MODEL_ID, selection.recommendedId(fourGb, englishOnlyFloor))
+
+        TargetLanguageStore(prefs).save(TargetLanguage.SPANISH)
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(fourGb, englishOnlyFloor))
+    }
+
+    @Test
+    fun `with no rung comfortable the lowest rung is recommended`() {
+        val tightOnTheS23 = listOf(Constants.MINISTRAL3_3B_MODEL_ID, Constants.QWEN35_4B_MODEL_ID)
+
+        assertEquals(Constants.MINISTRAL3_3B_MODEL_ID, selection.recommendedId(galaxyS23, tightOnTheS23))
+    }
+
+    @Test
+    fun `a rung this phone can't hold is never recommended`() {
+        assertFalse(ModelSlotSelection.fits(Constants.QWEN35_08B_MODEL_ID, selection.fitBudget(twoGb)))
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(twoGb, ladder))
+    }
+
+    @Test
+    fun `with unreadable memory the default is recommended`() {
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(0L, ladder))
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(0L, listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN35_2B_MODEL_ID)))
+    }
+
+    @Test
+    fun `the recommendation is worked out at default Performance whatever the reader has set`() {
+        prefs.values[ResourceLimit.FIT_BUDGET_PERCENT.key] = 30
+        assertEquals(FitGrade.TIGHT, ModelSlotSelection.fitGrade(LlmModelCatalog.DEFAULT.id, selection.fitBudget(eightGb)))
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, selection.recommendedId(eightGb, ladder))
+    }
 }
