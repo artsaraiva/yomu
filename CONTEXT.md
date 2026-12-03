@@ -23,8 +23,16 @@ A curated [[deliverable]] added on desk research and not yet confirmed on the re
 _Avoid_: beta model, preview model, untested model
 
 **Fit budget**:
-The RAM a deliverable must fit inside to be offered on a given device — its file size plus a fixed resident-overhead estimate, against a fraction of the device's total memory. Estimated from measurement, never from parsing a file Yomu has not downloaded. Settings › Advanced labels the reader's fraction "Memory budget".
+The RAM a [[deliverable]] must fit inside to be offered on a given device: its file size, a fixed resident-overhead estimate and its KV cache at the reader's context size, against a share of the device's total memory. Estimated from measurement, never from parsing a file Yomu has not downloaded. The UI calls the reader's share "Memory budget".
 _Avoid_: RAM gate, memory limit, device tier
+
+**Fit grade**:
+How well a [[deliverable]] fits this phone: Comfortable, Tight or Won't fit. Comfortable leaves room for a second copy of its weights inside the [[fit budget]], capped at the shipped 60%; Tight fits the budget but not that; Won't fit does not fit at all (ADR-0026).
+_Avoid_: fit tier, fit level, device tier
+
+**Ladder**:
+The short, hand-picked list of [[rung|rungs]] Yomu may recommend from, ordered by the memory each needs. A curated judgment, not a measured ranking (ADR-0026).
+_Avoid_: model ranking, tier list, device tier
 
 **Language label**:
 English only or Multilingual, shown beside a [[deliverable]]'s size and [[speed label]] so a reader knows before downloading whether it can translate into their [[target language]]. Multilingual means documentation from the model's maker — its card, release notes, technical report or the maker's published language list — names every target language Yomu offers. Anything less is English only, and readers' impressions never count.
@@ -33,6 +41,14 @@ _Avoid_: language tier, language support level
 **Model family**:
 The set of deliverables that are the same model at different quantizations. Grouped only so device fit can offer the largest one that fits; a family is never itself selectable.
 _Avoid_: quant matrix, model group, variant set
+
+**Recommended model**:
+The [[deliverable]] Yomu suggests for this phone: the highest [[rung]] whose [[fit grade]] is Comfortable at default settings and that can write the reader's [[target language]], or the lowest rung when none is. Setup preselects it and the picker badges it "Recommended for this phone"; it is not the curated default, which stays the same on every phone.
+_Avoid_: suggested model, best model, default model
+
+**Rung**:
+One [[deliverable]] on the [[ladder]], admitted after an emulator check at the smallest RAM it will be recommended for. Never an [[experimental deliverable]].
+_Avoid_: step, level, tier
 
 **Speed label**:
 Fast, Medium or Slow, read off a [[deliverable]]'s download size alone (Fast up to 1.5 GB, Medium up to 3.5 GB, Slow above it), so the picker warns a reader how slow a model will feel before gigabytes are downloaded. The same thresholds on every device; how much RAM a deliverable needs is the [[fit budget]], a separate question.
