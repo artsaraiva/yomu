@@ -191,6 +191,28 @@ class PageEndTest {
         assertNull(pageEnd(empty, onDevice, autoModeOn = true).statusLine)
     }
 
+    /** Auto mode reads a kept box on every page the reader turns (#582); a page with no text there is no news. */
+    @Test
+    fun `a kept box auto mode read with nothing readable in it says nothing`() {
+        val empty = PipelineResult(emptyList(), TranslationResult(emptyList(), "", 0L), 100, 100, 0L)
+
+        val end = pageEnd(empty, onDevice, autoModeOn = true, region = true, byAutoMode = true)
+
+        assertNull(end.statusLine)
+        assertNull(end.failure)
+        assertFalse(end.switchesAutoModeOff)
+    }
+
+    @Test
+    fun `a kept box auto mode read that its translator fails still switches auto mode off and says so`() {
+        val failed = page(TranslationOutcome.ERROR, "third_quota", answered = false)
+
+        val end = pageEnd(failed, third, autoModeOn = true, region = true, byAutoMode = true)
+
+        assertEquals("Failed: Third is out of quota for today\n${AutoModeStore.OFF_NOTICE}", end.statusLine)
+        assertTrue(end.switchesAutoModeOff)
+    }
+
     @Test
     fun `a region its translator fails ends as a tapped page does`() {
         val failed = page(TranslationOutcome.ERROR, "third_quota", answered = false)
