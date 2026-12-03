@@ -38,7 +38,6 @@ class LlmModelCatalogTest {
     @Test
     fun `every Qwen experimental entry is an Apache-2_0 page-batch entry`() {
         val qwen = listOf(
-            Constants.QWEN35_08B_MODEL_ID,
             Constants.QWEN35_2B_MODEL_ID,
             Constants.QWEN35_4B_MODEL_ID,
             Constants.QWEN35_9B_MODEL_ID,
@@ -52,6 +51,16 @@ class LlmModelCatalogTest {
             assertEquals(id, TranslationPromptMode.TRANSLATION_ONLY, option.promptMode)
             assertEquals(id, "Apache-2.0", option.licence)
         }
+    }
+
+    @Test
+    fun `Qwen3_5 0_8B translates per line, since it copies an id-keyed page back in Japanese`() {
+        // #602: given the id-keyed page, it echoed 9 of 15 pages under every sampling tried; per line, none.
+        val option = LlmModelCatalog.fromId(Constants.QWEN35_08B_MODEL_ID)!!
+
+        assertFalse(option.idKeyedBatch)
+        assertEquals(TranslationPromptMode.TRANSLATION_ONLY, option.promptMode)
+        assertEquals("Apache-2.0", option.licence)
     }
 
     @Test
