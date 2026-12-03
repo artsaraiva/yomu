@@ -279,4 +279,25 @@ class TranslationPipelineTest {
         assertEquals(RegionFound.FALLBACK, result?.found)
         assertEquals(listOf("御意"), reads)
     }
+
+    /** A joined page's ids stay unique, so its bubble cards, streamed bubbles and report never mix two bubbles up. */
+    @Test
+    fun `a region's bubbles are numbered from the first id it is given`() = runTest {
+        val speechInCrop = Bubble(1, RectF(100f, 0f, 180f, 200f), 0.9f)
+        val terseInCrop = Bubble(2, RectF(10f, 220f, 100f, 290f), 0.9f)
+
+        val result = pipeline(speechInCrop, terseInCrop).processRegion(
+            page(), RectF(0f, 100f, 400f, 400f), targetLanguage = TargetLanguage.ENGLISH, firstId = 8
+        )
+
+        assertEquals(listOf(8, 9), result?.page?.bubbleBounds?.keys?.toList())
+        assertEquals(listOf(8 to "こんにちは", 9 to "御意"), slot.pagePairs().flatten())
+    }
+
+    @Test
+    fun `a region read as one bubble takes the first id it is given`() = runTest {
+        val result = pipeline().processRegion(page(), RectF(10f, 320f, 100f, 390f), targetLanguage = TargetLanguage.ENGLISH, firstId = 8)
+
+        assertEquals(listOf(8), result?.page?.bubbleBounds?.keys?.toList())
+    }
 }
