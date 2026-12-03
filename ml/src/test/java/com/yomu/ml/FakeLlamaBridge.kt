@@ -2,9 +2,14 @@ package com.yomu.ml
 
 import com.yomu.core.GenerationParams
 
-/** Replays each successful reply to the partial-output listener in [chunkBytes]-byte chunks, as the decode loop would. */
+/**
+ * Replays each successful reply to the partial-output listener in [chunkBytes]-byte chunks, as the decode loop would.
+ * It starts with a model in memory unless [loaded] is false, and each native load returns [loadSucceeds].
+ */
 internal class FakeLlamaBridge(
     private val chunkBytes: Int = 1,
+    private var loaded: Boolean = true,
+    private val loadSucceeds: Boolean = true,
     private val resultForPrompt: (String) -> GenerationResult
 ) : LlamaBridge(null) {
     val prompts = mutableListOf<String>()
@@ -22,7 +27,6 @@ internal class FakeLlamaBridge(
     /** True only while [generate] runs, so a test can tell a report made mid-reply from one made after it. */
     var generating = false
         private set
-    private var loaded = true
 
     override val isNativeAvailable: Boolean get() = true
     override val isModelLoaded: Boolean get() = loaded
@@ -30,8 +34,8 @@ internal class FakeLlamaBridge(
     override fun loadModel(modelPath: String, nCtx: Int, nGpuLayers: Int, nThreads: Int, repackWeights: Boolean): Boolean {
         loads += nCtx to nThreads
         repacks += repackWeights
-        loaded = true
-        return true
+        loaded = loadSucceeds
+        return loadSucceeds
     }
     override fun generate(
         prompt: String,

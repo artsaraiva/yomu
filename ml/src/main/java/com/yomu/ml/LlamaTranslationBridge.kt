@@ -22,7 +22,8 @@ import kotlinx.coroutines.sync.withLock
 
 class LlamaTranslationBridge(
     private val llamaBridge: LlamaBridge,
-    profile: ModelProfile
+    profile: ModelProfile,
+    private val watch: ModelLoadWatch = ModelLoadWatch.NONE
 ) : TranslationSlot {
 
     @Volatile
@@ -44,6 +45,7 @@ class LlamaTranslationBridge(
             newProfile.repackWeights != profile.repackWeights
         ) {
             llamaBridge.release()
+            watch.released()
             status = TranslationStatus.NotReady
         }
         profile = newProfile
@@ -87,8 +89,10 @@ class LlamaTranslationBridge(
             return@withLock false
         }
         val runtime = profile.runtime
+        watch.loading(profile.modelPath)
         val loaded = llamaBridge.loadModel(profile.modelPath, runtime.contextTokens, N_GPU_LAYERS, runtime.threads, profile.repackWeights)
         status = if (loaded) TranslationStatus.Ready else TranslationStatus.Error("load_failed")
+        if (!loaded) watch.loadFailed()
         loaded
     }
 
@@ -115,6 +119,7 @@ class LlamaTranslationBridge(
         }
         val result = if (profile.idKeyedBatch) translateBatch(page, onBubble) else translatePerLine(page, onBubble)
         lastPageDurationMs = result.durationMs
+        watch.pageTranslated()
         return result
     }
 
@@ -289,6 +294,7 @@ class LlamaTranslationBridge(
 
     override fun close() {
         llamaBridge.release()
+        watch.released()
         status = TranslationStatus.NotReady
         Log.i(TAG, "close completed")
     }
