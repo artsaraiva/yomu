@@ -40,8 +40,11 @@ class ReadingPanelTest {
     private var translating = false
     private var translateAgainRequests = 0
     private var regionRequests = 0
+    private var keptBox = false
+    private var letGoRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
+    private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
     private val panel = ReadingPanel(
         context = RuntimeEnvironment.getApplication(),
         windowManager = windowManager,
@@ -54,12 +57,14 @@ class ReadingPanelTest {
         ),
         recallSwitch = recallSwitch,
         autoModeSwitch = autoModeSwitch,
+        bubblesFoundChoice = bubblesFoundChoice,
         onFontSizeChanged = { fontSizes += it },
-        onThresholdChanged = { thresholds += it },
         hasLastPage = { hasLastPage },
         isTranslating = { translating },
         onTranslateAgainRequested = { translateAgainRequests++ },
         onRegionRequested = { regionRequests++ },
+        hasKeptBox = { keptBox },
+        onLetGoRequested = { letGoRequests++ },
         onReportRequested = {},
         onOpenAppRequested = {},
         onStopRequested = {},
@@ -220,6 +225,33 @@ class ReadingPanelTest {
         assertEquals(listOf(region), region.rowIn(rows).texts())
     }
 
+    /** The box stays for every later page until the row that drew it lets it go (#582). */
+    @Test
+    fun whileABoxIsKeptItsRowStopsTranslatingPartOfTheScreenAndTappingItLetsTheBoxGo() {
+        keptBox = true
+        val content = shownContent()
+        val actions = checkNotNull(content.withText("Translate again")).parent as View
+        val rows = actions.parent as ViewGroup
+        val stop = checkNotNull(content.withText("Stop translating part of the screen"))
+        assertEquals(null, content.withText("Translate part of the screen"))
+        assertEquals(rows.indexOfChild(actions) - 1, rows.indexOfChild(stop.rowIn(rows)))
+
+        stop.performClick()
+
+        assertEquals(1, letGoRequests)
+        assertEquals(0, regionRequests)
+        assertFalse(panel.isShowing)
+    }
+
+    /** Letting the box go starts no page, so it need not wait for one. */
+    @Test
+    fun aKeptBoxCanBeLetGoWhileAPageTranslates() {
+        keptBox = true
+        translating = true
+
+        assertTrue(checkNotNull(shownContent().withText("Stop translating part of the screen")).isEnabled)
+    }
+
     @Test
     fun translatePartOfTheScreenIsDimmedWhileAPageTranslatesAndEnabledOtherwise() {
         translating = true
@@ -316,7 +348,7 @@ class ReadingPanelTest {
     /** A threshold from the Pipeline slider is kept, and named, until the reader picks one of the three. */
     @Test
     fun aThresholdThatMatchesNoChoiceShowsAsCustom() {
-        panel.updateThreshold(0.30f)
+        bubblesFoundChoice.update(0.30f)
         val content = shownContent()
 
         checkNotNull(content.withText("Bubbles found · Custom"))

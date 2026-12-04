@@ -37,9 +37,16 @@ internal data class StoppedPage(val statusLine: String?, val switchesAutoModeOff
  * action puts its label on the status line's last line (#534). A page with no failure also carries [translator]'s
  * note, on its own line under the untranslated count (#557); a failure keeps the status line to itself, save for
  * saying auto mode is off when [autoModeOn], since a failed page switches it off (#573). A [region] with nothing left to
- * translate says so, since a tighter box may read (#575); that is no failure.
+ * translate says so, since a tighter box may read (#575); that is no failure. A kept box auto mode read on a page it
+ * turned to, [byAutoMode], says nothing then: the box may simply hold no text on that page (#582).
  */
-internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeOn: Boolean = false, region: Boolean = false): PageEnd {
+internal fun pageEnd(
+    result: PipelineResult?,
+    translator: Translator?,
+    autoModeOn: Boolean = false,
+    region: Boolean = false,
+    byAutoMode: Boolean = false
+): PageEnd {
     val translation = result?.translationResult
     val message = translation?.errorCode?.let { translator?.readerMessage(it) }
     val failure = translation?.let { page -> message?.text ?: page.readerFailure() }
@@ -49,7 +56,7 @@ internal fun pageEnd(result: PipelineResult?, translator: Translator?, autoModeO
         listOfNotNull(if (shown != null) text else "Failed: $text", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
     }
     val statusLine = failureLine ?: shown?.let {
-        if (region && it.translationResult.translations.isEmpty()) return@let NOTHING_READABLE
+        if (region && it.translationResult.translations.isEmpty()) return@let NOTHING_READABLE.takeUnless { byAutoMode }
         listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote()).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action

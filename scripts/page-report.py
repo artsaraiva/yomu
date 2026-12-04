@@ -14,10 +14,12 @@ entire screen.
 opens the reading panel, taps "Translate part of the screen" and drags the box. Capture pixels are
 screen pixels unless the capture is scaled. Start the box clear of the left and right edges, unless
 it starts in the middle 200 dp of the screen's height, which the box layer keeps (#581): elsewhere a
-drag that starts in the system's back-gesture strip goes to the system, not to the box. Repeat
---region to draw several boxes in turn, each once the one before has finished; a box drawn on the
-screen of the last page joins it (#579). --after-page first translates the whole page and dismisses
-it with a tap, so the boxes join the page; the report is pulled after the last box.
+drag that starts in the system's back-gesture strip goes to the system, not to the box. A box stays
+for later pages until it is let go (#582), so the script lets each one go from the reading panel
+before the next box, and the last once the report is pulled. Repeat --region to draw several boxes
+in turn, each once the one before has finished; a box drawn on the screen of the last page joins it
+(#579). --after-page first translates the whole page and dismisses it with a tap, so the boxes join
+the page; the report is pulled after the last box.
 
 <out-dir> gets the unzipped report (capture.png, page.json, reply.txt) and done.png, a screenshot of
 the drawn page. --compare pairs the bubbles of two pulled reports by position, since bubble ids
@@ -40,6 +42,7 @@ APP = "com.yomu.app"
 PHOTOS = "com.google.android.apps.photos"
 REPORT_BUTTON = "Report page"
 REGION_BUTTON = "Translate part of the screen"
+LET_GO_BUTTON = "Stop translating part of the screen"
 BOX_HINT = "Drag a box over the text \u00b7 Start away from the edge \u00b7 Tap to cancel"
 # Any error the service logs ends the page without a report; the two successes are a run and a recall.
 PAGE_ENDED = re.compile(r"Pipeline complete|Page recall hit=true| E OverlayService")
@@ -146,6 +149,16 @@ def draw_region(button: tuple[int, int], region: tuple[int, int, int, int]) -> N
     adb("shell", f"input swipe {left} {top} {right} {bottom} 600")
 
 
+def let_go(button: tuple[int, int]) -> None:
+    """Lets the kept box go from the reading panel, so the region row draws a box again (#582)."""
+    clear_overlay(button)
+    adb("shell", f"input swipe {button[0]} {button[1]} {button[0]} {button[1]} 1500")
+    time.sleep(1)
+    row = node_centre("text", LET_GO_BUTTON) or fail("the reading panel never showed the row that lets the box go")
+    adb("shell", f"input tap {row[0]} {row[1]}")
+    time.sleep(1)
+
+
 def run_until_ended(start: Callable[[], object]) -> None:
     """Runs [start], which begins a page or a region, and waits for the service to log that it ended."""
     # logcat -T takes the device's own clock in this format, not an epoch.
@@ -174,10 +187,12 @@ def translate(page: str, out: Path, regions: list[tuple[int, int, int, int]], af
     clear_overlay((x, y))
     if after_page or not regions:
         run_until_ended(lambda: adb("shell", f"input tap {x} {y}"))
-    for region in regions:
+    for index, region in enumerate(regions):
         # The page before is dismissed, so the box is drawn over the bare screen it was translated from.
         time.sleep(3)
         clear_overlay((x, y))
+        if index > 0:
+            let_go((x, y))
         run_until_ended(lambda: draw_region((x, y), region))
 
     time.sleep(3)
@@ -206,6 +221,8 @@ def translate(page: str, out: Path, regions: list[tuple[int, int, int, int]], af
     adb("shell", "input keyevent KEYCODE_BACK")
     time.sleep(1)
     clear_overlay((x, y))
+    if regions:
+        let_go((x, y))
 
     report = adb_bytes("exec-out", "run-as", APP, "cat", f"cache/reports/{new[-1]}")
     zipfile.ZipFile(io.BytesIO(report)).extractall(out)

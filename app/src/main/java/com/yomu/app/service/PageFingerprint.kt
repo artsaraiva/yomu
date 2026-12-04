@@ -40,16 +40,35 @@ class PageFingerprint private constructor(
         private const val TOLERANCE = 4
         private const val IGNORED = -1
 
-        /** Builds a fingerprint from [bitmap], excluding cells touching [ignored] regions in bitmap pixel coordinates. */
-        fun of(bitmap: Bitmap, ignored: List<OverlayBounds>): PageFingerprint {
+        /**
+         * Builds a fingerprint from [bitmap], or only the part of it [within] a kept box, excluding cells touching
+         * [ignored] regions; both are in bitmap pixel coordinates.
+         */
+        fun of(bitmap: Bitmap, ignored: List<OverlayBounds>, within: OverlayBounds? = null): PageFingerprint {
             val pixels = IntArray(bitmap.width * bitmap.height)
             bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
-            return of(pixels, bitmap.width, bitmap.height, ignored)
+            return of(pixels, bitmap.width, bitmap.height, ignored, within)
         }
 
-        /** [pixels] are ARGB, row by row, as `Bitmap.getPixels` fills them; [ignored] is in the same pixel space. */
-        fun of(pixels: IntArray, width: Int, height: Int, ignored: List<OverlayBounds>): PageFingerprint =
-            of(ArgbPixels(width, height, pixels), ignored)
+        /** [pixels] are ARGB, row by row, as `Bitmap.getPixels` fills them; [ignored] and [within] are in the same pixel space. */
+        fun of(pixels: IntArray, width: Int, height: Int, ignored: List<OverlayBounds>, within: OverlayBounds? = null): PageFingerprint =
+            of(ArgbPixels(width, height, pixels), ignored, within)
+
+        /**
+         * Builds a fingerprint of only the part of [frame] [within] a kept box (#582), its grid laid over the box alone,
+         * so a box narrower than a cell of the whole screen's grid still has cells to compare. [ignored] is in [frame]'s
+         * pixel coordinates. Two such fingerprints of one box differ only where the box does, so auto mode reads a change
+         * of chrome outside the box as no new page.
+         */
+        fun of(frame: FramePixels, ignored: List<OverlayBounds>, within: OverlayBounds?): PageFingerprint {
+            if (within == null) return of(frame, ignored)
+            val left = within.left.toInt().coerceIn(0, frame.width)
+            val top = within.top.toInt().coerceIn(0, frame.height)
+            val right = ceil(within.right).toInt().coerceIn(left, frame.width)
+            val bottom = ceil(within.bottom).toInt().coerceIn(top, frame.height)
+            val shifted = ignored.map { OverlayBounds(it.left - left, it.top - top, it.right - left, it.bottom - top) }
+            return of(FramePart(frame, left, top, right - left, bottom - top), shifted)
+        }
 
         /**
          * Builds a fingerprint from [frame], excluding cells touching [ignored] regions in its pixel coordinates. A
@@ -91,6 +110,17 @@ class PageFingerprint private constructor(
             return if (first > last) IntRange.EMPTY else first * GRID / size..last * GRID / size
         }
     }
+}
+
+/** The [width] × [height] part of [frame] whose top-left pixel is ([left], [top]). */
+private class FramePart(
+    private val frame: FramePixels,
+    private val left: Int,
+    private val top: Int,
+    override val width: Int,
+    override val height: Int
+) : FramePixels {
+    override fun argb(x: Int, y: Int): Int = frame.argb(left + x, top + y)
 }
 
 /** Pixels held row by row as ARGB ints. */
