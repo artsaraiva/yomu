@@ -106,7 +106,7 @@ class FloatingButtonOverlay(
                         held?.run()
                         when (gesture) {
                             TouchGestureClassifier.Gesture.TAP ->
-                                if (onDoubleTap != null && awaitsDoubleTap()) holdTap(touchedView) else touchedView.performClick()
+                                if (onDoubleTap != null && awaitsDoubleTap()) holdTap(touchedView, awaitsDoubleTap) else touchedView.performClick()
                             TouchGestureClassifier.Gesture.DRAG -> onDragEnd(params.x, params.y)
                             TouchGestureClassifier.Gesture.LONG_PRESS -> onLongPress?.invoke()
                         }
@@ -151,12 +151,13 @@ class FloatingButtonOverlay(
 
     /**
      * Holds a tap on [button] back for the double-tap time, timed from its lift to the next press as Android's own
-     * double-tap is, then clicks it unless a second press came first.
+     * double-tap is, then clicks it unless a second press came first. It is dropped if [awaitsDoubleTap] no longer holds
+     * by then, as when a page started meanwhile, which the late tap would otherwise stop.
      */
-    private fun holdTap(button: View) {
+    private fun holdTap(button: View, awaitsDoubleTap: () -> Boolean) {
         val held = Runnable {
             heldTap = null
-            button.performClick()
+            if (awaitsDoubleTap()) button.performClick()
         }
         heldTap = held
         mainHandler.postDelayed(held, ViewConfiguration.getDoubleTapTimeout().toLong())

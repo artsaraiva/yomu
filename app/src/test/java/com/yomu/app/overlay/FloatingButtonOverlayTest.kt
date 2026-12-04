@@ -141,6 +141,23 @@ class FloatingButtonOverlayTest {
         assertEquals(0, doubleTaps)
     }
 
+    /**
+     * A tap held back asked for what a tap meant when it landed. Auto mode can start a page in the double-tap time, and
+     * the same tap, landing then, would stop that page instead.
+     */
+    @Test
+    fun aHeldTapIsDroppedOnceADoubleTapNoLongerMeansAnything() {
+        var awaiting = true
+        var taps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = {}, awaitsDoubleTap = { awaiting })
+
+        button.tap()
+        awaiting = false
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(0, taps)
+    }
+
     /** Reading stopped in the double-tap time must not start a page on a button that is gone. */
     @Test
     fun removingTheButtonDropsAHeldTap() {
