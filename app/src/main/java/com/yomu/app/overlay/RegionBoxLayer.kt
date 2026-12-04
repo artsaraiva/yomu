@@ -196,8 +196,27 @@ private class EditBoxView(
     private val onCancelled: () -> Unit
 ) : BoxLayerView(context, HINT) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+    private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val handleEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 2 * density
+        color = HANDLE_EDGE
+    }
     private var edit: BoxEdit? = null
     override val box = RectF(start)
+
+    override fun drawOverBox(canvas: Canvas) {
+        drawHandle(canvas, box.left, box.top)
+        drawHandle(canvas, box.right, box.top)
+        drawHandle(canvas, box.left, box.bottom)
+        drawHandle(canvas, box.right, box.bottom)
+    }
+
+    /** A white dot with a dark edge, so it shows on white paper and black alike. */
+    private fun drawHandle(canvas: Canvas, x: Float, y: Float) {
+        canvas.drawCircle(x, y, HANDLE_RADIUS_DP * density, handleFill)
+        canvas.drawCircle(x, y, HANDLE_RADIUS_DP * density, handleEdge)
+    }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
         super.onSizeChanged(width, height, oldWidth, oldHeight)
@@ -227,5 +246,7 @@ private class EditBoxView(
         const val HINT = "Drag the box to move it · Drag a corner to resize it · Tap outside to finish"
         /** Half a 48 dp touch target, so each handle can be grabbed from a finger's width away. */
         const val HANDLE_REACH_DP = 24f
+        const val HANDLE_RADIUS_DP = 7f
+        const val HANDLE_EDGE = 0x80000000.toInt()
     }
 }
