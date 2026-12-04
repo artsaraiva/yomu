@@ -220,6 +220,8 @@ class FloatingButtonOverlay(
     }
 
     fun remove() {
+        heldTap?.let(mainHandler::removeCallbacks)
+        heldTap = null
         buttonView?.let { windowManager.removeView(it) }
         touchLayer?.let { windowManager.removeView(it) }
         capsuleView?.let { windowManager.removeView(it) }

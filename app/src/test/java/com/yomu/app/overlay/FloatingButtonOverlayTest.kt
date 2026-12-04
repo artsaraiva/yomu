@@ -4,6 +4,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -81,6 +82,38 @@ class FloatingButtonOverlayTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
 
         assertEquals(1, doubleTaps)
+        assertEquals(0, taps)
+    }
+
+    /** Only while a double-tap means something does a tap wait for a second one; otherwise a page starts at once. */
+    @Test
+    fun oneTapStartsThePageAtOnceOrOnceTheDoubleTapTimeIsUp() {
+        var awaiting = false
+        var taps = 0
+        var doubleTaps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { awaiting })
+
+        button.tap()
+        assertEquals(1, taps)
+
+        awaiting = true
+        button.tap()
+        assertEquals(1, taps)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ViewConfiguration.getDoubleTapTimeout().toLong()))
+        assertEquals(2, taps)
+        assertEquals(0, doubleTaps)
+    }
+
+    /** Reading stopped in the double-tap time must not start a page on a button that is gone. */
+    @Test
+    fun removingTheButtonDropsAHeldTap() {
+        var taps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = {}, awaitsDoubleTap = { true })
+
+        button.tap()
+        overlay.remove()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
         assertEquals(0, taps)
     }
 
