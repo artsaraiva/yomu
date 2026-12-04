@@ -1,0 +1,33 @@
+package com.yomu.app.overlay
+
+import android.graphics.RectF
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** A 1080 × 2400 screen at 2.75 density: 32 dp is 88 px, a 48 dp handle reaches 66 px from its corner, the slop is 22 px. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28])
+class BoxEditTest {
+
+    private fun edit(box: RectF = RectF(200f, 600f, 700f, 1100f)) =
+        BoxEdit(box, screen = RectF(0f, 0f, 1080f, 2400f), minSide = 88f, reach = 66f, slop = 22f)
+
+    private fun BoxEdit.drag(fromX: Float, fromY: Float, toX: Float, toY: Float): Boolean {
+        down(fromX, fromY)
+        move((fromX + toX) / 2, (fromY + toY) / 2)
+        move(toX, toY)
+        return up(toX, toY)
+    }
+
+    @Test
+    fun `a drag inside the box moves it, keeping its size`() {
+        val edit = edit()
+
+        edit.drag(450f, 850f, 550f, 700f)
+
+        assertEquals(RectF(300f, 450f, 800f, 950f), edit.box)
+    }
+}
