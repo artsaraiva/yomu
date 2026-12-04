@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.PointF
 import android.graphics.RectF
 import android.media.projection.MediaProjectionManager
 import android.os.Build
@@ -352,7 +353,10 @@ class OverlayService : Service() {
             },
             onDragEnd = { x, y -> persistButtonPosition(x, y) },
             onLongPress = { showReadingPanel() },
-            onPress = ::removeReadingPanel
+            onPress = ::removeReadingPanel,
+            onDoubleTap = ::editKeptBox,
+            // A tap that stops a page must not wait.
+            awaitsDoubleTap = { keptBox != null && translationJob?.isActive != true }
         )
         floatingButton?.setAutoMode(autoModeStore.load())
     }
@@ -592,6 +596,39 @@ class OverlayService : Service() {
         }
     }
 
+    /**
+     * Opens the kept box for an edit (#605): after the checks a tap runs, freezes a fresh frame with the box's corners
+     * gone from it, since the box may move over where they were, then shows the box layer over it with the box to move
+     * and resize. A box the reader changed is kept from then on and read from that frame at once, as a page of its own.
+     * An edit that changed nothing or that the system cancelled, or a capture that failed, keeps the box as it was.
+     */
+    private fun editKeptBox() {
+        val kept = keptBox ?: return
+        if (translationJob?.isActive == true) return
+        removeReadingPanel()
+        keptBoxMarker.hide()
+        launchTranslation { job ->
+            val autoModeOn = autoModeStore.load()
+            val page = captureToTranslate(job, autoModeOn, byAutoMode = false)
+            val edited = page?.let { editedBox(it.bitmap, kept) }?.takeIf { it != kept }
+            if (page == null || edited == null) {
+                withContext(Dispatchers.Main) { keptBoxMarker.reveal() }
+                return@launchTranslation
+            }
+            withContext(Dispatchers.Main) {
+                keepBox(edited, page.bitmap)
+                floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
+            }
+            // The edit changed what the box shows, so auto mode must not take it for a new page.
+            autoMode.started(watchedFingerprint(page, edited))
+            // The page drawn before the edit read the old box; this one replaces it rather than joining it.
+            lastPage = null
+            Log.i(TAG, "Edited box=$edited was=$kept")
+            val recallBegunAt = pageRecall.timesTurnedOff
+            translateCaptured(job, page, pageSettings(), autoModeOn, byAutoMode = false, recallBegunAt, region = edited)
+        }
+    }
+
     /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
     private fun launchTranslation(block: suspend (Job) -> Unit) {
         translationJob = scope.launch { block(coroutineContext.job) }.apply {
@@ -636,6 +673,39 @@ class OverlayService : Service() {
                 val scale = captureToScreen(frame)
                 val box = RegionBox.inCapture(start, end, scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density)
                 if (continuation.isActive) continuation.resume(box)
+            },
+            onCancelled = {
+                regionBoxLayer.remove()
+                if (continuation.isActive) continuation.resume(null)
+            }
+        )
+    }
+
+    /**
+     * Shows the box layer with [kept], a box in [frame]'s pixels, over the screen [frame] was captured from, and waits for
+     * the reader to finish the edit: the box where they left it, in [frame]'s pixels, [kept] itself when they changed
+     * nothing, or null when the system cancelled it. The layer goes either way, as [drawnBox]'s does.
+     */
+    private suspend fun editedBox(frame: Bitmap, kept: RectF): RectF? = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
+        mainScope.launch { showEditLayer(frame, kept, continuation) }
+    }
+
+    private fun showEditLayer(frame: Bitmap, kept: RectF, continuation: CancellableContinuation<RectF?>) {
+        if (!continuation.isActive) return
+        val scale = captureToScreen(frame)
+        val shown = OverlayCoordinateMapper.map(floatArrayOf(kept.left, kept.top, kept.right, kept.bottom), scale)
+            .let { RectF(it.left, it.top, it.right, it.bottom) }
+        regionBoxLayer.edit(
+            shown,
+            onEdited = { box ->
+                regionBoxLayer.remove()
+                // Mapped back to the frame, an untouched box could come out a pixel off and read as changed.
+                val edited = if (box == shown) kept else RegionBox.inCapture(
+                    PointF(box.left, box.top), PointF(box.right, box.bottom),
+                    scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density
+                )
+                if (continuation.isActive) continuation.resume(edited ?: kept)
             },
             onCancelled = {
                 regionBoxLayer.remove()
