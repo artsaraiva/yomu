@@ -20,6 +20,8 @@ import android.provider.Settings
 import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import com.yomu.app.MainActivity
 import com.yomu.app.capture.ScreenCaptureManager
 import com.yomu.app.detection.DetectionThresholdStore
@@ -109,6 +111,8 @@ class OverlayService : Service() {
      * screen. Set and cleared on the main thread; a page reads it once, when it starts.
      */
     @Volatile private var keptBox: RectF? = null
+    /** Takes the box-edit hint off the status line once its time is up; the page that showed it has ended by then. */
+    private var hintJob: Job? = null
     private var readingPanel: ReadingPanel? = null
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         when (key) {
@@ -155,7 +159,7 @@ class OverlayService : Service() {
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
         private const val FAILURE_NOTICE_MS = 4_000L
-        /** The hint that a kept box can be adjusted is a sentence too, on top of whatever else the line says (#608). */
+        /** The hint that a kept box can be adjusted is a sentence too, under whatever else the line says (#608). */
         private const val HINT_NOTICE_MS = 4_000L
         private const val NANOS_PER_MICRO = 1_000L
 
@@ -488,6 +492,7 @@ class OverlayService : Service() {
 
     /** Shares the last page's report through the share sheet; writing it stays off the main thread. */
     private fun reportLastPage() {
+        dismissHint()
         val record = lastPage ?: return
         scope.launch {
             val share = runCatching { pageReportShareIntent(record) }
@@ -601,11 +606,12 @@ class OverlayService : Service() {
         val kept = keptBox ?: return
         if (translationJob?.isActive == true) return
         removeReadingPanel()
-        boxEditHintStore.editOpened()
         keptBoxMarker.hide()
         launchTranslation { job ->
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false)
+            // The reader has found the edit once the box layer opens, whatever they then do with it (#608).
+            if (page != null) boxEditHintStore.editOpened()
             val edited = page?.let { editedBox(it.bitmap, kept) }?.takeIf { it != kept }
             if (page == null || edited == null) {
                 withContext(Dispatchers.Main) { keptBoxMarker.reveal() }
@@ -632,11 +638,32 @@ class OverlayService : Service() {
         // A box read alone must not leave the page before it to be reported.
         lastPage = joinedTo
         val recallBegunAt = pageRecall.timesTurnedOff
-        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = editHint)
+        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = boxEditHint(touchExploration()).takeIf { editHint })
     }
 
-    /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
+    /**
+     * Leaves [line], which ends on the box-edit hint, on the status line for [HINT_NOTICE_MS] without holding the page's
+     * job open: the double-tap the hint names works only once the page has ended (#608). On the main thread.
+     */
+    private fun showHint(line: String) {
+        statusOverlay.showOrUpdate(line)
+        hintJob = mainScope.launch {
+            delay(HINT_NOTICE_MS)
+            statusOverlay.remove()
+        }
+    }
+
+    /** Takes a hint still showing off the status line, which the page about to start needs. On the main thread. */
+    private fun dismissHint() {
+        if (hintJob?.isActive == true) statusOverlay.remove()
+        hintJob?.cancel()
+    }
+
+    private fun touchExploration(): Boolean = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
+    /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. On the main thread. */
     private fun launchTranslation(block: suspend (Job) -> Unit) {
+        dismissHint()
         translationJob = scope.launch { block(coroutineContext.job) }.apply {
             invokeOnCompletion { mainScope.launch { readingPanel?.refreshAvailability() } }
         }
@@ -727,6 +754,8 @@ class OverlayService : Service() {
     private fun letGoOfKeptBox() {
         keptBox = null
         keptBoxMarker.remove()
+        // An accessibility service must ask the button again for its actions, which no longer adjust a box (#608).
+        floatingButton?.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
     /**
@@ -755,7 +784,7 @@ class OverlayService : Service() {
         recallBegunAt: Int,
         region: RectF? = null,
         joinedTo: PageRecord? = null,
-        boxEditHint: Boolean = false
+        boxEditHint: String? = null
     ) {
         val bitmap = page.bitmap
         val callback = object : TranslationPipeline.PipelineCallback {
@@ -847,16 +876,17 @@ class OverlayService : Service() {
             // than leaving it to the next Home or Settings visit (#308).
             modelManager.refreshModelList()
         }
-        val noticeMs = when {
-            end.failure != null -> FAILURE_NOTICE_MS
-            boxEditHint -> HINT_NOTICE_MS
-            else -> NOTICE_MS
-        }
+        val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
+        // pageEnd puts the hint on every line it gives a page with no failure.
+        val hinted = end.statusLine?.takeIf { boxEditHint != null && end.failure == null }
         // Drawn whole even when the box added nothing, so the reader is back where they were (#579).
         val drawn = if (joinedTo != null) record?.page else shown
         withContext(Dispatchers.Main) {
             floatingButtonOverlay.hideProgress()
-            if (drawn != null) {
+            if (drawn != null && hinted != null) {
+                showFinishedPage(drawn, notice = null)
+                showHint(hinted)
+            } else if (drawn != null) {
                 showFinishedPage(drawn, end.statusLine, noticeMs, tapAction(end.action))
             } else {
                 // The OCR pass may already have drawn its bubbles, and that overlay is

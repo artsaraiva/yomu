@@ -74,7 +74,7 @@ class FloatingButtonOverlay(
             // The touch listener takes every touch, so these two are reached only by an accessibility service, which
             // sends the button clicks and never raw touches: neither the hold nor the double-tap gets through (#608).
             onLongPress?.let { open -> setOnLongClickListener { open(); true } }
-            onDoubleTap?.let { accessibilityDelegate = AdjustBoxAction(it, awaitsDoubleTap) }
+            onDoubleTap?.let { accessibilityDelegate = AdjustBoxDelegate(it, awaitsDoubleTap) }
             setOnTouchListener { touchedView, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -155,11 +155,11 @@ class FloatingButtonOverlay(
         return view
     }
 
-    /** Offers [adjust] to accessibility services as "Adjust the box", but only while [offered]. */
-    private class AdjustBoxAction(private val adjust: () -> Unit, private val offered: () -> Boolean) : View.AccessibilityDelegate() {
+    /** Offers [adjust] to accessibility services as an action of the button named [ADJUST_BOX], but only while [offered]. */
+    private class AdjustBoxDelegate(private val adjust: () -> Unit, private val offered: () -> Boolean) : View.AccessibilityDelegate() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(host, info)
-            if (offered()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(ACTION_ID, "Adjust the box"))
+            if (offered()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(ACTION_ID, ADJUST_BOX))
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {

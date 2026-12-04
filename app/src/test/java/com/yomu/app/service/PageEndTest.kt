@@ -194,13 +194,20 @@ class PageEndTest {
     /** Nothing else on screen names the double-tap that opens a kept box (#608). */
     @Test
     fun `a box just drawn ends on the hint that the button's double-tap adjusts it, under whatever else the line says`() {
-        val hint = "Double-tap the button to move or resize the box"
+        val hint = boxEditHint(touchExploration = false)
+        assertEquals("Double-tap the button to move or resize the box", hint)
         val empty = PipelineResult(emptyList(), TranslationResult(emptyList(), "", 0L), 100, 100, 0L)
         val page = page(TranslationOutcome.SUCCESS, null, answered = true)
 
-        assertEquals(hint, pageEnd(page, onDevice, region = true, boxEditHint = true).statusLine)
-        assertEquals("Noting answered from its cache\n$hint", pageEnd(page, noting, region = true, boxEditHint = true).statusLine)
-        assertEquals("Nothing readable in the box\n$hint", pageEnd(empty, onDevice, region = true, boxEditHint = true).statusLine)
+        assertEquals(hint, pageEnd(page, onDevice, region = true, boxEditHint = hint).statusLine)
+        assertEquals("Noting answered from its cache\n$hint", pageEnd(page, noting, region = true, boxEditHint = hint).statusLine)
+        assertEquals("Nothing readable in the box\n$hint", pageEnd(empty, onDevice, region = true, boxEditHint = hint).statusLine)
+    }
+
+    /** Under TalkBack a double-tap is a click, which starts a page; the edit is the button's own action there (#608). */
+    @Test
+    fun `the hint names the button's action, not the double-tap, while touch exploration is on`() {
+        assertEquals("To move or resize the box, use the button's Adjust the box action", boxEditHint(touchExploration = true))
     }
 
     /** A failure names its cause and what to do; the hint waits for a box that read. */
@@ -208,7 +215,7 @@ class PageEndTest {
     fun `a box just drawn that its translator fails keeps the status line to the failure`() {
         val failed = page(TranslationOutcome.ERROR, "noting_down", answered = false)
 
-        assertEquals("Failed: Noting is down", pageEnd(failed, noting, region = true, boxEditHint = true).statusLine)
+        assertEquals("Failed: Noting is down", pageEnd(failed, noting, region = true, boxEditHint = "Adjust it").statusLine)
     }
 
     /** Auto mode reads a kept box on every page the reader turns (#582); a page with no text there is no news. */

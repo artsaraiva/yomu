@@ -3,6 +3,9 @@ package com.yomu.app.overlay
 import android.graphics.RectF
 import kotlin.math.abs
 
+/** What the reading panel's row and the floating button's accessibility action call the edit of a kept box (#608). */
+internal const val ADJUST_BOX = "Adjust the box"
+
 /**
  * The reader's edit of a kept box on the box layer (#605), one touch at a time, in screen pixels: a drag inside [box]
  * moves it, a drag that starts within [reach] of a corner resizes it from that corner, a drag outside both draws a

@@ -203,7 +203,7 @@ class ReadingPanel(
             addView(regionButton("Translate part of the screen", onRegionRequested).apply { enabledWhen[this] = { !isTranslating() } })
             return@apply
         }
-        addView(regionButton("Adjust the box", onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
+        addView(regionButton(ADJUST_BOX, onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
         addView(regionButton("Stop translating part of the screen", onLetGoRequested).apply {
             (layoutParams as LinearLayout.LayoutParams).apply { marginStart = dp(8); weight = 2f }
         })

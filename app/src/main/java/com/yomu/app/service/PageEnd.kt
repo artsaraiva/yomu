@@ -1,5 +1,6 @@
 package com.yomu.app.service
 
+import com.yomu.app.overlay.ADJUST_BOX
 import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.Translator
 import com.yomu.pipeline.PipelineResult
@@ -24,8 +25,12 @@ internal data class PageEnd(
 /** What a region whose bubbles all failed OCR's gates says. */
 private const val NOTHING_READABLE = "Nothing readable in the box"
 
-/** What a box just drawn says until the reader has opened one for an edit (#608). */
-internal const val BOX_EDIT_HINT = "Double-tap the button to move or resize the box"
+/**
+ * What a box just drawn says until the reader has opened one for an edit (#608). With [touchExploration], a screen
+ * reader's, a double-tap reaches the button as a click, so the hint names the action the button offers instead.
+ */
+internal fun boxEditHint(touchExploration: Boolean): String =
+    if (touchExploration) "To move or resize the box, use the button's $ADJUST_BOX action" else "Double-tap the button to move or resize the box"
 
 /**
  * How a page that stopped before the pipeline gave a result ends: [statusLine] is what the status line says, or null
@@ -41,8 +46,8 @@ internal data class StoppedPage(val statusLine: String?, val switchesAutoModeOff
  * note, on its own line under the untranslated count (#557); a failure keeps the status line to itself, save for
  * saying auto mode is off when [autoModeOn], since a failed page switches it off (#573). A [region] with nothing left to
  * translate says so, since a tighter box may read (#575); that is no failure. A kept box auto mode read on a page it
- * turned to, [byAutoMode], says nothing then: the box may simply hold no text on that page (#582). With [boxEditHint],
- * a page with no failure ends on [BOX_EDIT_HINT], on a line of its own (#608).
+ * turned to, [byAutoMode], says nothing then: the box may simply hold no text on that page (#582). A page with no
+ * failure ends on [boxEditHint] when given, on a line of its own (#608).
  */
 internal fun pageEnd(
     result: PipelineResult?,
@@ -50,7 +55,7 @@ internal fun pageEnd(
     autoModeOn: Boolean = false,
     region: Boolean = false,
     byAutoMode: Boolean = false,
-    boxEditHint: Boolean = false
+    boxEditHint: String? = null
 ): PageEnd {
     val translation = result?.translationResult
     val message = translation?.errorCode?.let { translator?.readerMessage(it) }
@@ -61,9 +66,9 @@ internal fun pageEnd(
         listOfNotNull(if (shown != null) text else "Failed: $text", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
     }
     val statusLine = failureLine ?: shown?.let {
-        val said = if (region && it.translationResult.translations.isEmpty()) listOfNotNull(NOTHING_READABLE.takeUnless { byAutoMode })
+        val lines = if (region && it.translationResult.translations.isEmpty()) listOfNotNull(NOTHING_READABLE.takeUnless { byAutoMode })
         else listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote())
-        (said + listOfNotNull(BOX_EDIT_HINT.takeIf { boxEditHint })).joinToString("\n").ifEmpty { null }
+        (lines + listOfNotNull(boxEditHint)).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action
     return PageEnd(shown, failure, action?.let { "$statusLine\n${it.label}" } ?: statusLine, action, failure != null && autoModeOn)
