@@ -2,6 +2,8 @@ package com.yomu.app.overlay
 
 import android.graphics.RectF
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -74,5 +76,16 @@ class BoxEditTest {
         edit.drag(244f, 644f, 344f, 744f)
 
         assertEquals(RectF(300f, 700f, 388f, 788f), edit.box)
+    }
+
+    /** A finger shakes a little on any tap, so a touch that stays within the slop moves nothing. */
+    @Test
+    fun `a tap outside the box finishes the edit, and a tap inside leaves the box where it was`() {
+        val edit = edit()
+
+        assertFalse(edit.drag(450f, 850f, 460f, 860f))
+        assertEquals(RectF(200f, 600f, 700f, 1100f), edit.box)
+        assertTrue(edit.drag(900f, 300f, 905f, 310f))
+        assertEquals(RectF(200f, 600f, 700f, 1100f), edit.box)
     }
 }

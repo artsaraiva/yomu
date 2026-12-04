@@ -2,10 +2,12 @@ package com.yomu.app.overlay
 
 import android.graphics.RectF
 import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
  * The reader's edit of a kept box on the box layer (#605), one touch at a time, in screen pixels: a drag inside [box]
- * moves it, and a drag that starts within [reach] of a corner resizes it from that corner.
+ * moves it, a drag that starts within [reach] of a corner resizes it from that corner, and a tap outside both finishes
+ * the edit. A touch that stays within [slop] of where it went down is a tap and moves nothing.
  */
 internal class BoxEdit(start: RectF, private val screen: RectF, private val minSide: Float, private val reach: Float, private val slop: Float) {
     private val current = RectF(start)
@@ -13,6 +15,8 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
     private var downX = 0f
     private var downY = 0f
     private var corner: Corner? = null
+    private var inside = false
+    private var dragging = false
 
     /** The box as the edit has left it so far. */
     val box: RectF get() = RectF(current)
@@ -22,18 +26,25 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         downY = y
         before.set(current)
         corner = cornerAt(x, y)
+        inside = current.contains(x, y)
+        dragging = false
     }
 
     fun move(x: Float, y: Float) {
+        if (!dragging) dragging = hypot(x - downX, y - downY) > slop
+        if (!dragging) return
         current.set(before)
         val grabbed = corner
-        if (grabbed != null) resize(grabbed, x - downX, y - downY) else shift(x - downX, y - downY)
+        when {
+            grabbed != null -> resize(grabbed, x - downX, y - downY)
+            inside -> shift(x - downX, y - downY)
+        }
     }
 
-    /** Ends the touch at ([x], [y]). */
+    /** Ends the touch at ([x], [y]); true when it was a tap outside the box and its corners, which finishes the edit. */
     fun up(x: Float, y: Float): Boolean {
         move(x, y)
-        return false
+        return !dragging && corner == null && !inside
     }
 
     private fun shift(dx: Float, dy: Float) {
