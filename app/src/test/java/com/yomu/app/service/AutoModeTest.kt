@@ -14,17 +14,22 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoModeTest {
 
-    private class Frame(val name: String, val fingerprint: PageFingerprint)
+    private class Frame(val name: String, val pixels: IntArray, val fingerprint: PageFingerprint)
 
     private val scope = TestScope()
     private var screen = frame("page 1", page(1))
     private var bare = true
+    /** The bubbles of the finished page Yomu has drawn, or null while none is drawn. */
+    private var drawnBubbles: List<OverlayBounds>? = null
+    private var cleared = 0
     private val translated = mutableListOf<String>()
     private val autoMode = AutoMode(
         scope = scope,
         screenIsBare = { bare },
         fingerprint = { screen.fingerprint },
-        translate = { translated += screen.name }
+        translate = { translated += screen.name },
+        underDrawnPage = { drawnBubbles?.let { PageFingerprint.of(screen.pixels, WIDTH, HEIGHT, listOf(STATUS_BAR) + it) } },
+        clearDrawnPage = { cleared++ }
     ).apply { on = true }
 
     @Test
@@ -104,6 +109,50 @@ class AutoModeTest {
         assertEquals(emptyList<String>(), translated)
     }
 
+    /** A volume-key page turn, or a swipe through a page still translating, changes the page with no touch on the drawn one (#613). */
+    @Test
+    fun `a drawn page is cleared once the screen under it settles on another page`() {
+        settle()
+        draw(BUBBLES)
+
+        settle(frame("page 2", withBubbles(page(2))))
+
+        assertEquals(1, cleared)
+        assertEquals(listOf("page 1"), translated)
+    }
+
+    @Test
+    fun `a drawn page stays over the page it translates`() {
+        settle()
+        draw(BUBBLES)
+
+        settle(frame("page 1 translated", withBubbles(page(1))))
+
+        assertEquals(0, cleared)
+    }
+
+    /** A kept box can be all bubble, which leaves no cell to tell the page under it by. */
+    @Test
+    fun `a drawn page that hides the whole screen stays`() {
+        settle()
+        draw(listOf(OverlayBounds(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat())))
+
+        settle(frame("covered", IntArray(WIDTH * HEIGHT) { gray(255) }))
+
+        assertEquals(0, cleared)
+    }
+
+    @Test
+    fun `a drawn page stays while auto mode is off`() {
+        settle()
+        draw(BUBBLES)
+        autoMode.on = false
+
+        settle(frame("page 2", withBubbles(page(2))))
+
+        assertEquals(0, cleared)
+    }
+
     @Test
     fun `a page the reader tapped is not translated again`() {
         autoMode.started(screen.fingerprint)
@@ -132,7 +181,20 @@ class AutoModeTest {
         scope.advanceTimeBy(501)
     }
 
-    private fun frame(name: String, pixels: IntArray) = Frame(name, PageFingerprint.of(pixels, WIDTH, HEIGHT, listOf(STATUS_BAR)))
+    /** Has Yomu draw a finished page whose bubbles cover [bubbles]. */
+    private fun draw(bubbles: List<OverlayBounds>) {
+        bare = false
+        drawnBubbles = bubbles
+    }
+
+    /** The translated bubbles Yomu draws, white over the art. */
+    private fun withBubbles(pixels: IntArray): IntArray = pixels.copyOf().also { frame ->
+        for (bubble in BUBBLES) {
+            for (y in bubble.top.toInt() until bubble.bottom.toInt()) for (x in bubble.left.toInt() until bubble.right.toInt()) frame[y * WIDTH + x] = gray(255)
+        }
+    }
+
+    private fun frame(name: String, pixels: IntArray) = Frame(name, pixels, PageFingerprint.of(pixels, WIDTH, HEIGHT, listOf(STATUS_BAR)))
 
     /** Page [number]'s art fills rows [ART_TOP] to [ART_BOTTOM]; each page has its own texture there. */
     private fun page(number: Int): IntArray = IntArray(WIDTH * HEIGHT) { index ->
@@ -160,5 +222,6 @@ class AutoModeTest {
         const val ART_TOP = 45
         const val ART_BOTTOM = 196
         val STATUS_BAR = OverlayBounds(0f, 0f, WIDTH.toFloat(), 6f)
+        val BUBBLES = listOf(OverlayBounds(10f, 55f, 40f, 95f), OverlayBounds(60f, 120f, 100f, 180f))
     }
 }

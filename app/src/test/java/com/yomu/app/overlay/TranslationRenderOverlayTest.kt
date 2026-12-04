@@ -35,6 +35,8 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class TranslationRenderOverlayTest {
     private val saved = mutableListOf<Pair<String, String>>()
+    /** The overlay [finishedPage] drew its page with. */
+    private lateinit var drawn: TranslationRenderOverlay
 
     /** Verifies the first OCR preview survives window creation and changes to the typeset background on arrival. */
     @Test
@@ -157,8 +159,38 @@ class TranslationRenderOverlayTest {
         verify(windowManager, never()).removeView(any(View::class.java))
     }
 
+    /** Auto mode reads the screen around what a finished page paints, to tell when the page under it changes (#613). */
+    @Test
+    fun `a finished page paints its bubbles until it is cleared`() {
+        finishedPage(mock(WindowManager::class.java))
+        assertEquals(listOf(OverlayBounds(10f, 10f, 110f, 70f)), drawn.finishedPagePaint)
+
+        drawn.dismissPage()
+
+        assertEquals(null, drawn.finishedPagePaint)
+    }
+
+    @Test
+    fun `an open bubble card hides more than the page's bubbles`() {
+        val page = finishedPage(mock(WindowManager::class.java))
+
+        tap(page, 60f, 40f)
+
+        assertEquals(null, drawn.finishedPagePaint)
+    }
+
+    @Test
+    fun `a preview still arriving is no finished page`() {
+        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), mock(WindowManager::class.java), { _, _ -> true }) { null }
+
+        overlay.showOcrBubbles(listOf(OverlayBubbleState(1, OverlayBounds(10f, 10f, 110f, 70f), "OCR")), 120, 80)
+
+        assertEquals(null, overlay.finishedPagePaint)
+    }
+
     private fun finishedPage(windowManager: WindowManager): ViewGroup {
         val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }) { null }
+        drawn = overlay
         overlay.show(
             listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH
         )
