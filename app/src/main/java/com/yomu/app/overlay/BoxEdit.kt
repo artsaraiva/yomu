@@ -1,16 +1,18 @@
 package com.yomu.app.overlay
 
 import android.graphics.RectF
+import kotlin.math.abs
 
 /**
  * The reader's edit of a kept box on the box layer (#605), one touch at a time, in screen pixels: a drag inside [box]
- * moves it.
+ * moves it, and a drag that starts within [reach] of a corner resizes it from that corner.
  */
 internal class BoxEdit(start: RectF, private val screen: RectF, private val minSide: Float, private val reach: Float, private val slop: Float) {
     private val current = RectF(start)
     private val before = RectF()
     private var downX = 0f
     private var downY = 0f
+    private var corner: Corner? = null
 
     /** The box as the edit has left it so far. */
     val box: RectF get() = RectF(current)
@@ -19,18 +21,44 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         downX = x
         downY = y
         before.set(current)
+        corner = cornerAt(x, y)
     }
 
     fun move(x: Float, y: Float) {
         current.set(before)
-        val dx = (x - downX).coerceIn(screen.left - before.left, screen.right - before.right)
-        val dy = (y - downY).coerceIn(screen.top - before.top, screen.bottom - before.bottom)
-        current.offset(dx, dy)
+        val grabbed = corner
+        if (grabbed != null) resize(grabbed, x - downX, y - downY) else shift(x - downX, y - downY)
     }
 
     /** Ends the touch at ([x], [y]). */
     fun up(x: Float, y: Float): Boolean {
         move(x, y)
         return false
+    }
+
+    private fun shift(dx: Float, dy: Float) {
+        current.offset(
+            dx.coerceIn(screen.left - before.left, screen.right - before.right),
+            dy.coerceIn(screen.top - before.top, screen.bottom - before.bottom)
+        )
+    }
+
+    private fun resize(grabbed: Corner, dx: Float, dy: Float) {
+        if (grabbed.left) current.left = before.left + dx else current.right = before.right + dx
+        if (grabbed.top) current.top = before.top + dy else current.bottom = before.bottom + dy
+    }
+
+    /** The corner nearest ([x], [y]) within [reach] of it, or null. */
+    private fun cornerAt(x: Float, y: Float): Corner? = Corner.entries
+        .map { it to maxOf(abs(x - it.x(current)), abs(y - it.y(current))) }
+        .filter { (_, distance) -> distance <= reach }
+        .minByOrNull { (_, distance) -> distance }
+        ?.first
+
+    private enum class Corner(val left: Boolean, val top: Boolean) {
+        TOP_LEFT(true, true), TOP_RIGHT(false, true), BOTTOM_LEFT(true, false), BOTTOM_RIGHT(false, false);
+
+        fun x(box: RectF) = if (left) box.left else box.right
+        fun y(box: RectF) = if (top) box.top else box.bottom
     }
 }

@@ -39,4 +39,17 @@ class BoxEditTest {
 
         assertEquals(RectF(0f, 1900f, 500f, 2400f), edit.box)
     }
+
+    /** The handle reaches past the box, so a corner is grabbed from just outside it too. */
+    @Test
+    fun `a drag on a corner resizes the box from it, the opposite corner staying put`() {
+        val topLeft = edit()
+        val bottomRight = edit()
+
+        topLeft.drag(180f, 580f, 80f, 480f)
+        bottomRight.drag(690f, 1090f, 990f, 1190f)
+
+        assertEquals(RectF(100f, 500f, 700f, 1100f), topLeft.box)
+        assertEquals(RectF(200f, 600f, 1000f, 1200f), bottomRight.box)
+    }
 }
