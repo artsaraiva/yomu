@@ -6,6 +6,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -68,6 +69,36 @@ class FloatingButtonOverlayTest {
         button.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN))
         assertEquals(1, presses)
         assertEquals(0, taps)
+    }
+
+    /** TalkBack sends the button a click, never raw touches, so the hold that opens the panel needs an action of its own (#608). */
+    @Test
+    fun aLongClickFromAnAccessibilityServiceReportsTheLongPress() {
+        var longPresses = 0
+        val button = overlay.show(0, 0, onTap = {}, onDragEnd = { _, _ -> }, onLongPress = { longPresses++ })
+
+        assertTrue(button.performAccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, null))
+
+        assertEquals(1, longPresses)
+    }
+
+    /** Under TalkBack a double-tap is a click, so the edit it opens is offered as a named action while a box is kept (#608). */
+    @Test
+    fun adjustTheBoxIsAnAccessibilityActionOnlyWhileADoubleTapIsAwaited() {
+        var awaiting = true
+        var taps = 0
+        var doubleTaps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { awaiting })
+
+        val adjust = button.createAccessibilityNodeInfo().actionList.single { it.label == "Adjust the box" }
+        assertTrue(button.performAccessibilityAction(adjust.id, null))
+        assertEquals(1, doubleTaps)
+        assertEquals(0, taps)
+
+        awaiting = false
+        assertTrue(button.createAccessibilityNodeInfo().actionList.none { it.label == "Adjust the box" })
+        assertFalse(button.performAccessibilityAction(adjust.id, null))
+        assertEquals(1, doubleTaps)
     }
 
     /** While a box is kept, a double-tap opens it for an edit (#605) and must not also start a page. */

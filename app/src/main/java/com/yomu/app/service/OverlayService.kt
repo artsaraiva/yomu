@@ -20,6 +20,8 @@ import android.provider.Settings
 import android.util.Log
 import android.view.WindowInsets
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityManager
 import com.yomu.app.MainActivity
 import com.yomu.app.capture.ScreenCaptureManager
 import com.yomu.app.detection.DetectionThresholdStore
@@ -109,6 +111,8 @@ class OverlayService : Service() {
      * screen. Set and cleared on the main thread; a page reads it once, when it starts.
      */
     @Volatile private var keptBox: RectF? = null
+    /** Takes the box-edit hint off the status line once its time is up; the page that showed it has ended by then. */
+    private var hintJob: Job? = null
     private var readingPanel: ReadingPanel? = null
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         when (key) {
@@ -129,6 +133,7 @@ class OverlayService : Service() {
     private var translationJob: Job? = null
 
     private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
+    private val boxEditHintStore by lazy { BoxEditHintStore(sharedPreferences) }
 
     private val autoMode by lazy {
         AutoMode(mainScope, screenIsBare = ::screenIsBare, fingerprint = ::fingerprintNewestFrame) {
@@ -154,6 +159,8 @@ class OverlayService : Service() {
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
         private const val FAILURE_NOTICE_MS = 4_000L
+        /** The hint that a kept box can be adjusted is a sentence too, under whatever else the line says (#608). */
+        private const val HINT_NOTICE_MS = 4_000L
         private const val NANOS_PER_MICRO = 1_000L
 
         fun start(context: Context) {
@@ -436,6 +443,7 @@ class OverlayService : Service() {
             onRegionRequested = ::startRegion,
             hasKeptBox = { keptBox != null },
             onLetGoRequested = ::letGoOfKeptBox,
+            onAdjustRequested = ::editKeptBox,
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
@@ -484,6 +492,7 @@ class OverlayService : Service() {
 
     /** Shares the last page's report through the share sheet; writing it stays off the main thread. */
     private fun reportLastPage() {
+        dismissHint()
         val record = lastPage ?: return
         scope.launch {
             val share = runCatching { pageReportShareIntent(record) }
@@ -570,7 +579,8 @@ class OverlayService : Service() {
      * layer over it. A box big enough is translated from that frame: joined to the last page when the frame shows that
      * page's screen under its settings (#579), else as a page of its own. A smaller one, a tap included, or a cancel ends
      * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn. A box drawn
-     * is kept: every later page reads only it until the reader lets it go (#582).
+     * is kept: every later page reads only it until the reader lets it go (#582). Until the reader has opened a box for an
+     * edit, each box drawn ends on the hint that it can be moved and resized (#608).
      */
     private fun startRegion() {
         if (translationJob?.isActive == true) return
@@ -582,7 +592,7 @@ class OverlayService : Service() {
             val settings = pageSettings()
             val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
             Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
-            keepAndRead(job, page, box, settings, autoModeOn, joinedTo)
+            keepAndRead(job, page, box, settings, autoModeOn, joinedTo, editHint = boxEditHintStore.due())
         }
     }
 
@@ -600,6 +610,8 @@ class OverlayService : Service() {
         launchTranslation { job ->
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false)
+            // The reader has found the edit once the box layer opens, whatever they then do with it (#608).
+            if (page != null) boxEditHintStore.editOpened()
             val edited = page?.let { editedBox(it.bitmap, kept) }?.takeIf { it != kept }
             if (page == null || edited == null) {
                 withContext(Dispatchers.Main) { keptBoxMarker.reveal() }
@@ -607,15 +619,16 @@ class OverlayService : Service() {
             }
             Log.i(TAG, "Edited box=$edited was=$kept")
             // The page drawn before the edit read the old box; this one replaces it rather than joining it.
-            keepAndRead(job, page, edited, pageSettings(), autoModeOn, joinedTo = null)
+            keepAndRead(job, page, edited, pageSettings(), autoModeOn, joinedTo = null, editHint = false)
         }
     }
 
     /**
      * Keeps [box], drawn or edited over [page], for every later page, then reads it from [page] under [settings]: joined to
-     * [joinedTo], the last page, when given (#579), else as a page of its own.
+     * [joinedTo], the last page, when given (#579), else as a page of its own. With [editHint], the page ends on the hint
+     * that the box can be adjusted (#608).
      */
-    private suspend fun keepAndRead(job: Job, page: CapturedPage, box: RectF, settings: PageSettings, autoModeOn: Boolean, joinedTo: PageRecord?) {
+    private suspend fun keepAndRead(job: Job, page: CapturedPage, box: RectF, settings: PageSettings, autoModeOn: Boolean, joinedTo: PageRecord?, editHint: Boolean) {
         withContext(Dispatchers.Main) {
             keepBox(box, page.bitmap)
             floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
@@ -625,11 +638,32 @@ class OverlayService : Service() {
         // A box read alone must not leave the page before it to be reported.
         lastPage = joinedTo
         val recallBegunAt = pageRecall.timesTurnedOff
-        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo)
+        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = boxEditHint(touchExploration()).takeIf { editHint })
     }
 
-    /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
+    /**
+     * Leaves [line], which ends on the box-edit hint, on the status line for [HINT_NOTICE_MS] without holding the page's
+     * job open: the double-tap the hint names works only once the page has ended (#608). On the main thread.
+     */
+    private fun showHint(line: String) {
+        statusOverlay.showOrUpdate(line)
+        hintJob = mainScope.launch {
+            delay(HINT_NOTICE_MS)
+            statusOverlay.remove()
+        }
+    }
+
+    /** Takes a hint still showing off the status line, which the page about to start needs. On the main thread. */
+    private fun dismissHint() {
+        if (hintJob?.isActive == true) statusOverlay.remove()
+        hintJob?.cancel()
+    }
+
+    private fun touchExploration(): Boolean = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+
+    /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. On the main thread. */
     private fun launchTranslation(block: suspend (Job) -> Unit) {
+        dismissHint()
         translationJob = scope.launch { block(coroutineContext.job) }.apply {
             invokeOnCompletion { mainScope.launch { readingPanel?.refreshAvailability() } }
         }
@@ -720,6 +754,8 @@ class OverlayService : Service() {
     private fun letGoOfKeptBox() {
         keptBox = null
         keptBoxMarker.remove()
+        // An accessibility service must ask the button again for its actions, which no longer adjust a box (#608).
+        floatingButton?.sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
     /**
@@ -747,7 +783,8 @@ class OverlayService : Service() {
         byAutoMode: Boolean,
         recallBegunAt: Int,
         region: RectF? = null,
-        joinedTo: PageRecord? = null
+        joinedTo: PageRecord? = null,
+        boxEditHint: String? = null
     ) {
         val bitmap = page.bitmap
         val callback = object : TranslationPipeline.PipelineCallback {
@@ -823,7 +860,7 @@ class OverlayService : Service() {
         if (record != null) lastPage = record
         // A joined page's run is the box just added to it; any other page's run is the page.
         val result = if (joinedTo != null) record?.boxes?.last()?.result else record?.page
-        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode)
+        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode, boxEditHint = boxEditHint)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
         if (record != null && shown != null && shown.translationResult.translations.isNotEmpty()) {
@@ -840,11 +877,16 @@ class OverlayService : Service() {
             modelManager.refreshModelList()
         }
         val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
+        // pageEnd puts the hint on every line it gives a page with no failure.
+        val hinted = end.statusLine?.takeIf { boxEditHint != null && end.failure == null }
         // Drawn whole even when the box added nothing, so the reader is back where they were (#579).
         val drawn = if (joinedTo != null) record?.page else shown
         withContext(Dispatchers.Main) {
             floatingButtonOverlay.hideProgress()
-            if (drawn != null) {
+            if (drawn != null && hinted != null) {
+                showFinishedPage(drawn, notice = null)
+                showHint(hinted)
+            } else if (drawn != null) {
                 showFinishedPage(drawn, end.statusLine, noticeMs, tapAction(end.action))
             } else {
                 // The OCR pass may already have drawn its bubbles, and that overlay is

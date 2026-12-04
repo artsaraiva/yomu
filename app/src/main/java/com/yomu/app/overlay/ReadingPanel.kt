@@ -35,6 +35,7 @@ class ReadingPanel(
     private val onRegionRequested: () -> Unit,
     private val hasKeptBox: () -> Boolean,
     private val onLetGoRequested: () -> Unit,
+    private val onAdjustRequested: () -> Unit,
     private val onReportRequested: () -> Unit,
     private val onOpenAppRequested: () -> Unit,
     private val onStopRequested: () -> Unit,
@@ -147,7 +148,7 @@ class ReadingPanel(
             })
             addView(textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
         })
-        addView(regionButton())
+        addView(regionRow())
         addView(row(topMargin = 8).apply {
             addView(lastPageButton("Translate again", onTranslateAgainRequested))
             addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
@@ -193,19 +194,24 @@ class ReadingPanel(
     }
 
     /**
-     * The full-width row that draws a box, which then stays for every later page (#575, #582), or lets a kept one go;
-     * the panel is rebuilt each time it opens. Drawing starts a page, so it waits while one translates; letting go doesn't.
+     * The row that draws a box, which then stays for every later page (#575, #582); while one is kept, it adjusts the box
+     * or lets it go instead (#608). The panel is rebuilt each time it opens. Drawing and adjusting start a page, so they
+     * wait while one translates; letting go doesn't.
      */
-    private fun regionButton(): Button {
-        val kept = hasKeptBox()
-        return shapedButton(if (kept) "Stop translating part of the screen" else "Translate part of the screen") {
-            remove()
-            if (kept) onLetGoRequested() else onRegionRequested()
-        }.apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { topMargin = dp(12) }
-            if (!kept) enabledWhen[this] = { !isTranslating() }
+    private fun regionRow(): LinearLayout = row(topMargin = 12).apply {
+        if (!hasKeptBox()) {
+            addView(regionButton("Translate part of the screen", onRegionRequested).apply { enabledWhen[this] = { !isTranslating() } })
+            return@apply
         }
+        addView(regionButton(ADJUST_BOX, onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
+        addView(regionButton("Stop translating part of the screen", onLetGoRequested).apply {
+            (layoutParams as LinearLayout.LayoutParams).apply { marginStart = dp(8); weight = 2f }
+        })
+    }
+
+    /** A button of the region row; each is as tall as its neighbour, whose label may wrap. */
+    private fun regionButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
+        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
     }
 
     private fun lastPageButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
