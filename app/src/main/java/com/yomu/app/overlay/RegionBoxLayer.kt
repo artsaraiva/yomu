@@ -71,7 +71,7 @@ class RegionBoxLayer(private val context: Context, private val windowManager: Wi
             WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT
     ).apply {
-        // Over the bars and cutouts too, so a box can reach any bubble the capture holds, and a view pixel is a screen pixel.
+        // Over the bars and cutouts too, so a box can reach any bubble the capture holds.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -80,7 +80,6 @@ class RegionBoxLayer(private val context: Context, private val windowManager: Wi
 }
 
 /** Draws the scrim, [hintText] and [box] cut clear of the scrim; a subclass takes the touches that shape the box. */
-// Touches here shape a box, an action with no click equivalent; a screen reader hears the hint instead.
 @SuppressLint("ViewConstructor")
 private abstract class BoxLayerView(context: Context, private val hintText: String) : View(context) {
     protected val density = resources.displayMetrics.density
@@ -96,7 +95,7 @@ private abstract class BoxLayerView(context: Context, private val hintText: Stri
     }
     private var hint: StaticLayout? = null
 
-    /** The box as it stands, in view pixels, which are screen pixels; empty while there is none. */
+    /** The box as it stands, in view pixels; empty while there is none. */
     protected abstract val box: RectF
 
     init {
@@ -169,6 +168,7 @@ private abstract class BoxLayerView(context: Context, private val hintText: Stri
 private const val EDGE_BAND_DP = 200
 
 /** Reports the one drag it takes, the box drawn as it goes. */
+// Touches here draw a box, an action with no click equivalent; a screen reader hears the hint instead.
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class DrawBoxView(
     context: Context,
@@ -202,11 +202,16 @@ private class DrawBoxView(
     }
 }
 
-/** Moves and resizes [start] as the reader's touches go, with a handle on each corner, until a tap outside it. */
+/**
+ * Moves and resizes [start], in screen pixels, as the reader's touches go, with a handle on each corner, until a tap
+ * outside it. Before Android 11 the layer can sit below the status bar or beside a cutout, so the edit works in screen
+ * pixels and the box is drawn where the layer sits.
+ */
+// Touches here move and resize a box, actions with no click equivalent; a screen reader hears the hint instead.
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
 private class EditBoxView(
     context: Context,
-    start: RectF,
+    private val start: RectF,
     private val onEdited: (RectF) -> Unit,
     private val onCancelled: () -> Unit
 ) : BoxLayerView(context, HINT) {
@@ -218,6 +223,7 @@ private class EditBoxView(
         color = HANDLE_EDGE
     }
     private var edit: BoxEdit? = null
+    private val onScreen = IntArray(2)
     override val box = RectF(start)
 
     override fun drawOverBox(canvas: Canvas) {
@@ -234,28 +240,38 @@ private class EditBoxView(
     }
 
     override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight)
-        edit = BoxEdit(
-            box,
-            screen = RectF(0f, 0f, width.toFloat(), height.toFloat()),
+        getLocationOnScreen(onScreen)
+        val (left, top) = onScreen[0].toFloat() to onScreen[1].toFloat()
+        val editing = BoxEdit(
+            edit?.box ?: start,
+            screen = RectF(left, top, left + width, top + height),
             minSide = RegionBox.MIN_SIDE_DP * density,
             reach = HANDLE_REACH_DP * density,
             slop = touchSlop
         )
+        edit = editing
+        showBox(editing)
+        super.onSizeChanged(width, height, oldWidth, oldHeight)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val editing = edit ?: return true
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> editing.down(event.x, event.y)
-            MotionEvent.ACTION_MOVE -> editing.move(event.x, event.y)
-            MotionEvent.ACTION_UP -> if (editing.up(event.x, event.y)) onEdited(editing.box)
+            MotionEvent.ACTION_DOWN -> editing.down(event.rawX, event.rawY)
+            MotionEvent.ACTION_MOVE -> editing.move(event.rawX, event.rawY)
+            MotionEvent.ACTION_UP -> if (editing.up(event.rawX, event.rawY)) onEdited(editing.box)
             MotionEvent.ACTION_CANCEL -> onCancelled()
         }
-        box.set(editing.box)
+        showBox(editing)
         claimEdges()
         invalidate()
         return true
+    }
+
+    /** Draws the box [editing] has left, moved from screen pixels to the layer's own. */
+    private fun showBox(editing: BoxEdit) {
+        box.set(editing.box)
+        box.offset(-onScreen[0].toFloat(), -onScreen[1].toFloat())
     }
 
     /**
