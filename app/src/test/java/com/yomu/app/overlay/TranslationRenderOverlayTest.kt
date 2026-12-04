@@ -23,6 +23,7 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mockito.atLeast
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -130,6 +131,32 @@ class TranslationRenderOverlayTest {
     }
 
     /** A drawn Spanish page of one bubble, laid out at the size it was captured. */
+    /** A press on the floating button closes the page under it before the gesture runs (#609). */
+    @Test
+    fun `dismissing the page removes a finished page`() {
+        val windowManager = mock(WindowManager::class.java)
+        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { _, _ -> true }) { null }
+        overlay.show(listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH)
+
+        overlay.dismissPage()
+
+        assertFalse(overlay.isShowing)
+        verify(windowManager).removeView(any(View::class.java))
+    }
+
+    /** The button is dragged, or pressed to stop, while a page is still arriving: its preview is no page to close. */
+    @Test
+    fun `dismissing the page leaves a preview still arriving`() {
+        val windowManager = mock(WindowManager::class.java)
+        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { _, _ -> true }) { null }
+        overlay.showOcrBubbles(listOf(OverlayBubbleState(1, OverlayBounds(10f, 10f, 110f, 70f), "OCR")), 120, 80)
+
+        overlay.dismissPage()
+
+        assertTrue(overlay.isShowing)
+        verify(windowManager, never()).removeView(any(View::class.java))
+    }
+
     private fun finishedPage(windowManager: WindowManager): ViewGroup {
         val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }) { null }
         overlay.show(

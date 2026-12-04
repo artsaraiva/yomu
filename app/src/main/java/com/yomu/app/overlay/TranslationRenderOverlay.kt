@@ -31,6 +31,7 @@ class TranslationRenderOverlay(
 
     /** True while a page, or the OCR pass before it, is drawn over the screen. */
     val isShowing: Boolean get() = overlayView != null
+    private var finished = false
     private var pageWidth: Int = 0
     private var pageHeight: Int = 0
     private var bubbleStates: List<OverlayBubbleState> = emptyList()
@@ -46,6 +47,7 @@ class TranslationRenderOverlay(
         language: TargetLanguage
     ) {
         remove()
+        finished = true
 
         val params = translatedPageWindowParams()
         overlayView = object : TranslatedPageLayout(context) {
@@ -147,10 +149,16 @@ class TranslationRenderOverlay(
         overlayView?.invalidate()
     }
 
+    /** Closes a finished page, as a tap beside its bubbles does; a preview still arriving stays (#609). */
+    fun dismissPage() {
+        if (finished) remove()
+    }
+
     /** Detaches the current overlay and clears its preview states. */
     fun remove() {
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
+        finished = false
         bubbleStates = emptyList()
     }
 

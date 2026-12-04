@@ -354,17 +354,36 @@ class OverlayService : Service() {
                 if (floatingButton?.currentState == FloatingButtonView.State.TRANSLATING) {
                     cancelTranslation()
                 } else {
+                    clearForButton()
                     startTranslation()
                 }
             },
             onDragEnd = { x, y -> persistButtonPosition(x, y) },
-            onLongPress = { showReadingPanel() },
-            onPress = ::removeReadingPanel,
-            onDoubleTap = ::editKeptBox,
+            onLongPress = {
+                clearForButton()
+                showReadingPanel()
+            },
+            onPress = ::clearForButton,
+            onDoubleTap = {
+                clearForButton()
+                editKeptBox()
+            },
             // A tap that stops a page must not wait.
             awaitsDoubleTap = { keptBox != null && translationJob?.isActive != true }
         )
         floatingButton?.setAutoMode(autoModeStore.load())
+    }
+
+    /**
+     * Clears what a gesture on the floating button must not act over: the reading panel and a finished page (#609). The
+     * button sits above a drawn page, so every gesture reaches it; its press closes the page a frame or more before a
+     * tap captures the screen, then the gesture does what it does on a bare screen. A tap reads the next page or the
+     * kept box, a double-tap opens the kept box, a hold opens the reading panel and a drag moves the button. An
+     * accessibility service sends no press, so each action clears again.
+     */
+    private fun clearForButton() {
+        removeReadingPanel()
+        translationRenderOverlay.dismissPage()
     }
 
     private fun removeFloatingButton() {
@@ -933,6 +952,8 @@ class OverlayService : Service() {
             translationRenderOverlay.remove()
         } else {
             translationRenderOverlay.show(page.typesetBubbles, page.pageWidth, page.pageHeight, page.translationResult.targetLanguage)
+            // The page's window takes touches and was added above the button, which must still get its gestures (#609).
+            floatingButtonOverlay.bringToFront()
         }
         statusOverlay.remove()
         // Not a toast: Android drops toasts from a background app without notification permission.

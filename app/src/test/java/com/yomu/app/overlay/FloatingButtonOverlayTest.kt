@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentCaptor
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
@@ -297,6 +298,19 @@ class FloatingButtonOverlayTest {
         overlay.remove()
 
         verify(windowManager).removeView(capsule)
+    }
+
+    /** A finished page's window is added after the button's and takes touches, so the button goes back above it (#609). */
+    @Test
+    fun bringingTheButtonToFrontAddsItsWindowAgainAboveTheRest() {
+        val button = overlay.show(0, 200, onTap = {}, onDragEnd = { _, _ -> })
+        val params = addedWindows()[2].second
+
+        overlay.bringToFront()
+
+        val order = inOrder(windowManager)
+        order.verify(windowManager).removeViewImmediate(button)
+        order.verify(windowManager).addView(button, params)
     }
 
     private fun addedWindows(): List<Pair<View, WindowManager.LayoutParams>> {
