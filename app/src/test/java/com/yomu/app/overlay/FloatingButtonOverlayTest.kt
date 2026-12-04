@@ -72,7 +72,7 @@ class FloatingButtonOverlayTest {
 
     /** While a box is kept, a double-tap opens it for an edit (#605) and must not also start a page. */
     @Test
-    fun twoTapsWhileADoubleTapIsAwaitedOpenItAndStartNoPage() {
+    fun twoTapsWhileADoubleTapIsAwaitedReportOnlyTheDoubleTap() {
         var taps = 0
         var doubleTaps = 0
         val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { true })
@@ -87,7 +87,7 @@ class FloatingButtonOverlayTest {
 
     /** Only while a double-tap means something does a tap wait for a second one; otherwise a page starts at once. */
     @Test
-    fun oneTapStartsThePageAtOnceOrOnceTheDoubleTapTimeIsUp() {
+    fun oneTapIsReportedAtOnceOrOnceTheDoubleTapTimeIsUp() {
         var awaiting = false
         var taps = 0
         var doubleTaps = 0
