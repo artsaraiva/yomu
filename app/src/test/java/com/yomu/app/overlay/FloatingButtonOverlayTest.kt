@@ -104,6 +104,43 @@ class FloatingButtonOverlayTest {
         assertEquals(0, doubleTaps)
     }
 
+    /**
+     * A double-tap is timed from the first lift to the second press, as Android's own is, so a second press that lifts
+     * late is still one; timed to the lift, the first tap would start a page that the second then cancels.
+     */
+    @Test
+    fun aSecondPressThatLiftsAfterTheDoubleTapTimeIsStillADoubleTap() {
+        var taps = 0
+        var doubleTaps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { true })
+
+        button.tap()
+        button.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ViewConfiguration.getDoubleTapTimeout() + 100L))
+        button.dispatchTouchEvent(touch(MotionEvent.ACTION_UP))
+
+        assertEquals(1, doubleTaps)
+        assertEquals(0, taps)
+    }
+
+    /** A tap and then a drag of the button is a tap and a move, not a double-tap. */
+    @Test
+    fun aTapFollowedByADragIsStillATap() {
+        var taps = 0
+        var drags = 0
+        var doubleTaps = 0
+        val button = overlay.show(0, 200, onTap = { taps++ }, onDragEnd = { _, _ -> drags++ }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { true })
+
+        button.tap()
+        button.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN))
+        button.dispatchTouchEvent(touch(MotionEvent.ACTION_MOVE, y = 500f))
+        button.dispatchTouchEvent(touch(MotionEvent.ACTION_UP, y = 500f))
+
+        assertEquals(1, taps)
+        assertEquals(1, drags)
+        assertEquals(0, doubleTaps)
+    }
+
     /** Reading stopped in the double-tap time must not start a page on a button that is gone. */
     @Test
     fun removingTheButtonDropsAHeldTap() {
