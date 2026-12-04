@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -12,6 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
 
 class FloatingButtonOverlay(
     private val context: Context,
@@ -69,6 +71,10 @@ class FloatingButtonOverlay(
 
         val view = FloatingButtonView(context).apply {
             setOnClickListener { onTap() }
+            // The touch listener takes every touch, so these two are reached only by an accessibility service, which
+            // sends the button clicks and never raw touches: neither the hold nor the double-tap gets through (#608).
+            onLongPress?.let { open -> setOnLongClickListener { open(); true } }
+            onDoubleTap?.let { accessibilityDelegate = AdjustBoxAction(it, awaitsDoubleTap) }
             setOnTouchListener { touchedView, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
@@ -147,6 +153,26 @@ class FloatingButtonOverlay(
         buttonView = view
         windowManager.addView(view, params)
         return view
+    }
+
+    /** Offers [adjust] to accessibility services as "Adjust the box", but only while [offered]. */
+    private class AdjustBoxAction(private val adjust: () -> Unit, private val offered: () -> Boolean) : View.AccessibilityDelegate() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            if (offered()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(ACTION_ID, "Adjust the box"))
+        }
+
+        override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {
+            if (action != ACTION_ID) return super.performAccessibilityAction(host, action, args)
+            if (!offered()) return false
+            adjust()
+            return true
+        }
+
+        private companion object {
+            /** A custom action's id must be a resource id; this one is from the pool androidx keeps for them. */
+            val ACTION_ID = androidx.core.R.id.accessibility_custom_action_0
+        }
     }
 
     /**
