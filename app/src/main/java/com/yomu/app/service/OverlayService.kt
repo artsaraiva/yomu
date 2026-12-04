@@ -58,7 +58,6 @@ import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.untranslatedNotice
 import com.yomu.pipeline.typesetting.TypesetBubble
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -580,19 +579,10 @@ class OverlayService : Service() {
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
             val box = drawnBox(page.bitmap) ?: return@launchTranslation
-            withContext(Dispatchers.Main) {
-                keepBox(box, page.bitmap)
-                floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
-            }
-            // The reader chose part of this screen, so auto mode must not go on to translate all of it.
-            autoMode.started(watchedFingerprint(page, box))
             val settings = pageSettings()
             val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
             Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
-            // A region drawn alone must not leave the page before it to be reported.
-            lastPage = joinedTo
-            val recallBegunAt = pageRecall.timesTurnedOff
-            translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo)
+            keepAndRead(job, page, box, settings, autoModeOn, joinedTo)
         }
     }
 
@@ -615,18 +605,27 @@ class OverlayService : Service() {
                 withContext(Dispatchers.Main) { keptBoxMarker.reveal() }
                 return@launchTranslation
             }
-            withContext(Dispatchers.Main) {
-                keepBox(edited, page.bitmap)
-                floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
-            }
-            // The edit changed what the box shows, so auto mode must not take it for a new page.
-            autoMode.started(watchedFingerprint(page, edited))
-            // The page drawn before the edit read the old box; this one replaces it rather than joining it.
-            lastPage = null
             Log.i(TAG, "Edited box=$edited was=$kept")
-            val recallBegunAt = pageRecall.timesTurnedOff
-            translateCaptured(job, page, pageSettings(), autoModeOn, byAutoMode = false, recallBegunAt, region = edited)
+            // The page drawn before the edit read the old box; this one replaces it rather than joining it.
+            keepAndRead(job, page, edited, pageSettings(), autoModeOn, joinedTo = null)
         }
+    }
+
+    /**
+     * Keeps [box], drawn or edited over [page], for every later page, then reads it from [page] under [settings]: joined to
+     * [joinedTo], the last page, when given (#579), else as a page of its own.
+     */
+    private suspend fun keepAndRead(job: Job, page: CapturedPage, box: RectF, settings: PageSettings, autoModeOn: Boolean, joinedTo: PageRecord?) {
+        withContext(Dispatchers.Main) {
+            keepBox(box, page.bitmap)
+            floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
+        }
+        // Auto mode must neither go on to translate the whole screen nor take a changed box for a new page.
+        autoMode.started(watchedFingerprint(page, box))
+        // A box read alone must not leave the page before it to be reported.
+        lastPage = joinedTo
+        val recallBegunAt = pageRecall.timesTurnedOff
+        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo)
     }
 
     /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
@@ -655,64 +654,55 @@ class OverlayService : Service() {
 
     /**
      * Shows the box layer over the screen [frame] was captured from and waits for the reader's drag, as a box in [frame]'s
-     * pixels, or null for a box under 32 dp a side, a tap or a cancel. The layer goes either way; a cancelled wait, such
-     * as a turn of the screen, removes it too. Only the layer runs on the main thread: [onDestroy] blocks it while the
-     * job ends, so a wait held there could not end until that wait timed out.
+     * pixels, or null for a box under 32 dp a side, a tap or a cancel.
      */
-    private suspend fun drawnBox(frame: Bitmap): RectF? = suspendCancellableCoroutine { continuation ->
-        continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
-        mainScope.launch { showBoxLayer(frame, continuation) }
-    }
-
-    private fun showBoxLayer(frame: Bitmap, continuation: CancellableContinuation<RectF?>) {
-        // A wait cancelled before the layer shows wants no layer, not one that flashes until its queued removal.
-        if (!continuation.isActive) return
-        regionBoxLayer.show(
-            onDrawn = { start, end ->
-                regionBoxLayer.remove()
-                val scale = captureToScreen(frame)
-                val box = RegionBox.inCapture(start, end, scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density)
-                if (continuation.isActive) continuation.resume(box)
-            },
-            onCancelled = {
-                regionBoxLayer.remove()
-                if (continuation.isActive) continuation.resume(null)
-            }
-        )
+    private suspend fun drawnBox(frame: Bitmap): RectF? = boxFromLayer { finish ->
+        regionBoxLayer.show(onDrawn = { start, end -> finish(inFrame(start, end, frame)) }, onCancelled = { finish(null) })
     }
 
     /**
      * Shows the box layer with [kept], a box in [frame]'s pixels, over the screen [frame] was captured from, and waits for
      * the reader to finish the edit: the box where they left it, in [frame]'s pixels, [kept] itself when they changed
-     * nothing, or null when the system cancelled it. The layer goes either way, as [drawnBox]'s does.
+     * nothing, or null when the system cancelled it.
      */
-    private suspend fun editedBox(frame: Bitmap, kept: RectF): RectF? = suspendCancellableCoroutine { continuation ->
-        continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
-        mainScope.launch { showEditLayer(frame, kept, continuation) }
-    }
-
-    private fun showEditLayer(frame: Bitmap, kept: RectF, continuation: CancellableContinuation<RectF?>) {
-        if (!continuation.isActive) return
-        val scale = captureToScreen(frame)
-        val shown = OverlayCoordinateMapper.map(floatArrayOf(kept.left, kept.top, kept.right, kept.bottom), scale)
-            .let { RectF(it.left, it.top, it.right, it.bottom) }
+    private suspend fun editedBox(frame: Bitmap, kept: RectF): RectF? = boxFromLayer { finish ->
+        val shown = onScreen(kept, frame).let { RectF(it.left, it.top, it.right, it.bottom) }
         regionBoxLayer.edit(
             shown,
             onEdited = { box ->
-                regionBoxLayer.remove()
                 // Mapped back to the frame, an untouched box could come out a pixel off and read as changed.
-                val edited = if (box == shown) kept else RegionBox.inCapture(
-                    PointF(box.left, box.top), PointF(box.right, box.bottom),
-                    scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density
-                )
-                if (continuation.isActive) continuation.resume(edited ?: kept)
+                finish(if (box == shown) kept else inFrame(PointF(box.left, box.top), PointF(box.right, box.bottom), frame) ?: kept)
             },
-            onCancelled = {
-                regionBoxLayer.remove()
-                if (continuation.isActive) continuation.resume(null)
-            }
+            onCancelled = { finish(null) }
         )
     }
+
+    /**
+     * Shows the box layer by [show] and waits for the box it hands to its finish call. The layer goes then; a cancelled
+     * wait, such as a turn of the screen, removes it too. Only the layer runs on the main thread: [onDestroy] blocks it
+     * while the job ends, so a wait held there could not end until that wait timed out.
+     */
+    private suspend fun boxFromLayer(show: (finish: (RectF?) -> Unit) -> Unit): RectF? = suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { mainScope.launch { regionBoxLayer.remove() } }
+        mainScope.launch {
+            // A wait cancelled before the layer shows wants no layer, not one that flashes until its queued removal.
+            if (!continuation.isActive) return@launch
+            show { box ->
+                regionBoxLayer.remove()
+                if (continuation.isActive) continuation.resume(box)
+            }
+        }
+    }
+
+    /** The box dragged from [start] to [end], in screen pixels, in [frame]'s pixels, or null when it is too small to read. */
+    private fun inFrame(start: PointF, end: PointF, frame: Bitmap): RectF? {
+        val scale = captureToScreen(frame)
+        return RegionBox.inCapture(start, end, scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density)
+    }
+
+    /** Where [box], in [frame]'s pixels, lands on the display. */
+    private fun onScreen(box: RectF, frame: Bitmap): OverlayBounds =
+        OverlayCoordinateMapper.map(floatArrayOf(box.left, box.top, box.right, box.bottom), captureToScreen(frame))
 
     /** How a pixel of [frame] lands on the display, which shows the capture stretched over all of it. */
     private fun captureToScreen(frame: Bitmap): OverlayCoordinateMapper.MapParams {
@@ -723,7 +713,7 @@ class OverlayService : Service() {
     /** Keeps [box], drawn over [frame], for every later page, and marks it on screen (#582). On the main thread. */
     private fun keepBox(box: RectF, frame: Bitmap) {
         keptBox = box
-        keptBoxMarker.show(OverlayCoordinateMapper.map(floatArrayOf(box.left, box.top, box.right, box.bottom), captureToScreen(frame)))
+        keptBoxMarker.show(onScreen(box, frame))
     }
 
     /** Lets the kept box go, if there is one, so later pages read the whole screen again. On the main thread. */
