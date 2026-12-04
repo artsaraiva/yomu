@@ -20,7 +20,9 @@ data class TypesetBubble(
     /** The balloon interior the lines follow, null for a plain box; its bounds are [boundingBox]. */
     val shape: BalloonShape? = null,
     /** The glyph box, painted with [shape] so the Japanese stays hidden where an oval is narrower. */
-    val coverBox: FloatArray? = null
+    val coverBox: FloatArray? = null,
+    /** [boundingBox] was enlarged past the area the text was given, to hold it at the smallest size. */
+    val grown: Boolean = false
 ) {
     // Typesetting fits the box against this height, so rendering has to draw with it too.
     val lineHeight: Float get() = fontSize * LINE_HEIGHT_RATIO
@@ -73,6 +75,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
             val maxWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
             val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
             val textHeight = lineHeight(fontSize) * lines.size
+            val box = grownBounds(bounds, maxWidth, textHeight)
 
             TypesetBubble(
                 bubbleId = translation.bubbleId,
@@ -80,7 +83,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
                 originalText = translation.originalText,
                 fontSize = fontSize,
                 textLines = lines,
-                boundingBox = grownBounds(bounds, maxWidth, textHeight)
+                boundingBox = box,
+                grown = box !== bounds
             )
         }
     }
@@ -195,6 +199,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
     private fun grownBounds(bounds: FloatArray, textWidth: Float, textHeight: Float): FloatArray {
         val width = maxOf(bounds[2] - bounds[0], textWidth / (1 - PADDING * 2))
         val height = maxOf(bounds[3] - bounds[1], textHeight / (1 - PADDING * 2))
+        // The same array when the text fits, so the caller can tell a grown box without comparing floats.
+        if (width == bounds[2] - bounds[0] && height == bounds[3] - bounds[1]) return bounds
         val centerX = (bounds[0] + bounds[2]) / 2f
         val centerY = (bounds[1] + bounds[3]) / 2f
         return floatArrayOf(centerX - width / 2f, centerY - height / 2f, centerX + width / 2f, centerY + height / 2f)

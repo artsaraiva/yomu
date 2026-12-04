@@ -176,7 +176,7 @@ class PageReportTest {
         val oval = floatArrayOf(0f, 10f, 120f, 230f)
         val drawn = twoBubblePage.copy(
             typesetBubbles = listOf(
-                TypesetBubble(0, "Hello", "こんにちは", 24f, listOf("Hello"), oval, shape = BalloonShape(oval, ellipse = true))
+                TypesetBubble(0, "Hello", "こんにちは", 24f, listOf("Hello"), oval, shape = BalloonShape(oval, ellipse = true), grown = true)
             )
         )
 
@@ -186,6 +186,7 @@ class PageReportTest {
         assertEquals(24f, typeset["fontSize"].asFloat)
         assertEquals(listOf("Hello"), typeset.getAsJsonArray("lines").map { it.asString })
         assertEquals("ellipse", typeset["shape"].asString)
+        assertEquals(true, typeset["grown"].asBoolean)
         assertEquals(JsonNull.INSTANCE, recorded.bubble(1)["typeset"])
     }
 

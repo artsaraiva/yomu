@@ -31,6 +31,7 @@ class TypesetterTest {
         )
         val b = result.first()
         assertTrue(b.lineHeight * b.textLines.size <= 80f * 1.1f)
+        assertTrue("A box that holds its text is not grown", !b.grown)
     }
 
     @Test
@@ -126,6 +127,7 @@ class TypesetterTest {
         ).first()
 
         assertTrue("Box should have grown", b.boundingBox[3] - b.boundingBox[1] > 40f)
+        assertTrue(b.grown)
         assertEquals("Growth is centred", 20f, (b.boundingBox[1] + b.boundingBox[3]) / 2f, 0.01f)
     }
 
