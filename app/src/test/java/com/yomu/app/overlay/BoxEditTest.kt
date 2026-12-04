@@ -30,4 +30,13 @@ class BoxEditTest {
 
         assertEquals(RectF(300f, 450f, 800f, 950f), edit.box)
     }
+
+    @Test
+    fun `a moved box stops at the screen's edge, keeping its size`() {
+        val edit = edit()
+
+        edit.drag(450f, 850f, -500f, 3000f)
+
+        assertEquals(RectF(0f, 1900f, 500f, 2400f), edit.box)
+    }
 }

@@ -23,7 +23,9 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
 
     fun move(x: Float, y: Float) {
         current.set(before)
-        current.offset(x - downX, y - downY)
+        val dx = (x - downX).coerceIn(screen.left - before.left, screen.right - before.right)
+        val dy = (y - downY).coerceIn(screen.top - before.top, screen.bottom - before.bottom)
+        current.offset(dx, dy)
     }
 
     /** Ends the touch at ([x], [y]). */
