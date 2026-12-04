@@ -39,6 +39,16 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
         view = cornersView
     }
 
+    /** Takes the corners off the screen, keeping their place, until [reveal]; nothing while no box is marked. */
+    fun hide() {
+        view?.visibility = View.GONE
+    }
+
+    /** Brings back the corners [hide] took off the screen. */
+    fun reveal() {
+        view?.visibility = View.VISIBLE
+    }
+
     fun remove() {
         view?.let { windowManager.removeView(it) }
         view = null

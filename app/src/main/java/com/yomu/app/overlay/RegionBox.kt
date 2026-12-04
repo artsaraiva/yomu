@@ -8,7 +8,7 @@ import kotlin.math.floor
 /** Where a box the reader drags over the screen lies in the frame captured before the drag. */
 internal object RegionBox {
     /** A box with a side on screen shorter than this, a tap included, is no box. */
-    private const val MIN_SIDE_DP = 32f
+    const val MIN_SIDE_DP = 32f
 
     /**
      * The box dragged from [start] to [end], in screen pixels, in the pixels of a [frameWidth] × [frameHeight] capture

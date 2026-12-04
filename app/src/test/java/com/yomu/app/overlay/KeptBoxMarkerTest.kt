@@ -97,6 +97,23 @@ class KeptBoxMarkerTest {
         assertEquals(emptyList<OverlayBounds>(), marker.drawnBounds())
     }
 
+    /**
+     * An edit reads the frame captured before its layer shows (#605), and the box may move over where the corners were,
+     * so they leave the screen for that frame and come back where they were if the box stays.
+     */
+    @Test
+    fun `a hidden marker shows nothing until it is revealed where it was`() {
+        val (view, _) = shown()
+        val corners = marker.drawnBounds()
+
+        marker.hide()
+        assertEquals(View.GONE, view.visibility)
+        marker.reveal()
+
+        assertEquals(View.VISIBLE, view.visibility)
+        assertEquals(corners, marker.drawnBounds())
+    }
+
     @Test
     fun `showing the marker again replaces it, and removing it twice takes it away once`() {
         val (view, _) = shown()

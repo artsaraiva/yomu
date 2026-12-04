@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,14 +24,22 @@ class FloatingButtonOverlay(
     private var capsuleParams: WindowManager.LayoutParams? = null
     private var progress: Pair<String, Int>? = null
     private val margin = (8 * context.resources.displayMetrics.density).toInt()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var heldTap: Runnable? = null
 
+    /**
+     * Shows the button. A tap calls [onTap], a long-press [onLongPress], and two taps in quick succession [onDoubleTap],
+     * but only while [awaitsDoubleTap] says so (#605): only then does a single tap wait out the double-tap time first.
+     */
     fun show(
         initialX: Int,
         initialY: Int,
         onTap: () -> Unit,
         onDragEnd: (x: Int, y: Int) -> Unit,
         onLongPress: (() -> Unit)? = null,
-        onPress: (() -> Unit)? = null
+        onPress: (() -> Unit)? = null,
+        onDoubleTap: (() -> Unit)? = null,
+        awaitsDoubleTap: () -> Boolean = { false }
     ): FloatingButtonView {
         buttonView?.let { return it }
 
@@ -67,6 +77,8 @@ class FloatingButtonOverlay(
                         downRawX = event.rawX
                         downRawY = event.rawY
                         gestureClassifier.onActionDown(event.rawX, event.rawY)
+                        // A second press in time makes a held tap wait for how this press ends.
+                        heldTap?.let(mainHandler::removeCallbacks)
                         onPress?.invoke()
                     }
 
@@ -83,8 +95,18 @@ class FloatingButtonOverlay(
                     }
 
                     MotionEvent.ACTION_UP -> {
-                        when (gestureClassifier.onActionUp(event.rawX, event.rawY)) {
-                            TouchGestureClassifier.Gesture.TAP -> touchedView.performClick()
+                        val gesture = gestureClassifier.onActionUp(event.rawX, event.rawY)
+                        val held = heldTap
+                        heldTap = null
+                        if (held != null && gesture == TouchGestureClassifier.Gesture.TAP) {
+                            onDoubleTap?.invoke()
+                            return@setOnTouchListener true
+                        }
+                        // A second press that was no tap leaves the first one a tap.
+                        held?.run()
+                        when (gesture) {
+                            TouchGestureClassifier.Gesture.TAP ->
+                                if (onDoubleTap != null && awaitsDoubleTap()) holdTap(touchedView, awaitsDoubleTap) else touchedView.performClick()
                             TouchGestureClassifier.Gesture.DRAG -> onDragEnd(params.x, params.y)
                             TouchGestureClassifier.Gesture.LONG_PRESS -> onLongPress?.invoke()
                         }
@@ -125,6 +147,20 @@ class FloatingButtonOverlay(
         buttonView = view
         windowManager.addView(view, params)
         return view
+    }
+
+    /**
+     * Holds a tap on [button] back for the double-tap time, timed from its lift to the next press as Android's own
+     * double-tap is, then clicks it unless a second press came first. It is dropped if [awaitsDoubleTap] no longer holds
+     * by then, as when a page started meanwhile, which the late tap would otherwise stop.
+     */
+    private fun holdTap(button: View, awaitsDoubleTap: () -> Boolean) {
+        val held = Runnable {
+            heldTap = null
+            if (awaitsDoubleTap()) button.performClick()
+        }
+        heldTap = held
+        mainHandler.postDelayed(held, ViewConfiguration.getDoubleTapTimeout().toLong())
     }
 
     /** Swallows touches everywhere under the button, so they never reach the app below, and calls [onRelease] as each one ends. */
@@ -189,6 +225,8 @@ class FloatingButtonOverlay(
     }
 
     fun remove() {
+        heldTap?.let(mainHandler::removeCallbacks)
+        heldTap = null
         buttonView?.let { windowManager.removeView(it) }
         touchLayer?.let { windowManager.removeView(it) }
         capsuleView?.let { windowManager.removeView(it) }
