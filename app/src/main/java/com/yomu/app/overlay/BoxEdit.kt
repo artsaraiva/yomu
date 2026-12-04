@@ -57,12 +57,18 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         }
     }
 
-    /** The corner nearest ([x], [y]) within [reach] of it, or null. */
-    private fun cornerAt(x: Float, y: Float): Corner? = Corner.entries
-        .map { it to maxOf(abs(x - it.x(current)), abs(y - it.y(current))) }
-        .filter { (_, distance) -> distance <= reach }
-        .minByOrNull { (_, distance) -> distance }
-        ?.first
+    /**
+     * The corner nearest ([x], [y]) within [reach] of it, or null. Inside the box a corner reaches at most a third of the
+     * shorter side, so the middle of even the smallest box is left to move it.
+     */
+    private fun cornerAt(x: Float, y: Float): Corner? {
+        val within = if (current.contains(x, y)) minOf(reach, minOf(current.width(), current.height()) / 3) else reach
+        return Corner.entries
+            .map { it to maxOf(abs(x - it.x(current)), abs(y - it.y(current))) }
+            .filter { (_, distance) -> distance <= within }
+            .minByOrNull { (_, distance) -> distance }
+            ?.first
+    }
 
     private enum class Corner(val left: Boolean, val top: Boolean) {
         TOP_LEFT(true, true), TOP_RIGHT(false, true), BOTTOM_LEFT(true, false), BOTTOM_RIGHT(false, false);

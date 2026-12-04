@@ -65,4 +65,14 @@ class BoxEditTest {
         assertEquals(RectF(200f, 600f, 288f, 688f), shrunk.box)
         assertEquals(RectF(0f, 0f, 700f, 1100f), grown.box)
     }
+
+    /** Four 48 dp handles would cover a 32 dp box whole, leaving nowhere to grab it to move it. */
+    @Test
+    fun `the middle of the smallest box still moves it`() {
+        val edit = edit(RectF(200f, 600f, 288f, 688f))
+
+        edit.drag(244f, 644f, 344f, 744f)
+
+        assertEquals(RectF(300f, 700f, 388f, 788f), edit.box)
+    }
 }
