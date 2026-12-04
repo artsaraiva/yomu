@@ -146,6 +146,25 @@ class RegionBoxLayerTest {
         assertEquals(emptyList<RectF>(), edited)
     }
 
+    /**
+     * A box against a side edge has its handles where gesture navigation starts Back (#581). Android keeps at most 200 dp
+     * of each edge for a window, so the layer keeps each handle's 48 dp square, two to an edge, and the middle 104 dp
+     * left over: 144 px and 312 px at xxhdpi.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "xxhdpi")
+    fun `a handle against a side edge can be dragged without going Back`() {
+        val view = editing(RectF(0f, 300f, 600f, 2100f))
+
+        assertEquals(
+            listOf(
+                Rect(0, 228, 72, 372), Rect(528, 228, 672, 372), Rect(0, 2028, 72, 2172), Rect(528, 2028, 672, 2172),
+                Rect(0, 1044, 1080, 1356)
+            ),
+            view.systemGestureExclusionRects
+        )
+    }
+
     @Test
     fun `the edit layer tells a screen reader what to do`() {
         val view = editing(RectF(200f, 600f, 700f, 1100f))

@@ -19,6 +19,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
+import kotlin.math.roundToInt
 
 /**
  * The full-screen window a region is drawn on (#575), or a kept box edited on (#605): a dim scrim with a hint along the
@@ -107,13 +108,25 @@ private abstract class BoxLayerView(context: Context, private val hintText: Stri
         hint = StaticLayout.Builder.obtain(hintText, 0, hintText.length, hintPaint, (width - 2 * margin).coerceAtLeast(1))
             .setAlignment(Layout.Alignment.ALIGN_CENTER)
             .build()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // A drag that starts on a side edge would go Back to the app under the layer. Android keeps at most 200 dp
-            // of each edge for a window, so only the middle is claimed; the hint covers the rest.
-            val band = (EDGE_BAND_DP * density).toInt()
-            val top = (height - band) / 2
-            systemGestureExclusionRects = listOf(Rect(0, top, width, top + band))
-        }
+        claimEdges(width, height)
+    }
+
+    /** Keeps [edgeClaims] from gesture navigation, where a drag that starts on a side edge would go Back to the app under the layer. */
+    protected fun claimEdges(width: Int = this.width, height: Int = this.height) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) systemGestureExclusionRects = edgeClaims(width, height)
+    }
+
+    /**
+     * The parts of a [width] × [height] layer to keep from gesture navigation. Android keeps at most 200 dp of each edge for
+     * a window, so only the middle is claimed; the hint covers the rest.
+     */
+    protected open fun edgeClaims(width: Int, height: Int): List<Rect> = listOf(middleBand(width, height, EDGE_BAND_DP))
+
+    /** A band [bandDp] tall across the middle of a [width] × [height] layer. */
+    protected fun middleBand(width: Int, height: Int, bandDp: Int): Rect {
+        val band = (bandDp * density).toInt()
+        val top = (height - band) / 2
+        return Rect(0, top, width, top + band)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -149,9 +162,11 @@ private abstract class BoxLayerView(context: Context, private val hintText: Stri
     private companion object {
         const val SCRIM = 0x99000000.toInt()
         const val MARGIN_DP = 24
-        const val EDGE_BAND_DP = 200
     }
 }
+
+/** The most of each side edge Android keeps from gesture navigation for one window. */
+private const val EDGE_BAND_DP = 200
 
 /** Reports the one drag it takes, the box drawn as it goes. */
 @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
@@ -238,8 +253,24 @@ private class EditBoxView(
             MotionEvent.ACTION_CANCEL -> onCancelled()
         }
         box.set(editing.box)
+        claimEdges()
         invalidate()
         return true
+    }
+
+    /**
+     * Each handle's square, two to a side edge at most, and the middle band left over, so a handle against a side edge
+     * resizes the box rather than going Back (#581).
+     */
+    override fun edgeClaims(width: Int, height: Int): List<Rect> {
+        val reach = (HANDLE_REACH_DP * density).roundToInt()
+        val layer = Rect(0, 0, width, height)
+        val handles = listOf(box.left to box.top, box.right to box.top, box.left to box.bottom, box.right to box.bottom)
+            .mapNotNull { (x, y) ->
+                val (cx, cy) = x.roundToInt() to y.roundToInt()
+                Rect(cx - reach, cy - reach, cx + reach, cy + reach).takeIf { it.intersect(layer) }
+            }
+        return handles + middleBand(width, height, EDGE_BAND_DP - 4 * HANDLE_REACH_DP.toInt())
     }
 
     private companion object {
