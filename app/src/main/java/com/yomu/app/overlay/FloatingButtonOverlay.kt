@@ -240,6 +240,17 @@ class FloatingButtonOverlay(
         windowManager.updateViewLayout(capsule, layout)
     }
 
+    /**
+     * Puts the button back above every overlay window added since it was. Windows stack in the order they are added, and
+     * a finished page is added after the button and takes touches, which would keep every gesture from the button (#609).
+     */
+    fun bringToFront() {
+        val view = buttonView ?: return
+        // Immediate, so the window is gone before it is added again; both land in one frame.
+        windowManager.removeViewImmediate(view)
+        windowManager.addView(view, buttonParams)
+    }
+
     fun keepInBounds() {
         val view = buttonView ?: return
         val params = buttonParams ?: return
