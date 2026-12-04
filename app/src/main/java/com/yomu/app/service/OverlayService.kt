@@ -1,6 +1,5 @@
 package com.yomu.app.service
 
-import android.app.ActivityManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,6 +28,7 @@ import com.yomu.app.overlay.DisplayProbe
 import com.yomu.app.overlay.OverlayAutoModeSwitch
 import com.yomu.app.overlay.FloatingButtonView
 import com.yomu.app.overlay.FloatingButtonOverlay
+import com.yomu.app.overlay.HideableWindows
 import com.yomu.app.overlay.KeptBoxMarker
 import com.yomu.app.overlay.OverlayBounds
 import com.yomu.app.overlay.OverlayBubbleState
@@ -89,6 +89,7 @@ class OverlayService : Service() {
     @Inject lateinit var slotSelection: ModelSlotSelection
     @Inject lateinit var translationSelection: TranslationModelSelection
     @Inject lateinit var translatorChoice: TranslatorChoice
+    @Inject lateinit var yomuScreens: YomuScreens
 
     private var readingModelFiles: List<File> = emptyList()
     private val pageRecall = PageRecall()
@@ -99,6 +100,8 @@ class OverlayService : Service() {
         }
 
     private lateinit var windowManager: WindowManager
+    /** Where every overlay that belongs on the manga page puts its windows, so one switch takes them all off the screen (#617). */
+    private lateinit var pageWindows: HideableWindows
     private lateinit var floatingButtonOverlay: FloatingButtonOverlay
     private lateinit var displayProbe: DisplayProbe
     private lateinit var translationRenderOverlay: TranslationRenderOverlay
@@ -190,7 +193,10 @@ class OverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        floatingButtonOverlay = FloatingButtonOverlay(this, windowManager)
+        // Reading starts from Home, so the overlays begin hidden and show once the reader is on the manga.
+        pageWindows = HideableWindows(windowManager).apply { hidden = yomuScreens.inFront }
+        yomuScreens.onChange = ::yomuScreenChanged
+        floatingButtonOverlay = FloatingButtonOverlay(this, pageWindows)
         displayProbe = DisplayProbe(this, windowManager) { size ->
             // A page captured before the turn has the old screen's shape, so its bubbles would land in the wrong places,
             // and a kept box no longer covers the part of the screen it was drawn over.
@@ -200,11 +206,11 @@ class OverlayService : Service() {
             }
         }
         translationRenderOverlay = TranslationRenderOverlay(
-            this, windowManager, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
+            this, pageWindows, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
         )
-        statusOverlay = TranslationStatusOverlay(this, windowManager)
-        regionBoxLayer = RegionBoxLayer(this, windowManager)
-        keptBoxMarker = KeptBoxMarker(this, windowManager)
+        statusOverlay = TranslationStatusOverlay(this, pageWindows)
+        regionBoxLayer = RegionBoxLayer(this, pageWindows)
+        keptBoxMarker = KeptBoxMarker(this, pageWindows)
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         createNotificationChannel()
         val detectionFiles = modelManager.modelFiles(readingSelection.selected(ModelType.DETECTION))
@@ -273,6 +279,17 @@ class OverlayService : Service() {
         updateOverlayAppearance()
     }
 
+    /**
+     * Takes everything that belongs on the manga page off Yomu's own screens, where it would cover what the reader came
+     * back for, and puts it back as it was once they leave (#617): the floating button, a kept box's corners, a drawn page,
+     * the status line and the box layer. Work in flight goes on, and what it draws meanwhile shows on their return. The
+     * reading panel closes instead, as it does on a turn of the screen: its controls are all in the app now in front.
+     */
+    private fun yomuScreenChanged(inFront: Boolean) {
+        if (inFront) removeReadingPanel()
+        pageWindows.hidden = inFront
+    }
+
     private fun updateOverlayAppearance() {
         floatingButton?.updateAppearance()
         readingPanel?.updateAppearance()
@@ -282,6 +299,7 @@ class OverlayService : Service() {
     /** Cancels translation, clears session page recall and the last page, and releases overlays, capture, and pipeline resources. */
     override fun onDestroy() {
         sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
+        yomuScreens.onChange = null
         screenCaptureManager.onFrame = null
         autoMode.on = false
         translationJob?.let { job ->
@@ -439,7 +457,7 @@ class OverlayService : Service() {
 
     /** True while a drawn page, if any, is all of Yomu's that covers the screen beyond what a bare screen shows. */
     private fun nothingButAPageDrawn(): Boolean = readingPanel?.isShowing != true && !regionBoxLayer.isShowing &&
-        translationJob?.isActive != true && !yomuScreenInFront()
+        translationJob?.isActive != true && !yomuScreens.inFront
 
     /**
      * Fingerprints the frame in front as [fingerprintNewestFrame] does, leaving out what a finished page paints over
@@ -464,15 +482,10 @@ class OverlayService : Service() {
             .also { Log.d(TAG, "Settled check us=${(System.nanoTime() - start) / NANOS_PER_MICRO}") }
     }
 
-    /** A Yomu screen in front puts the process at the top importance, which the overlay windows alone never do. */
-    private fun yomuScreenInFront(): Boolean = ActivityManager.RunningAppProcessInfo()
-        .also(ActivityManager::getMyMemoryState)
-        .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-
     private fun showReadingPanel() {
         val panel = readingPanel ?: ReadingPanel(
             context = this,
-            windowManager = windowManager,
+            windowManager = pageWindows,
             modelName = ::translationModelName,
             languageSwitch = languageSwitch,
             recallSwitch = recallSwitch,
