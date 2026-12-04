@@ -52,4 +52,17 @@ class BoxEditTest {
         assertEquals(RectF(100f, 500f, 700f, 1100f), topLeft.box)
         assertEquals(RectF(200f, 600f, 1000f, 1200f), bottomRight.box)
     }
+
+    /** A box under 32 dp a side is no box (#575), so a corner dragged past the one opposite stops short of it. */
+    @Test
+    fun `a resize stops at 32 dp a side and at the screen's edge`() {
+        val shrunk = edit()
+        val grown = edit()
+
+        shrunk.drag(700f, 1100f, 100f, 300f)
+        grown.drag(200f, 600f, -300f, -300f)
+
+        assertEquals(RectF(200f, 600f, 288f, 688f), shrunk.box)
+        assertEquals(RectF(0f, 0f, 700f, 1100f), grown.box)
+    }
 }

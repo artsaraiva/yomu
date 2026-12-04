@@ -43,9 +43,18 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         )
     }
 
+    /** Moves [grabbed] by ([dx], [dy]), no closer than [minSide] to the edges opposite and no further than the screen. */
     private fun resize(grabbed: Corner, dx: Float, dy: Float) {
-        if (grabbed.left) current.left = before.left + dx else current.right = before.right + dx
-        if (grabbed.top) current.top = before.top + dy else current.bottom = before.bottom + dy
+        if (grabbed.left) {
+            current.left = (before.left + dx).coerceIn(screen.left, before.right - minSide)
+        } else {
+            current.right = (before.right + dx).coerceIn(before.left + minSide, screen.right)
+        }
+        if (grabbed.top) {
+            current.top = (before.top + dy).coerceIn(screen.top, before.bottom - minSide)
+        } else {
+            current.bottom = (before.bottom + dy).coerceIn(before.top + minSide, screen.bottom)
+        }
     }
 
     /** The corner nearest ([x], [y]) within [reach] of it, or null. */
