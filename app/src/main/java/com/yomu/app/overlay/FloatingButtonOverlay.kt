@@ -5,6 +5,8 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Point
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -22,14 +24,22 @@ class FloatingButtonOverlay(
     private var capsuleParams: WindowManager.LayoutParams? = null
     private var progress: Pair<String, Int>? = null
     private val margin = (8 * context.resources.displayMetrics.density).toInt()
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var heldTap: Runnable? = null
 
+    /**
+     * Shows the button. A tap calls [onTap], a long-press [onLongPress], and two taps in quick succession [onDoubleTap],
+     * but only while [awaitsDoubleTap] says so (#605): only then does a single tap wait out the double-tap time first.
+     */
     fun show(
         initialX: Int,
         initialY: Int,
         onTap: () -> Unit,
         onDragEnd: (x: Int, y: Int) -> Unit,
         onLongPress: (() -> Unit)? = null,
-        onPress: (() -> Unit)? = null
+        onPress: (() -> Unit)? = null,
+        onDoubleTap: (() -> Unit)? = null,
+        awaitsDoubleTap: () -> Boolean = { false }
     ): FloatingButtonView {
         buttonView?.let { return it }
 
@@ -84,7 +94,18 @@ class FloatingButtonOverlay(
 
                     MotionEvent.ACTION_UP -> {
                         when (gestureClassifier.onActionUp(event.rawX, event.rawY)) {
-                            TouchGestureClassifier.Gesture.TAP -> touchedView.performClick()
+                            TouchGestureClassifier.Gesture.TAP -> {
+                                val held = heldTap
+                                when {
+                                    held != null -> {
+                                        mainHandler.removeCallbacks(held)
+                                        heldTap = null
+                                        onDoubleTap?.invoke()
+                                    }
+                                    onDoubleTap != null && awaitsDoubleTap() -> holdTap(touchedView)
+                                    else -> touchedView.performClick()
+                                }
+                            }
                             TouchGestureClassifier.Gesture.DRAG -> onDragEnd(params.x, params.y)
                             TouchGestureClassifier.Gesture.LONG_PRESS -> onLongPress?.invoke()
                         }
@@ -125,6 +146,16 @@ class FloatingButtonOverlay(
         buttonView = view
         windowManager.addView(view, params)
         return view
+    }
+
+    /** Holds a tap on [button] back for the double-tap time, then clicks it unless a second tap came first. */
+    private fun holdTap(button: View) {
+        val held = Runnable {
+            heldTap = null
+            button.performClick()
+        }
+        heldTap = held
+        mainHandler.postDelayed(held, ViewConfiguration.getDoubleTapTimeout().toLong())
     }
 
     /** Swallows touches everywhere under the button, so they never reach the app below, and calls [onRelease] as each one ends. */

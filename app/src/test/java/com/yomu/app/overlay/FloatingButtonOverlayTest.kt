@@ -1,5 +1,6 @@
 package com.yomu.app.overlay
 
+import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
@@ -16,7 +17,9 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -63,6 +66,21 @@ class FloatingButtonOverlayTest {
 
         button.dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN))
         assertEquals(1, presses)
+        assertEquals(0, taps)
+    }
+
+    /** While a box is kept, a double-tap opens it for an edit (#605) and must not also start a page. */
+    @Test
+    fun twoTapsWhileADoubleTapIsAwaitedOpenItAndStartNoPage() {
+        var taps = 0
+        var doubleTaps = 0
+        val button = overlay.show(0, 0, onTap = { taps++ }, onDragEnd = { _, _ -> }, onDoubleTap = { doubleTaps++ }, awaitsDoubleTap = { true })
+
+        button.tap()
+        button.tap()
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+        assertEquals(1, doubleTaps)
         assertEquals(0, taps)
     }
 
@@ -168,6 +186,11 @@ class FloatingButtonOverlayTest {
         val params = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)
         verify(windowManager, times(3)).addView(views.capture(), params.capture())
         return views.allValues.zip(params.allValues)
+    }
+
+    private fun View.tap() {
+        dispatchTouchEvent(touch(MotionEvent.ACTION_DOWN))
+        dispatchTouchEvent(touch(MotionEvent.ACTION_UP))
     }
 
     private fun touch(action: Int, y: Float = 300f): MotionEvent =
