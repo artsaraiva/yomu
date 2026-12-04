@@ -41,8 +41,7 @@ class ReadingPanelTest {
     private var translateAgainRequests = 0
     private var regionRequests = 0
     private var keptBox = false
-    private var keepRequests = 0
-    private var wholeScreenRequests = 0
+    private var letGoRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
     private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
@@ -65,8 +64,7 @@ class ReadingPanelTest {
         onTranslateAgainRequested = { translateAgainRequests++ },
         onRegionRequested = { regionRequests++ },
         hasKeptBox = { keptBox },
-        onKeepRegionRequested = { keepRequests++ },
-        onWholeScreenRequested = { wholeScreenRequests++ },
+        onLetGoRequested = { letGoRequests++ },
         onReportRequested = {},
         onOpenAppRequested = {},
         onStopRequested = {},
@@ -215,53 +213,43 @@ class ReadingPanelTest {
 
     private fun View.rowIn(rows: ViewGroup): View = if (parent === rows) this else (parent as View).rowIn(rows)
 
-    /**
-     * A box drawn from here reads part of the screen, so it sits with the actions on this page (#575); keeping one
-     * follows on its own row, between it and Translate again (#582).
-     */
+    /** A box drawn from here reads part of the screen, so it sits with the actions on this page (#575). */
     @Test
-    fun translatePartAndKeepTranslatingPartEachHaveARowDirectlyAboveTranslateAgainAndReportPage() {
+    fun translatePartOfTheScreenHasItsOwnRowDirectlyAboveTranslateAgainAndReportPage() {
         val content = shownContent()
         val actions = checkNotNull(content.withText("Translate again")).parent as View
         val rows = actions.parent as ViewGroup
         val region = checkNotNull(content.withText("Translate part of the screen"))
-        val keep = checkNotNull(content.withText("Keep translating part of the screen"))
 
-        assertEquals(rows.indexOfChild(actions) - 1, rows.indexOfChild(keep.rowIn(rows)))
-        assertEquals(rows.indexOfChild(actions) - 2, rows.indexOfChild(region.rowIn(rows)))
+        assertEquals(rows.indexOfChild(actions) - 1, rows.indexOfChild(region.rowIn(rows)))
         assertEquals(listOf(region), region.rowIn(rows).texts())
-        assertEquals(listOf(keep), keep.rowIn(rows).texts())
     }
 
+    /** The box stays for every later page until the row that drew it lets it go (#582). */
     @Test
-    fun keepTranslatingPartOfTheScreenIsDimmedWhileAPageTranslatesAndOtherwiseClosesThePanelAndKeepsABox() {
-        translating = true
-        val keep = checkNotNull(shownContent().withText("Keep translating part of the screen"))
-        assertFalse(keep.isEnabled)
+    fun whileABoxIsKeptItsRowStopsTranslatingPartOfTheScreenAndTappingItLetsTheBoxGo() {
+        keptBox = true
+        val content = shownContent()
+        val actions = checkNotNull(content.withText("Translate again")).parent as View
+        val rows = actions.parent as ViewGroup
+        val stop = checkNotNull(content.withText("Stop translating part of the screen"))
+        assertEquals(null, content.withText("Translate part of the screen"))
+        assertEquals(rows.indexOfChild(actions) - 1, rows.indexOfChild(stop.rowIn(rows)))
 
-        translating = false
-        panel.refreshAvailability()
-        assertTrue(keep.isEnabled)
+        stop.performClick()
 
-        keep.performClick()
-        assertEquals(1, keepRequests)
+        assertEquals(1, letGoRequests)
         assertEquals(0, regionRequests)
         assertFalse(panel.isShowing)
     }
 
-    /** One clear way to let a kept box go: the row that kept it offers the whole screen again (#582). */
+    /** Letting the box go starts no page, so it need not wait for one. */
     @Test
-    fun whileABoxIsKeptItsRowOffersTheWholeScreenAndTappingItLetsTheBoxGo() {
+    fun aKeptBoxCanBeLetGoWhileAPageTranslates() {
         keptBox = true
-        val content = shownContent()
-        val wholeScreen = checkNotNull(content.withText("Translate the whole screen"))
-        assertEquals(null, content.withText("Keep translating part of the screen"))
+        translating = true
 
-        wholeScreen.performClick()
-
-        assertEquals(1, wholeScreenRequests)
-        assertEquals(0, keepRequests)
-        assertFalse(panel.isShowing)
+        assertTrue(checkNotNull(shownContent().withText("Stop translating part of the screen")).isEnabled)
     }
 
     @Test

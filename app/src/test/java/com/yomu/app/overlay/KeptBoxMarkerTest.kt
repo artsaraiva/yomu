@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.view.View
 import android.view.WindowManager
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,6 +13,7 @@ import org.junit.runner.RunWith
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -98,16 +98,14 @@ class KeptBoxMarkerTest {
     }
 
     @Test
-    fun `the marker is showing until it is removed, and showing it again moves it`() {
+    fun `showing the marker again replaces it, and removing it twice takes it away once`() {
         val (view, _) = shown()
-        assertTrue(marker.isShowing)
 
         marker.show(OverlayBounds(100f, 100f, 400f, 400f))
         verify(windowManager).removeView(view)
         marker.remove()
-
-        assertFalse(marker.isShowing)
         marker.remove()
-        verify(windowManager, org.mockito.Mockito.times(2)).removeView(any(View::class.java))
+
+        verify(windowManager, times(2)).removeView(any(View::class.java))
     }
 }

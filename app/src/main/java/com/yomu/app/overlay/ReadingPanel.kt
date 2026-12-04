@@ -34,8 +34,7 @@ class ReadingPanel(
     private val onTranslateAgainRequested: () -> Unit,
     private val onRegionRequested: () -> Unit,
     private val hasKeptBox: () -> Boolean,
-    private val onKeepRegionRequested: () -> Unit,
-    private val onWholeScreenRequested: () -> Unit,
+    private val onLetGoRequested: () -> Unit,
     private val onReportRequested: () -> Unit,
     private val onOpenAppRequested: () -> Unit,
     private val onStopRequested: () -> Unit,
@@ -148,12 +147,7 @@ class ReadingPanel(
             })
             addView(textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
         })
-        addView(pageActionButton("Translate part of the screen", topMargin = 12, onRegionRequested))
-        // A kept box stays across pages until this row lets it go (#582); the panel is rebuilt each time it opens.
-        addView(
-            if (hasKeptBox()) pageActionButton("Translate the whole screen", topMargin = 8, onWholeScreenRequested)
-            else pageActionButton("Keep translating part of the screen", topMargin = 8, onKeepRegionRequested)
-        )
+        addView(regionButton())
         addView(row(topMargin = 8).apply {
             addView(lastPageButton("Translate again", onTranslateAgainRequested))
             addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
@@ -198,11 +192,20 @@ class ReadingPanel(
         largerText?.isEnabled = FontSizeSteps.larger(fontSizeScale) > fontSizeScale
     }
 
-    /** A full-width row that closes the panel and starts a page, so it waits while one translates. */
-    private fun pageActionButton(label: String, topMargin: Int, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { this.topMargin = dp(topMargin) }
-        enabledWhen[this] = { !isTranslating() }
+    /**
+     * The full-width row that draws a box, which then stays for every later page (#575, #582), or lets a kept one go;
+     * the panel is rebuilt each time it opens. Drawing starts a page, so it waits while one translates; letting go doesn't.
+     */
+    private fun regionButton(): Button {
+        val kept = hasKeptBox()
+        return shapedButton(if (kept) "Stop translating part of the screen" else "Translate part of the screen") {
+            remove()
+            if (kept) onLetGoRequested() else onRegionRequested()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = dp(12) }
+            if (!kept) enabledWhen[this] = { !isTranslating() }
+        }
     }
 
     private fun lastPageButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {

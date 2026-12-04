@@ -67,7 +67,7 @@ class PageFingerprint private constructor(
             val right = ceil(within.right).toInt().coerceIn(left, frame.width)
             val bottom = ceil(within.bottom).toInt().coerceIn(top, frame.height)
             val shifted = ignored.map { OverlayBounds(it.left - left, it.top - top, it.right - left, it.bottom - top) }
-            return of(Cropped(frame, left, top, right - left, bottom - top), shifted)
+            return of(FramePart(frame, left, top, right - left, bottom - top), shifted)
         }
 
         /**
@@ -113,7 +113,7 @@ class PageFingerprint private constructor(
 }
 
 /** The [width] × [height] part of [frame] whose top-left pixel is ([left], [top]). */
-private class Cropped(
+private class FramePart(
     private val frame: FramePixels,
     private val left: Int,
     private val top: Int,

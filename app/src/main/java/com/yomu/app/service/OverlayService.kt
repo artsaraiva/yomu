@@ -430,13 +430,9 @@ class OverlayService : Service() {
             hasLastPage = { lastPage != null },
             isTranslating = { translationJob?.isActive == true },
             onTranslateAgainRequested = { startTranslation(recall = false) },
-            onRegionRequested = { startRegion(keep = false) },
+            onRegionRequested = ::startRegion,
             hasKeptBox = { keptBox != null },
-            onKeepRegionRequested = { startRegion(keep = true) },
-            onWholeScreenRequested = {
-                letGoOfKeptBox()
-                startTranslation()
-            },
+            onLetGoRequested = ::letGoOfKeptBox,
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
@@ -570,11 +566,10 @@ class OverlayService : Service() {
      * Box mode (#575): after the checks a tap runs, freezes a fresh frame, with the panel gone from it, then shows the box
      * layer over it. A box big enough is translated from that frame: joined to the last page when the frame shows that
      * page's screen under its settings (#579), else as a page of its own. A smaller one, a tap included, or a cancel ends
-     * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn. With [keep],
-     * the box is kept for every later page (#582), and its first page is drawn alone: joined to a page that already read
-     * the box, it would read the box's bubbles again as one.
+     * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn. A box drawn
+     * is kept: every later page reads only it until the reader lets it go (#582).
      */
-    private fun startRegion(keep: Boolean) {
+    private fun startRegion() {
         if (translationJob?.isActive == true) return
         removeReadingPanel()
         launchTranslation { job ->
@@ -582,14 +577,14 @@ class OverlayService : Service() {
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
             val box = drawnBox(page.bitmap) ?: return@launchTranslation
             withContext(Dispatchers.Main) {
-                if (keep) keepBox(box, page.bitmap)
+                keepBox(box, page.bitmap)
                 floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
             }
             // The reader chose part of this screen, so auto mode must not go on to translate all of it.
-            autoMode.started(watchedFingerprint(page, keptBox))
+            autoMode.started(watchedFingerprint(page, box))
             val settings = pageSettings()
-            val joinedTo = if (keep) null else lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
-            Log.i(TAG, "Region box=$box keep=$keep joins=${joinedTo != null}")
+            val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
+            Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
             // A region drawn alone must not leave the page before it to be reported.
             lastPage = joinedTo
             val recallBegunAt = pageRecall.timesTurnedOff

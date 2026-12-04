@@ -22,20 +22,17 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
     private var view: View? = null
     private var corners: List<Corner> = emptyList()
 
-    /** True from [show] until [remove]. */
-    val isShowing: Boolean get() = view != null
-
     /** Marks [box], in screen pixels, in place of any box marked before. */
     fun show(box: OverlayBounds) {
         remove()
         // The dark edge's inner side stays GAP_DP clear of the box.
-        val out = (GAP_DP + EDGE_DP / 2) * density
+        val outset = (GAP_DP + EDGE_DP / 2) * density
         val arm = ARM_DP * density
         corners = listOf(
-            Corner(box.left - out, box.top - out, arm, arm),
-            Corner(box.right + out, box.top - out, -arm, arm),
-            Corner(box.left - out, box.bottom + out, arm, -arm),
-            Corner(box.right + out, box.bottom + out, -arm, -arm)
+            Corner(box.left - outset, box.top - outset, arm, arm),
+            Corner(box.right + outset, box.top - outset, -arm, arm),
+            Corner(box.left - outset, box.bottom + outset, arm, -arm),
+            Corner(box.right + outset, box.bottom + outset, -arm, -arm)
         )
         val cornersView = KeptBoxCornersView(context, corners)
         windowManager.addView(cornersView, layoutParams())
