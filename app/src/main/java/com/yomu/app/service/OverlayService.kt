@@ -436,6 +436,7 @@ class OverlayService : Service() {
             onRegionRequested = ::startRegion,
             hasKeptBox = { keptBox != null },
             onLetGoRequested = ::letGoOfKeptBox,
+            onAdjustRequested = ::editKeptBox,
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },

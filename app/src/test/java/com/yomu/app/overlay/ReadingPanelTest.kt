@@ -42,6 +42,7 @@ class ReadingPanelTest {
     private var regionRequests = 0
     private var keptBox = false
     private var letGoRequests = 0
+    private var adjustRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
     private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
@@ -65,6 +66,7 @@ class ReadingPanelTest {
         onRegionRequested = { regionRequests++ },
         hasKeptBox = { keptBox },
         onLetGoRequested = { letGoRequests++ },
+        onAdjustRequested = { adjustRequests++ },
         onReportRequested = {},
         onOpenAppRequested = {},
         onStopRequested = {},
@@ -241,6 +243,35 @@ class ReadingPanelTest {
         assertEquals(1, letGoRequests)
         assertEquals(0, regionRequests)
         assertFalse(panel.isShowing)
+    }
+
+    /** The double-tap that opens a kept box is a shortcut nothing on screen names, so the panel offers the edit too (#608). */
+    @Test
+    fun whileABoxIsKeptItsRowAlsoAdjustsTheBox() {
+        keptBox = true
+        val content = shownContent()
+        val rows = (checkNotNull(content.withText("Translate again")).parent as View).parent as ViewGroup
+        val adjust = checkNotNull(content.withText("Adjust the box"))
+        assertEquals(checkNotNull(content.withText("Stop translating part of the screen")).rowIn(rows), adjust.rowIn(rows))
+
+        adjust.performClick()
+
+        assertEquals(1, adjustRequests)
+        assertEquals(0, letGoRequests)
+        assertFalse(panel.isShowing)
+    }
+
+    /** An edit ends by reading the box, which starts a page, so it waits while one translates. */
+    @Test
+    fun adjustTheBoxIsDimmedWhileAPageTranslatesAndEnabledOtherwise() {
+        keptBox = true
+        translating = true
+        val adjust = checkNotNull(shownContent().withText("Adjust the box"))
+        assertFalse(adjust.isEnabled)
+
+        translating = false
+        panel.refreshAvailability()
+        assertTrue(adjust.isEnabled)
     }
 
     /** Letting the box go starts no page, so it need not wait for one. */
