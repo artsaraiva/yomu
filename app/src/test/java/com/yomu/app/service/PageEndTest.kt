@@ -191,6 +191,26 @@ class PageEndTest {
         assertNull(pageEnd(empty, onDevice, autoModeOn = true).statusLine)
     }
 
+    /** Nothing else on screen names the double-tap that opens a kept box (#608). */
+    @Test
+    fun `a box just drawn ends on the hint that the button's double-tap adjusts it, under whatever else the line says`() {
+        val hint = "Double-tap the button to move or resize the box"
+        val empty = PipelineResult(emptyList(), TranslationResult(emptyList(), "", 0L), 100, 100, 0L)
+        val page = page(TranslationOutcome.SUCCESS, null, answered = true)
+
+        assertEquals(hint, pageEnd(page, onDevice, region = true, boxEditHint = true).statusLine)
+        assertEquals("Noting answered from its cache\n$hint", pageEnd(page, noting, region = true, boxEditHint = true).statusLine)
+        assertEquals("Nothing readable in the box\n$hint", pageEnd(empty, onDevice, region = true, boxEditHint = true).statusLine)
+    }
+
+    /** A failure names its cause and what to do; the hint waits for a box that read. */
+    @Test
+    fun `a box just drawn that its translator fails keeps the status line to the failure`() {
+        val failed = page(TranslationOutcome.ERROR, "noting_down", answered = false)
+
+        assertEquals("Failed: Noting is down", pageEnd(failed, noting, region = true, boxEditHint = true).statusLine)
+    }
+
     /** Auto mode reads a kept box on every page the reader turns (#582); a page with no text there is no news. */
     @Test
     fun `a kept box auto mode read with nothing readable in it says nothing`() {

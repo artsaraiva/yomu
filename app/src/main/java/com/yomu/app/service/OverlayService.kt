@@ -129,6 +129,7 @@ class OverlayService : Service() {
     private var translationJob: Job? = null
 
     private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
+    private val boxEditHintStore by lazy { BoxEditHintStore(sharedPreferences) }
 
     private val autoMode by lazy {
         AutoMode(mainScope, screenIsBare = ::screenIsBare, fingerprint = ::fingerprintNewestFrame) {
@@ -154,6 +155,8 @@ class OverlayService : Service() {
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
         private const val FAILURE_NOTICE_MS = 4_000L
+        /** The hint that a kept box can be adjusted is a sentence too, on top of whatever else the line says (#608). */
+        private const val HINT_NOTICE_MS = 4_000L
         private const val NANOS_PER_MICRO = 1_000L
 
         fun start(context: Context) {
@@ -571,7 +574,8 @@ class OverlayService : Service() {
      * layer over it. A box big enough is translated from that frame: joined to the last page when the frame shows that
      * page's screen under its settings (#579), else as a page of its own. A smaller one, a tap included, or a cancel ends
      * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn. A box drawn
-     * is kept: every later page reads only it until the reader lets it go (#582).
+     * is kept: every later page reads only it until the reader lets it go (#582). Until the reader has opened a box for an
+     * edit, each box drawn ends on the hint that it can be moved and resized (#608).
      */
     private fun startRegion() {
         if (translationJob?.isActive == true) return
@@ -583,7 +587,7 @@ class OverlayService : Service() {
             val settings = pageSettings()
             val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
             Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
-            keepAndRead(job, page, box, settings, autoModeOn, joinedTo)
+            keepAndRead(job, page, box, settings, autoModeOn, joinedTo, editHint = boxEditHintStore.due())
         }
     }
 
@@ -597,6 +601,7 @@ class OverlayService : Service() {
         val kept = keptBox ?: return
         if (translationJob?.isActive == true) return
         removeReadingPanel()
+        boxEditHintStore.editOpened()
         keptBoxMarker.hide()
         launchTranslation { job ->
             val autoModeOn = autoModeStore.load()
@@ -608,15 +613,16 @@ class OverlayService : Service() {
             }
             Log.i(TAG, "Edited box=$edited was=$kept")
             // The page drawn before the edit read the old box; this one replaces it rather than joining it.
-            keepAndRead(job, page, edited, pageSettings(), autoModeOn, joinedTo = null)
+            keepAndRead(job, page, edited, pageSettings(), autoModeOn, joinedTo = null, editHint = false)
         }
     }
 
     /**
      * Keeps [box], drawn or edited over [page], for every later page, then reads it from [page] under [settings]: joined to
-     * [joinedTo], the last page, when given (#579), else as a page of its own.
+     * [joinedTo], the last page, when given (#579), else as a page of its own. With [editHint], the page ends on the hint
+     * that the box can be adjusted (#608).
      */
-    private suspend fun keepAndRead(job: Job, page: CapturedPage, box: RectF, settings: PageSettings, autoModeOn: Boolean, joinedTo: PageRecord?) {
+    private suspend fun keepAndRead(job: Job, page: CapturedPage, box: RectF, settings: PageSettings, autoModeOn: Boolean, joinedTo: PageRecord?, editHint: Boolean) {
         withContext(Dispatchers.Main) {
             keepBox(box, page.bitmap)
             floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
@@ -626,7 +632,7 @@ class OverlayService : Service() {
         // A box read alone must not leave the page before it to be reported.
         lastPage = joinedTo
         val recallBegunAt = pageRecall.timesTurnedOff
-        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo)
+        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = editHint)
     }
 
     /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. */
@@ -748,7 +754,8 @@ class OverlayService : Service() {
         byAutoMode: Boolean,
         recallBegunAt: Int,
         region: RectF? = null,
-        joinedTo: PageRecord? = null
+        joinedTo: PageRecord? = null,
+        boxEditHint: Boolean = false
     ) {
         val bitmap = page.bitmap
         val callback = object : TranslationPipeline.PipelineCallback {
@@ -824,7 +831,7 @@ class OverlayService : Service() {
         if (record != null) lastPage = record
         // A joined page's run is the box just added to it; any other page's run is the page.
         val result = if (joinedTo != null) record?.boxes?.last()?.result else record?.page
-        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode)
+        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode, boxEditHint = boxEditHint)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
         if (record != null && shown != null && shown.translationResult.translations.isNotEmpty()) {
@@ -840,7 +847,11 @@ class OverlayService : Service() {
             // than leaving it to the next Home or Settings visit (#308).
             modelManager.refreshModelList()
         }
-        val noticeMs = if (end.failure != null) FAILURE_NOTICE_MS else NOTICE_MS
+        val noticeMs = when {
+            end.failure != null -> FAILURE_NOTICE_MS
+            boxEditHint -> HINT_NOTICE_MS
+            else -> NOTICE_MS
+        }
         // Drawn whole even when the box added nothing, so the reader is back where they were (#579).
         val drawn = if (joinedTo != null) record?.page else shown
         withContext(Dispatchers.Main) {
