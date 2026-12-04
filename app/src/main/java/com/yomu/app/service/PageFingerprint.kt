@@ -34,6 +34,10 @@ class PageFingerprint private constructor(
         return compared.count { abs(cells[it] - other.cells[it]) > TOLERANCE }.toFloat() / compared.size
     }
 
+    /** True when the frames have equal dimensions and at least one cell neither ignores, so [changedShare] measures a change. */
+    fun comparableWith(other: PageFingerprint): Boolean =
+        width == other.width && height == other.height && cells.indices.any { cells[it] != IGNORED && other.cells[it] != IGNORED }
+
     companion object {
         private const val GRID = 32
         private const val SAMPLES = 8

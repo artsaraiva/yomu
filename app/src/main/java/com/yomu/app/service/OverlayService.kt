@@ -136,10 +136,20 @@ class OverlayService : Service() {
     private val boxEditHintStore by lazy { BoxEditHintStore(sharedPreferences) }
 
     private val autoMode by lazy {
-        AutoMode(mainScope, screenIsBare = ::screenIsBare, fingerprint = ::fingerprintNewestFrame) {
-            Log.i(TAG, "Auto mode translates a new page")
-            startTranslation(byAutoMode = true)
-        }
+        AutoMode(
+            mainScope,
+            screenIsBare = ::screenIsBare,
+            fingerprint = ::fingerprintNewestFrame,
+            translate = {
+                Log.i(TAG, "Auto mode translates a new page")
+                startTranslation(byAutoMode = true)
+            },
+            underDrawnPage = ::fingerprintUnderDrawnPage,
+            clearDrawnPage = {
+                Log.i(TAG, "Auto mode clears a page drawn over another")
+                translationRenderOverlay.dismissPage()
+            }
+        )
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -425,8 +435,23 @@ class OverlayService : Service() {
      * True while nothing of Yomu's but the floating button, the status line and a kept box's corners is drawn, no box is
      * being drawn and no Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575, #582).
      */
-    private fun screenIsBare(): Boolean = readingPanel?.isShowing != true && !regionBoxLayer.isShowing &&
-        !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
+    private fun screenIsBare(): Boolean = !translationRenderOverlay.isShowing && nothingButAPageDrawn()
+
+    /** True while a drawn page, if any, is all of Yomu's that covers the screen beyond what a bare screen shows. */
+    private fun nothingButAPageDrawn(): Boolean = readingPanel?.isShowing != true && !regionBoxLayer.isShowing &&
+        translationJob?.isActive != true && !yomuScreenInFront()
+
+    /**
+     * Fingerprints the frame in front as [fingerprintNewestFrame] does, leaving out what a finished page paints over
+     * it, so auto mode can tell that the page under a drawn one has changed (#613). Null while no finished page is all
+     * that covers the screen.
+     */
+    private fun fingerprintUnderDrawnPage(): PageFingerprint? {
+        if (!nothingButAPageDrawn()) return null
+        val painted = translationRenderOverlay.finishedPagePaint ?: return null
+        val within = keptBox?.toBounds()
+        return screenCaptureManager.readNewest { PageFingerprint.of(it, ignoredRegions(it.width) + painted, within) }
+    }
 
     /**
      * Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen: only

@@ -32,6 +32,15 @@ class TranslationRenderOverlay(
     /** True while a page, or the OCR pass before it, is drawn over the screen. */
     val isShowing: Boolean get() = overlayView != null
     private var finished = false
+    private var finishedBubbles: List<TypesetBubble> = emptyList()
+
+    /**
+     * What a finished page paints, in the captured page's pixels: each bubble's box and its glyph box. Null while no
+     * finished page is drawn, or a bubble card is open over it, since a card hides the screen as no bubble does (#613).
+     */
+    val finishedPagePaint: List<OverlayBounds>?
+        get() = if (!finished || (overlayView as? TranslatedPageLayout)?.card != null) null
+        else finishedBubbles.flatMap { listOfNotNull(it.boundingBox, it.coverBox) }.map { OverlayBounds(it[0], it[1], it[2], it[3]) }
     private var pageWidth: Int = 0
     private var pageHeight: Int = 0
     private var bubbleStates: List<OverlayBubbleState> = emptyList()
@@ -48,6 +57,7 @@ class TranslationRenderOverlay(
     ) {
         remove()
         finished = true
+        finishedBubbles = bubbles
 
         val params = translatedPageWindowParams()
         overlayView = object : TranslatedPageLayout(context) {
@@ -159,6 +169,7 @@ class TranslationRenderOverlay(
         overlayView?.let { windowManager.removeView(it) }
         overlayView = null
         finished = false
+        finishedBubbles = emptyList()
         bubbleStates = emptyList()
     }
 
