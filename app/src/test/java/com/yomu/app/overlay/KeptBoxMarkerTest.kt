@@ -78,6 +78,25 @@ class KeptBoxMarkerTest {
         }
     }
 
+    /**
+     * Every capture holds the corners, but not the frame the box was drawn on; a fingerprint that leaves out where they
+     * are matches the two, so a region drawn on the kept box's first page still joins it (#579).
+     */
+    @Test
+    fun `everything the marker draws lies in the places it names, and it names none once removed`() {
+        val page = shown().first.rendered()
+        val named = marker.drawnBounds()
+
+        for (y in 700 until 1300) for (x in 200 until 800) {
+            if (page.getPixel(x, y) != Color.TRANSPARENT) {
+                assertTrue("pixel ($x, $y)", named.any { x >= it.left && x < it.right && y >= it.top && y < it.bottom })
+            }
+        }
+        assertTrue(named.none { it.contains(500f, 1000f) })
+        marker.remove()
+        assertEquals(emptyList<OverlayBounds>(), marker.drawnBounds())
+    }
+
     @Test
     fun `the marker is showing until it is removed, and showing it again moves it`() {
         val (view, _) = shown()

@@ -18,7 +18,9 @@ import android.view.WindowManager
  * the page through it to the manga app.
  */
 class KeptBoxMarker(private val context: Context, private val windowManager: WindowManager) {
+    private val density = context.resources.displayMetrics.density
     private var view: View? = null
+    private var corners: List<Corner> = emptyList()
 
     /** True from [show] until [remove]. */
     val isShowing: Boolean get() = view != null
@@ -26,14 +28,41 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
     /** Marks [box], in screen pixels, in place of any box marked before. */
     fun show(box: OverlayBounds) {
         remove()
-        val corners = KeptBoxCornersView(context, box)
-        windowManager.addView(corners, layoutParams())
-        view = corners
+        // The dark edge's inner side stays GAP_DP clear of the box.
+        val out = (GAP_DP + EDGE_DP / 2) * density
+        val arm = ARM_DP * density
+        corners = listOf(
+            Corner(box.left - out, box.top - out, arm, arm),
+            Corner(box.right + out, box.top - out, -arm, arm),
+            Corner(box.left - out, box.bottom + out, arm, -arm),
+            Corner(box.right + out, box.bottom + out, -arm, -arm)
+        )
+        val cornersView = KeptBoxCornersView(context, corners)
+        windowManager.addView(cornersView, layoutParams())
+        view = cornersView
     }
 
     fun remove() {
         view?.let { windowManager.removeView(it) }
         view = null
+        corners = emptyList()
+    }
+
+    /**
+     * Where the corners are drawn, in screen pixels, or nothing while no box is marked. Every capture holds them, so a
+     * fingerprint leaves these places out; nothing else does, since they lie outside the box that is read.
+     */
+    fun drawnBounds(): List<OverlayBounds> {
+        // The dark edge reaches half its width past the path, its mitred bend as far, and anti-aliasing a pixel more.
+        val reach = EDGE_DP / 2 * density + 1
+        return corners.map { corner ->
+            OverlayBounds(
+                minOf(corner.x, corner.x + corner.dx) - reach,
+                minOf(corner.y, corner.y + corner.dy) - reach,
+                maxOf(corner.x, corner.x + corner.dx) + reach,
+                maxOf(corner.y, corner.y + corner.dy) + reach
+            )
+        }
     }
 
     private fun layoutParams() = WindowManager.LayoutParams(
@@ -53,25 +82,30 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
         }
     }
 
-    private companion object {
+    internal companion object {
         const val WINDOW_ALPHA = 0.6f
+        const val GAP_DP = 3f
+        const val EDGE_DP = 4f
+        const val LINE_DP = 2f
+        const val ARM_DP = 16f
     }
 }
 
-/** Draws an L at each corner of [box], a light line over a dark edge so it shows on white paper and black alike. */
+/** An L whose bend is at ([x], [y]), one arm running [dx] across and the other [dy] down, in screen pixels. */
+private class Corner(val x: Float, val y: Float, val dx: Float, val dy: Float)
+
+/** Draws each of [corners], a light line over a dark edge so it shows on white paper and black alike. */
 @SuppressLint("ViewConstructor")
-private class KeptBoxCornersView(context: Context, box: OverlayBounds) : View(context) {
+private class KeptBoxCornersView(context: Context, corners: List<Corner>) : View(context) {
     private val density = resources.displayMetrics.density
-    private val edge = stroke(EDGE_DP, EDGE_COLOR)
-    private val line = stroke(LINE_DP, Color.WHITE)
-    private val corners = Path().apply {
-        // The dark edge's inner side stays GAP_DP clear of the box.
-        val out = (GAP_DP + EDGE_DP / 2) * density
-        val arm = ARM_DP * density
-        corner(box.left - out, box.top - out, arm, arm)
-        corner(box.right + out, box.top - out, -arm, arm)
-        corner(box.left - out, box.bottom + out, arm, -arm)
-        corner(box.right + out, box.bottom + out, -arm, -arm)
+    private val edge = stroke(KeptBoxMarker.EDGE_DP, EDGE_COLOR)
+    private val line = stroke(KeptBoxMarker.LINE_DP, Color.WHITE)
+    private val path = Path().apply {
+        corners.forEach { corner ->
+            moveTo(corner.x + corner.dx, corner.y)
+            lineTo(corner.x, corner.y)
+            lineTo(corner.x, corner.y + corner.dy)
+        }
     }
 
     init {
@@ -79,15 +113,8 @@ private class KeptBoxCornersView(context: Context, box: OverlayBounds) : View(co
     }
 
     override fun onDraw(canvas: Canvas) {
-        canvas.drawPath(corners, edge)
-        canvas.drawPath(corners, line)
-    }
-
-    /** An L whose bend is at ([x], [y]), one arm running [dx] across and the other [dy] down. */
-    private fun Path.corner(x: Float, y: Float, dx: Float, dy: Float) {
-        moveTo(x + dx, y)
-        lineTo(x, y)
-        lineTo(x, y + dy)
+        canvas.drawPath(path, edge)
+        canvas.drawPath(path, line)
     }
 
     private fun stroke(widthDp: Float, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -99,10 +126,6 @@ private class KeptBoxCornersView(context: Context, box: OverlayBounds) : View(co
     }
 
     private companion object {
-        const val GAP_DP = 3f
-        const val EDGE_DP = 4f
-        const val LINE_DP = 2f
-        const val ARM_DP = 16f
         const val EDGE_COLOR = 0x80000000.toInt()
     }
 }

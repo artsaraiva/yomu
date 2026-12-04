@@ -26,6 +26,7 @@ import com.yomu.app.overlay.DisplayProbe
 import com.yomu.app.overlay.OverlayAutoModeSwitch
 import com.yomu.app.overlay.FloatingButtonView
 import com.yomu.app.overlay.FloatingButtonOverlay
+import com.yomu.app.overlay.KeptBoxMarker
 import com.yomu.app.overlay.OverlayBounds
 import com.yomu.app.overlay.OverlayBubbleState
 import com.yomu.app.overlay.OverlayCoordinateMapper
@@ -101,6 +102,12 @@ class OverlayService : Service() {
     private var floatingButton: FloatingButtonView? = null
     private lateinit var statusOverlay: TranslationStatusOverlay
     private lateinit var regionBoxLayer: RegionBoxLayer
+    private lateinit var keptBoxMarker: KeptBoxMarker
+    /**
+     * The box every page reads while the reader keeps one (#582), in capture pixels, or null while pages read the whole
+     * screen. Set and cleared on the main thread; a page reads it once, when it starts.
+     */
+    @Volatile private var keptBox: RectF? = null
     private var readingPanel: ReadingPanel? = null
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { preferences, key ->
         when (key) {
@@ -167,14 +174,19 @@ class OverlayService : Service() {
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         floatingButtonOverlay = FloatingButtonOverlay(this, windowManager)
         displayProbe = DisplayProbe(this, windowManager) { size ->
-            // A page captured before the turn has the old screen's shape, so its bubbles would land in the wrong places.
-            if (screenCaptureManager.resizeTo(size)) cancelTranslation()
+            // A page captured before the turn has the old screen's shape, so its bubbles would land in the wrong places,
+            // and a kept box no longer covers the part of the screen it was drawn over.
+            if (screenCaptureManager.resizeTo(size)) {
+                cancelTranslation()
+                letGoOfKeptBox()
+            }
         }
         translationRenderOverlay = TranslationRenderOverlay(
             this, windowManager, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, windowManager)
         regionBoxLayer = RegionBoxLayer(this, windowManager)
+        keptBoxMarker = KeptBoxMarker(this, windowManager)
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         createNotificationChannel()
         val detectionFiles = modelManager.modelFiles(readingSelection.selected(ModelType.DETECTION))
@@ -263,6 +275,7 @@ class OverlayService : Service() {
         lastPage = null
         removeReadingPanel()
         regionBoxLayer.remove()
+        letGoOfKeptBox()
         removeFloatingButton()
         translationRenderOverlay.remove()
         statusOverlay.remove()
@@ -377,16 +390,20 @@ class OverlayService : Service() {
     }
 
     /**
-     * True while nothing of Yomu's but the floating button and the status line is drawn, no box is being drawn and no
-     * Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575).
+     * True while nothing of Yomu's but the floating button, the status line and a kept box's corners is drawn, no box is
+     * being drawn and no Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575, #582).
      */
     private fun screenIsBare(): Boolean = readingPanel?.isShowing != true && !regionBoxLayer.isShowing &&
         !translationRenderOverlay.isShowing && translationJob?.isActive != true && !yomuScreenInFront()
 
-    /** Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen. */
+    /**
+     * Fingerprints the frame in front where it lies, on the main thread, as auto mode checks each settled screen: only
+     * the kept box while one is kept, so a page turns on what the box shows (#582).
+     */
     private fun fingerprintNewestFrame(): PageFingerprint? {
         val start = System.nanoTime()
-        return screenCaptureManager.readNewest { PageFingerprint.of(it, ignoredRegions(it.width)) }
+        val within = keptBox?.toBounds()
+        return screenCaptureManager.readNewest { PageFingerprint.of(it, ignoredRegions(it.width), within) }
             .also { Log.d(TAG, "Settled check us=${(System.nanoTime() - start) / NANOS_PER_MICRO}") }
     }
 
@@ -411,7 +428,13 @@ class OverlayService : Service() {
             hasLastPage = { lastPage != null },
             isTranslating = { translationJob?.isActive == true },
             onTranslateAgainRequested = { startTranslation(recall = false) },
-            onRegionRequested = ::startRegion,
+            onRegionRequested = { startRegion(keep = false) },
+            hasKeptBox = { keptBox != null },
+            onKeepRegionRequested = { startRegion(keep = true) },
+            onWholeScreenRequested = {
+                letGoOfKeptBox()
+                startTranslation()
+            },
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
@@ -499,7 +522,8 @@ class OverlayService : Service() {
      * A page already translated this session with the same settings is shown at once, with no pipeline run or history row,
      * unless [recall] is false: "Translate again" (#402) runs the pipeline, and its result replaces the remembered page.
      * Late preview updates are ignored after cancellation so they cannot restore a cleared overlay. A page started
-     * [byAutoMode] is the newest frame, since the screen has just settled on it.
+     * [byAutoMode] is the newest frame, since the screen has just settled on it. While a box is kept, every page reads
+     * only that box, as a region does, and never reaches page recall (#582).
      */
     private fun startTranslation(recall: Boolean = true, byAutoMode: Boolean = false) {
         // A cancelled job is no longer active; the new one queues behind it on the pipeline's lock.
@@ -512,12 +536,18 @@ class OverlayService : Service() {
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode) ?: return@launchTranslation
             val (bitmap, ignored, fingerprint) = page
-            autoMode.started(fingerprint)
+            val kept = keptBox
+            autoMode.started(watchedFingerprint(page, kept))
             // A page that ends without a result must not leave the one before it to be reported.
             lastPage = null
 
             val settings = pageSettings()
             val recallBegunAt = pageRecall.timesTurnedOff
+            if (kept != null) {
+                Log.i(TAG, "Kept box=$kept byAutoMode=$byAutoMode")
+                translateCaptured(job, page, settings, autoModeOn, byAutoMode, recallBegunAt, region = kept)
+                return@launchTranslation
+            }
             val recalled = if (recall) pageRecall.recall(fingerprint, settings) else null
             Log.i(TAG, "Page recall hit=${recalled != null} ignored=$ignored")
             recalled?.let { page ->
@@ -538,21 +568,26 @@ class OverlayService : Service() {
      * Box mode (#575): after the checks a tap runs, freezes a fresh frame, with the panel gone from it, then shows the box
      * layer over it. A box big enough is translated from that frame: joined to the last page when the frame shows that
      * page's screen under its settings (#579), else as a page of its own. A smaller one, a tap included, or a cancel ends
-     * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn.
+     * box mode with nothing kept and nothing said. The floating button stays idle until the box is drawn. With [keep],
+     * the box is kept for every later page (#582), and its first page is drawn alone: joined to a page that already read
+     * the box, it would read the box's bubbles again as one.
      */
-    private fun startRegion() {
+    private fun startRegion(keep: Boolean) {
         if (translationJob?.isActive == true) return
         removeReadingPanel()
         launchTranslation { job ->
             val autoModeOn = autoModeStore.load()
             val page = captureToTranslate(job, autoModeOn, byAutoMode = false) ?: return@launchTranslation
             val box = drawnBox(page.bitmap) ?: return@launchTranslation
-            withContext(Dispatchers.Main) { floatingButton?.setState(FloatingButtonView.State.TRANSLATING) }
+            withContext(Dispatchers.Main) {
+                if (keep) keepBox(box, page.bitmap)
+                floatingButton?.setState(FloatingButtonView.State.TRANSLATING)
+            }
             // The reader chose part of this screen, so auto mode must not go on to translate all of it.
-            autoMode.started(page.fingerprint)
+            autoMode.started(watchedFingerprint(page, keptBox))
             val settings = pageSettings()
-            val joinedTo = lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
-            Log.i(TAG, "Region box=$box joins=${joinedTo != null}")
+            val joinedTo = if (keep) null else lastPage?.takeIf { joinsLastPage(page.fingerprint, settings, it) }
+            Log.i(TAG, "Region box=$box keep=$keep joins=${joinedTo != null}")
             // A region drawn alone must not leave the page before it to be reported.
             lastPage = joinedTo
             val recallBegunAt = pageRecall.timesTurnedOff
@@ -601,10 +636,7 @@ class OverlayService : Service() {
         regionBoxLayer.show(
             onDrawn = { start, end ->
                 regionBoxLayer.remove()
-                val display = displayProbe.size
-                val scale = OverlayCoordinateMapper.params(
-                    frame.width, frame.height, display?.width ?: frame.width, display?.height ?: frame.height, 0, 0
-                )
+                val scale = captureToScreen(frame)
                 val box = RegionBox.inCapture(start, end, scale.scaleX, scale.scaleY, frame.width, frame.height, resources.displayMetrics.density)
                 if (continuation.isActive) continuation.resume(box)
             },
@@ -614,6 +646,33 @@ class OverlayService : Service() {
             }
         )
     }
+
+    /** How a pixel of [frame] lands on the display, which shows the capture stretched over all of it. */
+    private fun captureToScreen(frame: Bitmap): OverlayCoordinateMapper.MapParams {
+        val display = displayProbe.size
+        return OverlayCoordinateMapper.params(frame.width, frame.height, display?.width ?: frame.width, display?.height ?: frame.height, 0, 0)
+    }
+
+    /** Keeps [box], drawn over [frame], for every later page, and marks it on screen (#582). On the main thread. */
+    private fun keepBox(box: RectF, frame: Bitmap) {
+        keptBox = box
+        keptBoxMarker.show(OverlayCoordinateMapper.map(floatArrayOf(box.left, box.top, box.right, box.bottom), captureToScreen(frame)))
+    }
+
+    /** Lets the kept box go, if there is one, so later pages read the whole screen again. On the main thread. */
+    private fun letGoOfKeptBox() {
+        keptBox = null
+        keptBoxMarker.remove()
+    }
+
+    /**
+     * The fingerprint auto mode tells [page] by, as [fingerprintNewestFrame] takes it: only the [kept] box's pixels while
+     * a box is kept (#582), else the whole screen's.
+     */
+    private fun watchedFingerprint(page: CapturedPage, kept: RectF?): PageFingerprint =
+        kept?.let { PageFingerprint.of(page.bitmap, page.ignored, it.toBounds()) } ?: page.fingerprint
+
+    private fun RectF.toBounds() = OverlayBounds(left, top, right, bottom)
 
     /**
      * Runs the pipeline on [page], the whole screen or, with [region], only that box of it, streaming OCR previews and
@@ -707,7 +766,7 @@ class OverlayService : Service() {
         if (record != null) lastPage = record
         // A joined page's run is the box just added to it; any other page's run is the page.
         val result = if (joinedTo != null) record?.boxes?.last()?.result else record?.page
-        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null)
+        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
         if (record != null && shown != null && shown.translationResult.translations.isNotEmpty()) {
@@ -742,16 +801,20 @@ class OverlayService : Service() {
         }
     }
 
-    /** Captures the screen, a frame drawn after this call when [fresh], and fingerprints it off the main thread. */
+    /**
+     * Captures the screen, a frame drawn after this call when [fresh], and fingerprints it off the main thread. The
+     * fingerprint also leaves out a kept box's corners, which the frame the box was drawn on lacks (#582); they stay
+     * out of the ignored regions, which drop the bubbles centred in them.
+     */
     private suspend fun capturePage(fresh: Boolean): CapturedPage? {
         Log.i(TAG, "Capture begin fresh=$fresh projectionActive=${screenCaptureManager.isProjectionActive}")
         val bitmap = captureBitmap(fresh)
         Log.i(TAG, "Capture result isNull=${bitmap == null}")
         if (bitmap == null) return null
-        val ignored = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) }
+        val (ignored, corners) = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) to keptBoxMarker.drawnBounds() }
         return withContext(Dispatchers.Default) {
             val fingerprintStart = System.currentTimeMillis()
-            CapturedPage(bitmap, ignored, PageFingerprint.of(bitmap, ignored)).also {
+            CapturedPage(bitmap, ignored, PageFingerprint.of(bitmap, ignored + corners)).also {
                 Log.i(TAG, "Fingerprint ms=${System.currentTimeMillis() - fingerprintStart}")
             }
         }
