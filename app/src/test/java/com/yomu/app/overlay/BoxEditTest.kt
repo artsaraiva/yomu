@@ -99,6 +99,19 @@ class BoxEditTest {
         assertEquals(RectF(600f, 1500f, 1080f, 2000f), edit.box)
     }
 
+    /** Before Android 11 the layer can leave out a cutout the kept box reaches into, so the box can start wider than it. */
+    @Test
+    fun `a box reaching past the screen is cut to it, and still moves and resizes`() {
+        val wide = edit(RectF(-100f, 600f, 1200f, 1100f))
+        val narrow = edit(RectF(-200f, 600f, 30f, 1100f))
+
+        wide.drag(500f, 850f, 500f, 950f)
+        narrow.drag(0f, 600f, 40f, 500f)
+
+        assertEquals(RectF(0f, 700f, 1080f, 1200f), wide.box)
+        assertEquals(RectF(0f, 500f, 30f, 1100f), narrow.box)
+    }
+
     @Test
     fun `a fresh box under 32 dp on either side leaves the box as it was`() {
         val edit = edit()

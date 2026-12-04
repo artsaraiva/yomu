@@ -10,7 +10,8 @@ import kotlin.math.hypot
  * fresh box in its place, and a tap outside both finishes the edit. A touch that stays within [slop] of where it went down is a tap and moves nothing.
  */
 internal class BoxEdit(start: RectF, private val screen: RectF, private val minSide: Float, private val reach: Float, private val slop: Float) {
-    private val current = RectF(start)
+    // Before Android 11 the layer can leave out a cutout the kept box reaches into.
+    private val current = RectF(start).apply { if (!intersect(screen)) set(screen) }
     private val before = RectF()
     private var downX = 0f
     private var downY = 0f
@@ -64,17 +65,20 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         )
     }
 
-    /** Moves [grabbed] by ([dx], [dy]), no closer than [minSide] to the edges opposite and no further than the screen. */
+    /**
+     * Moves [grabbed] by ([dx], [dy]), no closer than [minSide] to the edges opposite and no further than the screen; the
+     * screen wins for a box the screen already cut narrower than that.
+     */
     private fun resize(grabbed: Corner, dx: Float, dy: Float) {
         if (grabbed.left) {
-            current.left = (before.left + dx).coerceIn(screen.left, before.right - minSide)
+            current.left = maxOf(screen.left, minOf(before.left + dx, before.right - minSide))
         } else {
-            current.right = (before.right + dx).coerceIn(before.left + minSide, screen.right)
+            current.right = minOf(screen.right, maxOf(before.right + dx, before.left + minSide))
         }
         if (grabbed.top) {
-            current.top = (before.top + dy).coerceIn(screen.top, before.bottom - minSide)
+            current.top = maxOf(screen.top, minOf(before.top + dy, before.bottom - minSide))
         } else {
-            current.bottom = (before.bottom + dy).coerceIn(before.top + minSide, screen.bottom)
+            current.bottom = minOf(screen.bottom, maxOf(before.bottom + dy, before.top + minSide))
         }
     }
 
