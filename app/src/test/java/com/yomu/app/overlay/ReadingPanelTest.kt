@@ -45,6 +45,7 @@ class ReadingPanelTest {
     private var wholeScreenRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
+    private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
     private val panel = ReadingPanel(
         context = RuntimeEnvironment.getApplication(),
         windowManager = windowManager,
@@ -57,8 +58,8 @@ class ReadingPanelTest {
         ),
         recallSwitch = recallSwitch,
         autoModeSwitch = autoModeSwitch,
+        bubblesFoundChoice = bubblesFoundChoice,
         onFontSizeChanged = { fontSizes += it },
-        onThresholdChanged = { thresholds += it },
         hasLastPage = { hasLastPage },
         isTranslating = { translating },
         onTranslateAgainRequested = { translateAgainRequests++ },
@@ -359,7 +360,7 @@ class ReadingPanelTest {
     /** A threshold from the Pipeline slider is kept, and named, until the reader picks one of the three. */
     @Test
     fun aThresholdThatMatchesNoChoiceShowsAsCustom() {
-        panel.updateThreshold(0.30f)
+        bubblesFoundChoice.update(0.30f)
         val content = shownContent()
 
         checkNotNull(content.withText("Bubbles found · Custom"))

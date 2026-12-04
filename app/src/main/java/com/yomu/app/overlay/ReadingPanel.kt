@@ -4,8 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -13,9 +11,6 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import com.yomu.app.detection.BubblesFound
-import com.yomu.app.detection.DetectionThresholdStore
-import com.yomu.app.ui.theme.YomuColors
 import com.yomu.app.ui.theme.paperBackground
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.Constants
@@ -32,8 +27,8 @@ class ReadingPanel(
     private val languageSwitch: OverlayLanguageSwitch,
     private val recallSwitch: OverlayRecallSwitch,
     private val autoModeSwitch: OverlayAutoModeSwitch,
+    private val bubblesFoundChoice: OverlayBubblesFoundChoice,
     private val onFontSizeChanged: (Float) -> Unit,
-    private val onThresholdChanged: (Float) -> Unit,
     private val hasLastPage: () -> Boolean,
     private val isTranslating: () -> Boolean,
     private val onTranslateAgainRequested: () -> Unit,
@@ -53,13 +48,10 @@ class ReadingPanel(
     private val shapedButtons = mutableListOf<Button>()
     /** Each button that is enabled only while its rule holds, such as the last page's actions once a page exists. */
     private val enabledWhen = mutableMapOf<Button, () -> Boolean>()
-    private val choiceButtons = mutableMapOf<BubblesFound, Button>()
-    private var bubblesLabel: TextView? = null
     private var fontSizeLabel: TextView? = null
     private var smallerText: Button? = null
     private var largerText: Button? = null
     private var fontSizeScale = Constants.DEFAULT_FONT_SIZE_SCALE
-    private var threshold = DetectionThresholdStore.DEFAULT
     private val density = context.resources.displayMetrics.density
 
     /** True while the panel is open; it closes itself from its ✕, an outside tap or "Open Yomu". */
@@ -107,8 +99,6 @@ class ReadingPanel(
         mutedTexts.clear()
         shapedButtons.clear()
         enabledWhen.clear()
-        choiceButtons.clear()
-        bubblesLabel = null
         fontSizeLabel = null
         smallerText = null
         largerText = null
@@ -130,7 +120,7 @@ class ReadingPanel(
         languageSwitch.applyColors(colors)
         recallSwitch.applyColors(colors)
         autoModeSwitch.applyColors(colors)
-        refreshThreshold(colors)
+        bubblesFoundChoice.applyColors(colors)
     }
 
     fun updateFontSizeScale(scale: Float) {
@@ -140,11 +130,6 @@ class ReadingPanel(
 
     /** Re-checks the buttons that need a last page, or no page translating, after either changes. */
     fun refreshAvailability() = enabledWhen.forEach { (button, enabled) -> button.isEnabled = enabled() }
-
-    fun updateThreshold(value: Float) {
-        threshold = DetectionThresholdStore.snap(value)
-        refreshThreshold(context.paperColors())
-    }
 
     private fun createContentView(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -189,19 +174,7 @@ class ReadingPanel(
                 largerText = this
             })
         })
-        addView(label("").apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) }
-            bubblesLabel = this
-        })
-        addView(row(topMargin = 8).apply {
-            BubblesFound.entries.forEachIndexed { index, choice ->
-                addView(Button(context).apply {
-                    styleAsControl(choice.label) { chooseBubblesFound(choice) }
-                    layoutParams = weighted().apply { if (index > 0) marginStart = dp(8) }
-                    choiceButtons[choice] = this
-                })
-            }
-        })
+        addView(bubblesFoundChoice.createView())
         addView(recallSwitch.createView())
         addView(autoModeSwitch.createView())
         addView(row(topMargin = 8).apply {
@@ -219,34 +192,10 @@ class ReadingPanel(
         onFontSizeChanged(scale)
     }
 
-    private fun chooseBubblesFound(choice: BubblesFound) {
-        threshold = choice.threshold
-        refreshThreshold(context.paperColors())
-        onThresholdChanged(threshold)
-    }
-
     private fun refreshFontSize() {
         fontSizeLabel?.text = FontSizeSteps.label(fontSizeScale)
         smallerText?.isEnabled = FontSizeSteps.smaller(fontSizeScale) < fontSizeScale
         largerText?.isEnabled = FontSizeSteps.larger(fontSizeScale) > fontSizeScale
-    }
-
-    /** The chosen one of the three is filled with ink; a threshold that matches none is named Custom and fills nothing. */
-    private fun refreshThreshold(colors: YomuColors) {
-        val chosen = BubblesFound.of(threshold)
-        bubblesLabel?.text = if (chosen == null) "Bubbles found · Custom" else "Bubbles found"
-        choiceButtons.forEach { (choice, button) ->
-            button.isSelected = choice == chosen
-            button.setTextColor(if (button.isSelected) colors.paperRaised else colors.ink)
-            button.background = if (button.isSelected) {
-                GradientDrawable().apply {
-                    cornerRadius = 20f * density
-                    setColor(colors.ink)
-                }
-            } else {
-                context.paperBackground()
-            }
-        }
     }
 
     /** A full-width row that closes the panel and starts a page, so it waits while one translates. */
@@ -270,28 +219,14 @@ class ReadingPanel(
 
     /** A button with the paper outline, so it reads as one over any artwork. */
     private fun shapedButton(label: String, action: () -> Unit): Button = Button(context).apply {
-        styleAsControl(label, action)
+        styleAsPanelControl(label, action)
         shapedButtons.add(this)
     }
 
     private fun textButton(label: String, action: () -> Unit): Button = Button(context).apply {
-        styleAsControl(label, action)
+        styleAsPanelControl(label, action)
         background = null
         inkTexts.add(this)
-    }
-
-    private fun Button.styleAsControl(label: String, action: () -> Unit) {
-        text = label
-        textSize = 14f
-        typeface = Typeface.DEFAULT_BOLD
-        isAllCaps = false
-        minWidth = dp(48)
-        minimumWidth = dp(48)
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(12), 0, dp(12), 0)
-        stateListAnimator = null
-        setOnClickListener { action() }
     }
 
     private fun row(topMargin: Int = 0): LinearLayout = LinearLayout(context).apply {

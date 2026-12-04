@@ -29,6 +29,7 @@ import com.yomu.app.overlay.FloatingButtonOverlay
 import com.yomu.app.overlay.KeptBoxMarker
 import com.yomu.app.overlay.OverlayBounds
 import com.yomu.app.overlay.OverlayBubbleState
+import com.yomu.app.overlay.OverlayBubblesFoundChoice
 import com.yomu.app.overlay.OverlayCoordinateMapper
 import com.yomu.app.overlay.OverlayLanguageSwitch
 import com.yomu.app.overlay.OverlayRecallSwitch
@@ -380,6 +381,8 @@ class OverlayService : Service() {
         }
     }
 
+    private val bubblesFoundChoice by lazy { OverlayBubblesFoundChoice(this) { DetectionThresholdStore(sharedPreferences).save(it) } }
+
     /** Applies the stored auto mode switch to the watcher, the floating button's mark, the panel and the notification. */
     private fun applyAutoMode() {
         val on = autoModeStore.load()
@@ -413,7 +416,6 @@ class OverlayService : Service() {
         .importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
     private fun showReadingPanel() {
-        val thresholdStore = DetectionThresholdStore(sharedPreferences)
         val panel = readingPanel ?: ReadingPanel(
             context = this,
             windowManager = windowManager,
@@ -421,10 +423,10 @@ class OverlayService : Service() {
             languageSwitch = languageSwitch,
             recallSwitch = recallSwitch,
             autoModeSwitch = autoModeSwitch,
+            bubblesFoundChoice = bubblesFoundChoice,
             onFontSizeChanged = { scale ->
                 sharedPreferences.edit().putFloat(Constants.PREF_FONT_SIZE_SCALE, scale).apply()
             },
-            onThresholdChanged = { thresholdStore.save(it) },
             hasLastPage = { lastPage != null },
             isTranslating = { translationJob?.isActive == true },
             onTranslateAgainRequested = { startTranslation(recall = false) },
@@ -445,7 +447,7 @@ class OverlayService : Service() {
         panel.updateFontSizeScale(
             sharedPreferences.getFloat(Constants.PREF_FONT_SIZE_SCALE, Constants.DEFAULT_FONT_SIZE_SCALE)
         )
-        panel.updateThreshold(thresholdStore.load())
+        bubblesFoundChoice.update(DetectionThresholdStore(sharedPreferences).load())
         recallSwitch.update(PageRecallStore(sharedPreferences).load())
         autoModeSwitch.update(autoModeStore.load())
         panel.show(buttonPositionX)
