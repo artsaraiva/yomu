@@ -6,8 +6,8 @@ import kotlin.math.hypot
 
 /**
  * The reader's edit of a kept box on the box layer (#605), one touch at a time, in screen pixels: a drag inside [box]
- * moves it, a drag that starts within [reach] of a corner resizes it from that corner, and a tap outside both finishes
- * the edit. A touch that stays within [slop] of where it went down is a tap and moves nothing.
+ * moves it, a drag that starts within [reach] of a corner resizes it from that corner, a drag outside both draws a
+ * fresh box in its place, and a tap outside both finishes the edit. A touch that stays within [slop] of where it went down is a tap and moves nothing.
  */
 internal class BoxEdit(start: RectF, private val screen: RectF, private val minSide: Float, private val reach: Float, private val slop: Float) {
     private val current = RectF(start)
@@ -38,6 +38,7 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
         when {
             grabbed != null -> resize(grabbed, x - downX, y - downY)
             inside -> shift(x - downX, y - downY)
+            else -> draw(x, y)
         }
     }
 
@@ -45,6 +46,12 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
     fun up(x: Float, y: Float): Boolean {
         move(x, y)
         return !dragging && corner == null && !inside
+    }
+
+    /** The box from where the touch went down to ([x], [y]), cut to the screen. */
+    private fun draw(x: Float, y: Float) {
+        current.set(minOf(downX, x), minOf(downY, y), maxOf(downX, x), maxOf(downY, y))
+        current.intersect(screen)
     }
 
     private fun shift(dx: Float, dy: Float) {

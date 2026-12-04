@@ -88,4 +88,14 @@ class BoxEditTest {
         assertTrue(edit.drag(900f, 300f, 905f, 310f))
         assertEquals(RectF(200f, 600f, 700f, 1100f), edit.box)
     }
+
+    /** As on the box layer before any box is kept, so a box far off is redrawn rather than dragged across the page. */
+    @Test
+    fun `a drag outside the box draws a fresh one in its place, cut to the screen`() {
+        val edit = edit()
+
+        assertFalse(edit.drag(600f, 2000f, 1200f, 1500f))
+
+        assertEquals(RectF(600f, 1500f, 1080f, 2000f), edit.box)
+    }
 }
