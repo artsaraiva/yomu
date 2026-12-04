@@ -136,6 +136,24 @@ class RegionBoxLayerTest {
     }
 
     @Test
+    fun `a gesture the system cancels during an edit reports a cancel and no box`() {
+        val view = editing(RectF(200f, 600f, 700f, 1100f))
+
+        view.touch(MotionEvent.ACTION_DOWN, 450f, 850f)
+        view.touch(MotionEvent.ACTION_CANCEL, 550f, 700f)
+
+        assertEquals(1, cancels)
+        assertEquals(emptyList<RectF>(), edited)
+    }
+
+    @Test
+    fun `the edit layer tells a screen reader what to do`() {
+        val view = editing(RectF(200f, 600f, 700f, 1100f))
+
+        assertEquals("Drag the box to move it · Drag a corner to resize it · Tap outside to finish", view.contentDescription)
+    }
+
+    @Test
     fun `the layer is showing until it is removed`() {
         val (view, _) = shown()
         assertTrue(layer.isShowing)
