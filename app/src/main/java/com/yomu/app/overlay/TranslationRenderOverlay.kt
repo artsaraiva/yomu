@@ -290,22 +290,4 @@ class TranslationRenderOverlay(
     private fun dpToPx(dp: Float): Float {
         return dp * context.resources.displayMetrics.density
     }
-
-    private fun wrapText(text: String, maxWidth: Float, paint: Paint): List<String> {
-        val words = text.split(" ")
-        val lines = mutableListOf<String>()
-        var currentLine = StringBuilder()
-
-        for (word in words) {
-            val testLine = if (currentLine.isEmpty()) word else "$currentLine $word"
-            if (paint.measureText(testLine) <= maxWidth) {
-                currentLine.append(if (currentLine.isEmpty()) "" else " ").append(word)
-            } else {
-                if (currentLine.isNotEmpty()) lines.add(currentLine.toString())
-                currentLine = StringBuilder(word)
-            }
-        }
-        if (currentLine.isNotEmpty()) lines.add(currentLine.toString())
-        return lines
-    }
 }
