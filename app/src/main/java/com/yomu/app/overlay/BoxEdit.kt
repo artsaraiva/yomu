@@ -45,7 +45,10 @@ internal class BoxEdit(start: RectF, private val screen: RectF, private val minS
     /** Ends the touch at ([x], [y]); true when it was a tap outside the box and its corners, which finishes the edit. */
     fun up(x: Float, y: Float): Boolean {
         move(x, y)
-        return !dragging && corner == null && !inside
+        val outside = corner == null && !inside
+        // A fresh box too small to read is no box (#575), so the one before it stays.
+        if (outside && dragging && (current.width() < minSide || current.height() < minSide)) current.set(before)
+        return outside && !dragging
     }
 
     /** The box from where the touch went down to ([x], [y]), cut to the screen. */

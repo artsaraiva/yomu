@@ -98,4 +98,13 @@ class BoxEditTest {
 
         assertEquals(RectF(600f, 1500f, 1080f, 2000f), edit.box)
     }
+
+    @Test
+    fun `a fresh box under 32 dp on either side leaves the box as it was`() {
+        val edit = edit()
+
+        edit.drag(100f, 1500f, 187f, 2000f)
+
+        assertEquals(RectF(200f, 600f, 700f, 1100f), edit.box)
+    }
 }
