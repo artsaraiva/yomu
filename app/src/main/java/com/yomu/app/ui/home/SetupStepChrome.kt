@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -15,15 +16,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yomu.app.ui.theme.LocalYomuColors
+import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.YomuTypography
 
 // The three ways the setup stepper draws a step (#547): open in place, collapsed to one line once done, flat until its turn.
 
@@ -44,6 +50,41 @@ internal fun ActiveStep(number: Int, title: String, caption: String, content: @C
                 }
             }
             content()
+        }
+    }
+}
+
+/**
+ * The open step's next action, or Start reading once every step is done (#630): the one action on the screen in the
+ * accent. Only one step is open at a time and Start reading waits for none to be, so two never show at once.
+ */
+@Composable
+internal fun PrimaryStepAction(text: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
+    PaperAction(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, accented = true) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            icon?.let { Icon(it, contentDescription = null) }
+            Text(text, style = PrimaryActionLabel, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The primary action's label. On-accent on the accent is 3.5:1 in day paper, which WCAG AA allows only for large text. */
+internal val PrimaryActionLabel: TextStyle = YomuTypography.titleLarge
+
+/** A caution that doesn't block the step, such as a big download on mobile data: a warning icon and edge in `warn`, never colour alone. */
+@Composable
+internal fun StepWarning(text: String) {
+    val warn = Color(LocalYomuColors.current.warn)
+    Surface(
+        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(2.dp, warn)
+    ) {
+        Row(
+            Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(Icons.Default.Warning, contentDescription = "Warning", tint = warn)
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }
 }
