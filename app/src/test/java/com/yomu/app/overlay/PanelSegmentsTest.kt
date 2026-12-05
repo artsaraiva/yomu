@@ -3,6 +3,7 @@ package com.yomu.app.overlay
 import android.graphics.drawable.ColorDrawable
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioButton
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.NightPaper
 import org.junit.Assert.assertEquals
@@ -58,5 +59,21 @@ class PanelSegmentsTest {
 
         assertEquals(listOf("More"), picked)
         assertTrue(listOf("Fewer", "Default", "More").all { bar.segment(it).minimumHeight >= 48 })
+    }
+
+    /** The role the app's `PaperSegments` has, so TalkBack says "radio button, checked" and not just "button". */
+    @Test
+    fun `each segment is announced as a radio button, checked when chosen`() {
+        val bar = segments.createView()
+        segments.show("Default", DayPaper)
+
+        val chosen = bar.segment("Default").createAccessibilityNodeInfo()
+        val other = bar.segment("More").createAccessibilityNodeInfo()
+
+        assertEquals(RadioButton::class.java.name, chosen.className)
+        assertTrue(chosen.isCheckable)
+        assertTrue(chosen.isChecked)
+        assertEquals(RadioButton::class.java.name, other.className)
+        assertFalse(other.isChecked)
     }
 }

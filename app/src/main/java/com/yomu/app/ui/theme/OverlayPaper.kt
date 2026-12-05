@@ -11,8 +11,8 @@ fun Context.paperColors(): YomuColors {
     return if (resolveThemeMode(preference, systemDark) == ThemeMode.Night) NightPaper else DayPaper
 }
 
-fun Context.paperBackground(): GradientDrawable = GradientDrawable().apply {
-    val colors = paperColors()
+/** The overlay's paper: a raised sheet with an `ink-muted` outline, in [colors]. */
+fun Context.paperBackground(colors: YomuColors = paperColors()): GradientDrawable = GradientDrawable().apply {
     cornerRadius = 20f * resources.displayMetrics.density
     setColor(colors.paperRaised)
     setStroke((resources.displayMetrics.density * 2).toInt().coerceAtLeast(1), colors.inkMuted)

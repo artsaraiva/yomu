@@ -6,7 +6,7 @@ internal data class PanelFrame(val x: Int, val y: Int, val width: Int, val heigh
 /**
  * Where the reading panel sits (#551). In portrait it spans the bottom edge and never rises past half the
  * screen, so the page stays visible while its text size changes. In landscape it takes [sideWidth] on the
- * side the floating button is on, at [buttonX]. A panel taller than its space scrolls.
+ * side the floating button is on, at [buttonX]. A panel taller than its space scrolls its rows above the pinned exits.
  * [contentHeight] measures the panel's content at the width it is given.
  */
 internal fun readingPanelFrame(
