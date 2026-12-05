@@ -1,7 +1,11 @@
 package com.yomu.app.overlay
 
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
+import android.widget.Button
 import android.widget.RadioButton
 import android.widget.Switch
+import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.NightPaper
 import com.yomu.app.ui.theme.PaperSwitchDrawable
 import com.yomu.app.ui.theme.controls
@@ -12,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -61,5 +66,39 @@ class PanelControlStyleTest {
         assertEquals(NightPaper.ink, tint.getColorForState(intArrayOf(enabled, android.R.attr.state_checked), 0))
         assertEquals(NightPaper.inkMuted, tint.getColorForState(intArrayOf(enabled), 0))
         assertEquals(NightPaper.controls.disabled, tint.getColorForState(intArrayOf(), 0))
+    }
+
+    private fun Button.paper() = shadowOf(background.current as GradientDrawable)
+
+    /** A muted label alone left a disabled action looking like an enabled one (#625); it also drops its raised paper. */
+    @Test
+    fun `a disabled panel button lies flat in a thin edge outline with a muted label, in both themes`() {
+        listOf(DayPaper, NightPaper).forEach { colors ->
+            val button = Button(context).apply {
+                styleAsPanelControl("Translate again") {}
+                paintAsPanelButton(colors)
+            }
+            val raised = button.paper()
+            assertEquals(colors.inkMuted, raised.strokeColor)
+            assertEquals(colors.ink, button.currentTextColor)
+
+            button.isEnabled = false
+
+            val flat = button.paper()
+            assertEquals(colors.edge, flat.strokeColor)
+            assertTrue(flat.strokeWidth < raised.strokeWidth)
+            assertEquals(colors.inkMuted, button.currentTextColor)
+            assertEquals(0f, button.elevation)
+        }
+    }
+
+    @Test
+    fun `a panel glyph button is a finger wide with a glyph larger than a label`() {
+        val button = Button(context).apply { styleAsPanelGlyph("+") {} }
+        val metrics = context.resources.displayMetrics
+
+        assertTrue(button.minWidth >= TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, metrics))
+        assertTrue(button.minHeight >= TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 48f, metrics))
+        assertTrue(button.textSize >= TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22f, metrics))
     }
 }
