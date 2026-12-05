@@ -13,6 +13,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperRadio
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.ml.ConnectFailure
 
@@ -112,7 +113,7 @@ private fun ModelPanel(models: List<String>?, model: String, onPick: (String) ->
                             Modifier.fillMaxWidth().selectable(name == model, role = Role.RadioButton, onClick = { onPick(name) }),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(selected = name == model, onClick = null)
+                            PaperRadio(selected = name == model)
                             Text(name, style = MaterialTheme.typography.bodyMedium)
                         }
                     }

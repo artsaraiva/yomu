@@ -29,7 +29,7 @@ internal fun SwitchRow(title: String, description: String, checked: Boolean, onC
             Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(16.dp))
-        Switch(checked = checked, onCheckedChange = null)
+        PaperSwitch(checked)
     }
 }
 

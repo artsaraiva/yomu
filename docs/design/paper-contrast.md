@@ -5,6 +5,7 @@ Computed using WCAG relative sRGB luminance. Rows are foregrounds; columns are b
 ## Allowed use
 
 - Body and small labels: `ink` or `inkMuted` on `paper` / `paperRaised` (at least 4.5).
+- Selection controls (switch, radio, slider, segmented choice): `ink` for the chosen state and `inkMuted` for the other, on raised paper (at least 3); never the accent. See the Controls section of the visual system.
 - Accent: icons and large text only (at least 3). Day `onAccent` on accent is 3.49, so small buttons keep ink labels on raised paper.
 - Meaningful outlines: `inkMuted`, `accent`, or `error`. `edge` is decorative only: it cannot identify an interactive control by itself.
 - `secondary` and `warn` icons need raised paper in day mode; their contrast on base paper falls below 3. Success uses an icon as well as colour.

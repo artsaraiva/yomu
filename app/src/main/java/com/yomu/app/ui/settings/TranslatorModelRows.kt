@@ -20,7 +20,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,6 +43,7 @@ import com.yomu.app.ui.home.DownloadArrow
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperRadio
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.warnedText
 import com.yomu.core.toFileSizeString
@@ -58,7 +58,7 @@ internal fun DownloadedCard(model: SlotDeliverable, recommended: Boolean, inUse:
                 .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            RadioButton(selected = inUse, onClick = null, enabled = pickable)
+            PaperRadio(selected = inUse, enabled = pickable)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column {
                     if (recommended) RecommendedBadge()

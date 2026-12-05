@@ -10,8 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.PickerGroup
@@ -26,6 +24,7 @@ import com.yomu.app.ui.settings.fitWarning
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSheetRow
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.SectionLabel
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
 
@@ -90,7 +89,7 @@ private fun TranslatorRows(
     onMoreModels: () -> Unit
 ) {
     val statuses = state.models.associate { it.id to it.status }
-    GroupHeader("On this phone")
+    SectionLabel("On this phone", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     state.phoneRows().forEach { deliverable ->
         val selected = state.checked(deliverable)
         val grade = state.fitGrade(deliverable)
@@ -111,7 +110,7 @@ private fun TranslatorRows(
     PaperSheetRow("More models", null, checked = false, onClick = onMoreModels)
     state.translatorGroups.forEach { group ->
         Divider(Modifier.padding(horizontal = 16.dp))
-        GroupHeader(group.name)
+        SectionLabel(group.name, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         group.entries.forEach { entry -> PaperSheetRow(entry.name, entry.subtitle, entry.checked) { onPickEntry(group, entry) } }
     }
 }
@@ -132,14 +131,4 @@ private fun ChoiceRow(icon: ImageVector, label: String, value: String, onClick: 
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = muted)
         }
     }
-}
-
-@Composable
-private fun GroupHeader(title: String) {
-    Text(
-        title,
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).semantics { heading() }
-    )
 }

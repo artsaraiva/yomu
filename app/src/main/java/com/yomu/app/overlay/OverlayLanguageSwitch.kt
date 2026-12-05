@@ -60,7 +60,7 @@ class OverlayLanguageSwitch(
         val text = ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink))
         radioButtons.forEach {
             it.setTextColor(text)
-            it.buttonTintList = ColorStateList.valueOf(colors.ink)
+            it.applyPaperColors(colors)
         }
     }
 

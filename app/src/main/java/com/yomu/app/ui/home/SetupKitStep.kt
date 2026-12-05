@@ -22,9 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.TranslatorPickerEntry
@@ -112,10 +110,7 @@ private fun ContentsHeader(open: Boolean, onToggle: () -> Unit) {
             .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            "WHAT'S INSIDE", color = muted, modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 0.07.em)
-        )
+        Text("What's inside", color = muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, tint = muted)
     }
 }
