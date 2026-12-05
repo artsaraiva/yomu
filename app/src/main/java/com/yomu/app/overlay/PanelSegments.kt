@@ -6,13 +6,18 @@ import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import androidx.core.view.AccessibilityDelegateCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import com.yomu.app.ui.theme.PaperSegmentsSpec
 import com.yomu.app.ui.theme.YomuColors
 import com.yomu.app.ui.theme.controls
 
 /**
  * The reading panel's segmented choice, drawn as the app's `PaperSegments`: one outlined bar of [options], the chosen
- * one inked in. [onSelect] is called for the reader's taps alone; [show] decides which segment is inked.
+ * one inked in. [onSelect] is called for the reader's taps alone; [show] decides which segment is inked. Each segment is
+ * announced as a radio button, as `PaperSegments` is, checked while it is the chosen one.
  */
 internal class PanelSegments<T>(
     private val context: Context,
@@ -42,6 +47,7 @@ internal class PanelSegments<T>(
                 styleAsPanelControl(label(option)) { onSelect(option) }
                 // As tall as its neighbour, whose label may wrap at a large font scale.
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                ViewCompat.setAccessibilityDelegate(this, AnnouncedAsRadio)
                 segments[option] = this
             })
         }
@@ -69,4 +75,16 @@ internal class PanelSegments<T>(
     }
 
     private fun dp(value: Float): Int = (value * density).toInt().coerceAtLeast(1)
+
+    /** Tells a screen reader a segment is one radio of a group, checked while it is selected. */
+    private object AnnouncedAsRadio : AccessibilityDelegateCompat() {
+        override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfoCompat) {
+            super.onInitializeAccessibilityNodeInfo(host, info)
+            info.className = RadioButton::class.java.name
+            info.isCheckable = true
+            info.isChecked = host.isSelected
+            // Checked says it already; "selected" as well would be read twice.
+            info.isSelected = false
+        }
+    }
 }
