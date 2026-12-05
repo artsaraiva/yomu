@@ -181,7 +181,7 @@ private fun AboutSheet(onDismiss: () -> Unit) {
 @Composable
 internal fun SettingsPage(title: String, description: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
-    PaperScreen(title, scroll, onBack) {
+    PaperScreen(title, scroll, onBack = onBack) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)

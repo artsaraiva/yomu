@@ -36,7 +36,7 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     }
     val list = rememberLazyListState()
     val clear: @Composable () -> Unit = { TextButton(colors = quiet, onClick = { confirmClear = true }) { Text("Clear") } }
-    PaperScreen("Recent", list, onBack, action = clear.takeIf { state.translations.isNotEmpty() }) {
+    PaperScreen("Recent", list, onBack = onBack, action = clear.takeIf { state.translations.isNotEmpty() }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = list,

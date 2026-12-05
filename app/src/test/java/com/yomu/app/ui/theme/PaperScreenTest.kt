@@ -98,6 +98,18 @@ class PaperScreenTest {
     }
 
     @Test
+    fun `a title that wraps at rest keeps the body in place as it shrinks to one line`() {
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { ColumnScreen(LONG_TITLE, scroll) } }
+        assertTrue("the title should wrap at rest", titleLayout(LONG_TITLE).lineCount > 1)
+        val atRest = compose.onNodeWithTag(BODY).getBoundsInRoot().top
+        compose.onNodeWithText("Row ${ROWS / 2}").performScrollTo()
+        compose.waitForIdle()
+        assertEquals(1, titleLayout(LONG_TITLE).lineCount)
+        assertEquals(atRest, compose.onNodeWithTag(BODY).getBoundsInRoot().top)
+    }
+
+    @Test
     fun `the title is announced as a heading`() {
         compose.setContent { YomuTheme { ColumnScreen("Settings", ScrollState(0)) } }
         compose.onNode(hasText("Settings") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
@@ -136,14 +148,18 @@ class PaperScreenTest {
     /** Every part of the header is drawn whole: the title's text has room, and nothing is pushed past the screen. */
     private fun assertHeaderFits(title: String, action: String) {
         assertHeaderInView(title, action)
-        val layout = mutableListOf<TextLayoutResult>()
-        title(title).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
-        assertFalse("the title's text overflows", layout.single().hasVisualOverflow)
+        assertFalse("the title's text overflows", titleLayout(title).hasVisualOverflow)
         val screen = compose.onRoot().getBoundsInRoot()
         for (part in listOf(compose.onNodeWithContentDescription("Back"), title(title), compose.onNodeWithText(action))) {
             val bounds = part.getBoundsInRoot()
             assertTrue("$bounds is outside $screen", bounds.left >= screen.left && bounds.right <= screen.right && bounds.top >= screen.top)
         }
+    }
+
+    private fun titleLayout(text: String): TextLayoutResult {
+        val layout = mutableListOf<TextLayoutResult>()
+        title(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        return layout.single()
     }
 
     private fun titleHeight(): Dp = title("Settings").getBoundsInRoot().let { it.bottom - it.top }
@@ -167,5 +183,6 @@ class PaperScreenTest {
     private companion object {
         const val ROWS = 60
         const val BODY = "body"
+        const val LONG_TITLE = "Title wide enough to wrap once"
     }
 }

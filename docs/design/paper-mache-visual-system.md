@@ -93,7 +93,7 @@ Paper made concrete, procedurally (per [ADR-0011](../adr/0011-procedural-paper-t
 | `popup` | reading panel, dialogs, sheets | larger offset |
 | `overlay-control` | elements over live manga | minimal — legibility first |
 
-A screen's header is part of the `page` level: Back, the title and the screen's one action, drawn straight on `paper` with no surface, shadow or line of its own. It stays at the top while the screen scrolls under it, and its title shrinks from `headlineLarge` to `titleLarge` and moves up once the screen leaves the top, without the header changing height. The header grows with the font size rather than clipping. It is `PaperScreen` in `ui/theme/PaperScreen.kt`, which Settings, its sub-screens and Recent use.
+A screen's header is part of the `page` level: Back, the title and the screen's one action, drawn straight on `paper` with no surface, shadow or line of its own. It stays at the top while the screen scrolls under it, and its title shrinks from `headlineLarge` to `titleLarge` and moves up once the screen leaves the top, while the header keeps the height it had at rest, two-line titles included. The header grows with the font size rather than clipping. It is `PaperScreen` in `ui/theme/PaperScreen.kt`, which Settings, its sub-screens and Recent use.
 
 ## Component states
 
