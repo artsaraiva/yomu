@@ -16,7 +16,10 @@ fun recentDays(translations: List<TranslationEntity>, zone: ZoneId): List<Recent
     translations.groupBy { Instant.ofEpochMilli(it.createdAt).atZone(zone).toLocalDate() }
         .map { (date, pages) -> RecentDay(date, pages) }
 
-/** A day's heading: Today or Yesterday as of [today], else its date in [locale]'s order, with the year only when it isn't [today]'s. */
+/**
+ * A day's heading: Today or Yesterday as of [today], else its date in [locale]'s order, with the year only when it isn't
+ * [today]'s.
+ */
 fun recentDayHeading(date: LocalDate, today: LocalDate, locale: Locale): String = when (date) {
     today -> "Today"
     today.minusDays(1) -> "Yesterday"
