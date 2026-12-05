@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.yomu.app.db.entities.TranslationEntity
 import com.yomu.app.ui.theme.*
 import kotlinx.coroutines.delay
 import java.time.Instant
@@ -59,8 +60,11 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
                     SectionLabel(recentDayHeading(day.date, today, Locale.getDefault()), Modifier.padding(start = 4.dp, top = 8.dp))
                 }
                 item(key = "pages ${day.date}") {
-                    // The heading already gives an earlier day's date, so its pages say only the time.
-                    RecentCard(day.pages, openRecent::open) { if (day.date == today) recentAgo(it.createdAt, now) else clockTime(it) }
+                    // The heading already gives an earlier day's date, so its pages say only the time. Only today's
+                    // card reads the clock, so the minute's tick leaves the other days' cards as they were.
+                    val time: (TranslationEntity) -> String =
+                        if (day.date == today) { page -> recentAgo(page.createdAt, now) } else ::clockTime
+                    RecentCard(day.pages, openRecent::open, time)
                 }
             }
         }
