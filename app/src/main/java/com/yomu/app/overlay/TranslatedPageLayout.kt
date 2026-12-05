@@ -30,6 +30,7 @@ internal open class TranslatedPageLayout(context: Context) : FrameLayout(context
             typing -> WindowInput.Keyboard
             else -> WindowInput.Back
         }
+
     var drawnBounds: List<OverlayBounds> = emptyList()
     var onGesture: (TranslatedPageGestures.Outcome) -> Unit = {}
 

@@ -25,13 +25,13 @@ internal class CloseOnBack(private val close: () -> Unit) {
         if (this.root === root) return
         release()
         this.root = root
-        callback?.follow(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) callback?.follow(root)
     }
 
     /** Leaves Back to the reading app again. */
     fun release() {
         val root = root ?: return
-        callback?.unfollow(root)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) callback?.unfollow(root)
         this.root = null
     }
 
