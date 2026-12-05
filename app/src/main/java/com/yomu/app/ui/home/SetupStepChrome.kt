@@ -32,7 +32,7 @@ import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.YomuTypography
 
 // How the setup stepper draws a step (#547): open in place, collapsed to one line once done, flat until its turn. The
-// open step's one accent action and its warnings live here too (#630).
+// open step's one accent action and its notices live here too (#630).
 
 /** The open step: its number, what it asks for, and its controls in [content]. */
 @Composable
@@ -60,8 +60,8 @@ internal fun ActiveStep(number: Int, title: String, caption: String, content: @C
  * accent. Only one step is open at a time and Start reading shows only once none is, so two never show together.
  */
 @Composable
-internal fun PrimaryStepAction(text: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
-    PaperAction(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), enabled, accented = true) {
+internal fun PrimaryStepAction(text: String, onClick: () -> Unit, icon: ImageVector? = null) {
+    PaperAction(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp), accented = true) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             icon?.let { Icon(it, contentDescription = null) }
             Text(text, style = PrimaryActionLabel, textAlign = TextAlign.Center)
@@ -72,19 +72,26 @@ internal fun PrimaryStepAction(text: String, onClick: () -> Unit, enabled: Boole
 /** The primary action's label. On-accent on the accent is 3.5:1 in day paper, which WCAG AA allows only for large text. */
 internal val PrimaryActionLabel: TextStyle = YomuTypography.titleLarge
 
-/** A caution that doesn't block the step, such as a big download on mobile data: a warning icon and edge in `warn`, never colour alone. */
+/** A caution that doesn't block the step, such as a big download on a metered connection, drawn in `warn`. */
 @Composable
-internal fun StepWarning(text: String) {
-    val warn = Color(LocalYomuColors.current.warn)
+internal fun StepWarning(text: String) = StepNotice(text, Color(LocalYomuColors.current.warn), "Warning")
+
+/** What stops the step, drawn in `error` above the step's action that gets past it. */
+@Composable
+internal fun StepError(text: String) = StepNotice(text, Color(LocalYomuColors.current.error), "Error")
+
+/** A notice with an icon TalkBack calls [spoken] and an edge, both in [tone], so it never rests on colour alone. The text stays ink. */
+@Composable
+private fun StepNotice(text: String, tone: Color, spoken: String) {
     Surface(
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(2.dp, warn)
+        contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(2.dp, tone)
     ) {
         Row(
             Modifier.padding(12.dp).semantics(mergeDescendants = true) {},
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Icon(Icons.Default.Warning, contentDescription = "Warning", tint = warn)
+            Icon(Icons.Default.Warning, contentDescription = spoken, tint = tone)
             Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         }
     }

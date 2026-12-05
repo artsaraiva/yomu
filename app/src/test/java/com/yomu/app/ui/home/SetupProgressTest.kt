@@ -166,11 +166,53 @@ class SetupProgressTest {
             model(translator.id, ModelType.LLM, ModelStatus.READY)
         ))
 
-        assertEquals("Reading kit, not downloaded", fresh.setupKit().announcement())
+        assertEquals("Reading kit, not downloaded, 1.02 GB", fresh.setupKit().announcement())
         assertEquals("Reading kit, downloading", early.setupKit().announcement())
         assertEquals(early.setupKit().announcement(), late.setupKit().announcement())
         assertEquals("Reading kit, downloaded", done.setupKit().announcement())
         assertEquals("Reading kit, download failed", fresh.copy(setupStarted = true, setupError = true).setupKit().announcement())
+    }
+
+    @Test
+    fun `the kit step asks for the download, then Continue once the kit is in`() {
+        val done = fresh.copy(models = listOf(
+            model(detector.id, ModelType.DETECTION, ModelStatus.READY),
+            model(reader.id, ModelType.OCR, ModelStatus.READY),
+            model(translator.id, ModelType.LLM, ModelStatus.READY)
+        ))
+
+        assertEquals(KitStage.Ready(downloaded = false), fresh.kitStage())
+        assertEquals(KitStage.Ready(downloaded = true), done.kitStage())
+    }
+
+    @Test
+    fun `the kit step asks for nothing while the download runs`() {
+        assertEquals(KitStage.Downloading, fresh.copy(setupStarted = true).kitStage())
+    }
+
+    @Test
+    fun `a failed download asks to try again`() {
+        assertEquals(KitStage.Failed, fresh.copy(setupStarted = true, setupError = true).kitStage())
+    }
+
+    @Test
+    fun `a translator too big for this phone asks for another, not a download that would be refused`() {
+        val state = fresh.copy(
+            chosenIds = fresh.chosenIds + (ModelType.LLM to huge.id),
+            fitBudget = eightGb.copy(totalMemBytes = 4L * 1024 * mb)
+        )
+
+        assertEquals(huge, (state.kitStage() as KitStage.TooBig).row.deliverable)
+    }
+
+    @Test
+    fun `a kit handed to a translator not set up yet asks for that translator's setup`() {
+        val state = fresh.copy(
+            models = listOf(model(detector.id, ModelType.DETECTION, ModelStatus.READY), model(reader.id, ModelType.OCR, ModelStatus.READY)),
+            translatorGroups = listOf(server), setupTranslatorId = server.translatorId
+        )
+
+        assertEquals(KitStage.SetUpTranslator(server), state.kitStage())
     }
 
     @Test

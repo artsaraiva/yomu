@@ -28,7 +28,6 @@ import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
-import com.yomu.app.ui.theme.PaperError
 
 internal const val KIT_TITLE = "Download the reading kit"
 internal const val KIT_CAPTION = "Finds the speech bubbles, reads the Japanese and translates it."
@@ -46,25 +45,23 @@ internal fun KitStep(
     onPickEntry: (PickerGroup, TranslatorPickerEntry) -> Unit
 ) {
     val kit = state.setupKit()
-    // The translator setup hands the pages to, until it takes them (#536).
-    val waitingOn = state.setupTranslatorGroup()?.takeIf { state.phoneTranslates && kit.downloaded }
     var contentsOpen by rememberSaveable { mutableStateOf(false) }
     ActiveStep(2, KIT_TITLE, KIT_CAPTION) {
         KitProgress(kit)
-        when {
-            state.setupError -> PaperError("Couldn't download. Check your connection and storage.", onDownload)
-            kit.running -> Unit
-            waitingOn != null -> TranslatorEntries(waitingOn, onPickEntry)
-            else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                kit.tooBig?.let {
-                    Text(
-                        "${it.deliverable.name} is too big for this phone. Change the translator under What's inside.",
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
+        when (val stage = state.kitStage()) {
+            KitStage.Downloading -> Unit
+            KitStage.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepError("Couldn't download. Check your connection and storage.")
+                PrimaryStepAction("Try again", onDownload)
+            }
+            is KitStage.SetUpTranslator -> TranslatorEntries(stage.group, onPickEntry)
+            is KitStage.TooBig, is KitStage.Ready -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (stage is KitStage.TooBig) StepError("${stage.row.deliverable.name} is too big for this phone.")
                 if (state.setupLowMemory) StepWarning("This phone has little memory. Yomu may close while translating.")
-                if (state.onMeteredNetwork && !kit.downloaded) StepWarning("You're on mobile data. Use Wi-Fi if your data plan has a limit.")
-                PrimaryStepAction(if (kit.downloaded) "Continue" else "Download", onDownload, enabled = kit.tooBig == null)
+                // Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
+                if (state.onMeteredNetwork && !kit.downloaded) StepWarning("This connection may have a data limit.")
+                if (stage is KitStage.TooBig) PrimaryStepAction("Change translator", onChangeTranslator)
+                else PrimaryStepAction(if (kit.downloaded) "Continue" else "Download", onDownload)
             }
         }
         Divider()
