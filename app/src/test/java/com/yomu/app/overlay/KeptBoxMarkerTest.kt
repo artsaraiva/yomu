@@ -23,10 +23,10 @@ import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.atLeastOnce
 import org.mockito.Mockito.clearInvocations
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
-import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -43,7 +43,9 @@ class KeptBoxMarkerTest {
     private val app = RuntimeEnvironment.getApplication()
     private val windowManager = mock(WindowManager::class.java)
     private var letGo = 0
-    private val marker = KeptBoxMarker(app, windowManager) { letGo++ }
+    private var statusBar = 0
+    private val keepOnTop = mock(Runnable::class.java)
+    private val marker = KeptBoxMarker(app, windowManager, statusBarHeight = { statusBar }, keepOnTop = { keepOnTop.run() }) { letGo++ }
     private val box = OverlayBounds(300f, 800f, 700f, 1200f)
 
     /** A window the marker added, with the layout it was given. */
@@ -155,8 +157,9 @@ class KeptBoxMarkerTest {
         assertTrue(handle.view.isClickable)
     }
 
+    /** No part of its square of touch lies over the box, so a tap there still reaches the manga app or a drawn bubble. */
     @Test
-    fun `the remove handle sits up and to the right of the box, and is drawn there`() {
+    fun `the remove handle sits above the box's top-right corner, its whole target outside the box, and is drawn there`() {
         val windows = shown()
         val handle = windows.second
         val screen = windows.onScreen()
@@ -164,6 +167,7 @@ class KeptBoxMarkerTest {
         val centreY = handle.params.y + handle.params.height / 2
 
         assertTrue(centreX > box.right && centreY < box.top)
+        assertTrue(handle.params.y + handle.params.height <= box.top)
         assertNotEquals(Color.TRANSPARENT, screen.getPixel(centreX, centreY))
     }
 
@@ -199,6 +203,20 @@ class KeptBoxMarkerTest {
 
         assertTrue(handle.y >= 100)
         assertTrue(handle.y + handle.height / 2 > 600)
+    }
+
+    /** Before Android 11 only the service reads the status bar's height; a box with room above it but not above the bar takes the handle below it. */
+    @Test
+    fun `before Android 11 too, the status bar's height keeps the handle off it`() {
+        statusBar = 100
+
+        marker.show(OverlayBounds(300f, 200f, 600f, 600f))
+        val params = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)
+        verify(windowManager, times(2)).addView(any(View::class.java), params.capture())
+        val handle = params.allValues.single { it.width != WindowManager.LayoutParams.MATCH_PARENT }
+
+        assertTrue("handle at y ${handle.y}, under the status bar", handle.y >= 100)
+        assertTrue(handle.y >= 600)
     }
 
     /**
@@ -239,20 +257,43 @@ class KeptBoxMarkerTest {
         assertEquals(drawn, marker.drawnBounds())
     }
 
-    /** A drawn page takes touches and is added after the marker, so the handle must come back above it to be tapped. */
+    /** Windows stack in the order they are added; the floating button must stay above the handle for every gesture (#609). */
     @Test
-    fun `brought to the front, the handle goes above the windows added since, and nothing happens with no box`() {
-        val (_, handle) = shown()
-        clearInvocations(windowManager)
+    fun `once its windows are added, the windows that stay on top go back above them`() {
+        marker.show(box)
 
-        marker.bringToFront()
+        val order = inOrder(windowManager, keepOnTop)
+        order.verify(windowManager, times(2)).addView(any(View::class.java), any(WindowManager.LayoutParams::class.java))
+        order.verify(keepOnTop).run()
+    }
 
-        verify(windowManager).removeViewImmediate(handle.view)
-        verify(windowManager).addView(handle.view, handle.params)
-        marker.remove()
-        clearInvocations(windowManager)
-        marker.bringToFront()
-        verifyNoInteractions(windowManager)
+    /**
+     * The reading panel's layer that takes every tap beside it lies below the handle, added later, so a tap on the handle
+     * would let the box go behind the open panel. While the panel is open only the handle goes; the frame still shows.
+     */
+    @Test
+    fun `while it offers no remove, the handle alone leaves the screen`() {
+        val (frame, handle) = shown()
+
+        marker.offersRemove = false
+        assertEquals(View.VISIBLE, frame.view.visibility)
+        assertEquals(View.GONE, handle.view.visibility)
+        marker.offersRemove = true
+
+        assertEquals(View.VISIBLE, handle.view.visibility)
+    }
+
+    @Test
+    fun `offering no remove holds for a box marked meanwhile, and through an edit`() {
+        marker.offersRemove = false
+        val (frame, handle) = shown()
+        assertEquals(View.GONE, handle.view.visibility)
+
+        marker.hide()
+        marker.reveal()
+
+        assertEquals(View.VISIBLE, frame.view.visibility)
+        assertEquals(View.GONE, handle.view.visibility)
     }
 
     @Test

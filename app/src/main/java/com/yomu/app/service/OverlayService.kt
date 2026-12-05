@@ -210,7 +210,9 @@ class OverlayService : Service() {
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)
         regionBoxLayer = RegionBoxLayer(this, pageWindows)
-        keptBoxMarker = KeptBoxMarker(this, pageWindows, onRemove = ::letGoOfKeptBox)
+        keptBoxMarker = KeptBoxMarker(
+            this, pageWindows, statusBarHeight = ::statusBarHeight, keepOnTop = floatingButtonOverlay::bringToFront, onRemove = ::letGoOfKeptBox
+        )
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         createNotificationChannel()
         val detectionFiles = modelManager.modelFiles(readingSelection.selected(ModelType.DETECTION))
@@ -507,8 +509,15 @@ class OverlayService : Service() {
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
-            blockTouchesBelow = floatingButtonOverlay::blockTouchesBelow,
-            unblockTouchesBelow = floatingButtonOverlay::unblockTouchesBelow
+            // The layer that takes each tap beside the panel lies below a kept box's "×", so the "×" goes while it is up (#627).
+            blockTouchesBelow = { onRelease ->
+                keptBoxMarker.offersRemove = false
+                floatingButtonOverlay.blockTouchesBelow(onRelease)
+            },
+            unblockTouchesBelow = {
+                floatingButtonOverlay.unblockTouchesBelow()
+                keptBoxMarker.offersRemove = true
+            }
         ).also { readingPanel = it }
         // The app can change any of these while the service runs, so re-read them on every long-press.
         panel.updateFontSizeScale(
@@ -993,9 +1002,8 @@ class OverlayService : Service() {
             translationRenderOverlay.remove()
         } else {
             translationRenderOverlay.show(page.typesetBubbles, page.pageWidth, page.pageHeight, page.translationResult.targetLanguage)
-            // The page's window takes touches and was added above the button, which must still get its gestures (#609),
-            // and above a kept box's "×", which must still let the box go in one tap (#627).
-            keptBoxMarker.bringToFront()
+            // The page's window takes touches and was added above the button, which must still get its gestures (#609).
+            // A kept box's "×" stays below it, so a tap on a bubble or a card is the page's wherever it lands (#627).
             floatingButtonOverlay.bringToFront()
         }
         statusOverlay.remove()

@@ -6,14 +6,14 @@ import kotlin.math.hypot
 
 /**
  * Where the kept box's "×" goes (#627), on a 1080 × 2400 screen at 3 px a dp whose bars take 100 px at the top and 60
- * at the bottom: a 14 dp disc kept 3 dp clear of the box, in a 48 dp square of touch.
+ * at the bottom: a 48 dp square of touch round a 14 dp disc, which must stay 3 dp clear of the box.
  */
 class KeptBoxRemovePlacementTest {
     private val safe = OverlayBounds(0f, 100f, 1080f, 2340f)
     private val radius = 42f
     private val gap = 9f
 
-    private fun place(box: OverlayBounds) = removeHandleSquare(box, safe, radius, gap, halfTarget = 72f)
+    private fun place(box: OverlayBounds) = removeHandleSquare(box, safe, halfTarget = 72f)
 
     private fun OverlayBounds.centreX() = (left + right) / 2
     private fun OverlayBounds.centreY() = (top + bottom) / 2
@@ -23,6 +23,12 @@ class KeptBoxRemovePlacementTest {
         val dx = maxOf(box.left - handle.centreX(), 0f, handle.centreX() - box.right)
         val dy = maxOf(box.top - handle.centreY(), 0f, handle.centreY() - box.bottom)
         assertTrue("disc at (${handle.centreX()}, ${handle.centreY()}) is within the gap of $box", hypot(dx, dy) >= radius + gap - 0.01f)
+    }
+
+    /** No part of the square of touch lies over the box, so every tap inside the box reaches what is drawn there. */
+    private fun assertOutsideOf(box: OverlayBounds, handle: OverlayBounds) {
+        val apart = handle.left >= box.right || handle.right <= box.left || handle.top >= box.bottom || handle.bottom <= box.top
+        assertTrue("$handle reaches into $box", apart)
     }
 
     /** The whole square of touch is where a finger can reach it, off the bars. */
@@ -42,6 +48,7 @@ class KeptBoxRemovePlacementTest {
 
         assertTrue(handle.centreX() > box.right && handle.centreY() < box.top)
         assertClearOf(box, handle)
+        assertOutsideOf(box, handle)
         assertOnSafeArea(handle)
         assertTargetSize(handle)
     }
@@ -54,6 +61,7 @@ class KeptBoxRemovePlacementTest {
 
         assertTrue(handle.centreY() < box.top && handle.centreX() > box.centreX())
         assertClearOf(box, handle)
+        assertOutsideOf(box, handle)
         assertOnSafeArea(handle)
     }
 
@@ -65,6 +73,7 @@ class KeptBoxRemovePlacementTest {
 
         assertTrue(handle.centreY() > box.bottom)
         assertClearOf(box, handle)
+        assertOutsideOf(box, handle)
         assertOnSafeArea(handle)
     }
 
@@ -76,6 +85,7 @@ class KeptBoxRemovePlacementTest {
 
         assertTrue(handle.centreX() < box.left && handle.centreY() < box.centreY())
         assertClearOf(box, handle)
+        assertOutsideOf(box, handle)
         assertOnSafeArea(handle)
     }
 
@@ -87,6 +97,7 @@ class KeptBoxRemovePlacementTest {
 
         assertTrue(handle.centreX() > box.right)
         assertClearOf(box, handle)
+        assertOutsideOf(box, handle)
         assertOnSafeArea(handle)
     }
 

@@ -20,47 +20,69 @@ import kotlin.math.roundToInt
  * [onRemove]. The capture records every overlay, so both sit outside the box, where neither detection nor OCR reads.
  * The frame's window takes no touches and stays translucent enough that Android 12+ passes each tap and swipe on the
  * page through it to the manga app; the "×" has a small window of its own, the one part that keeps a touch.
+ *
+ * Windows stack in the order they are added. Nothing lifts the "×" again, so a page drawn later lies above it and takes
+ * every tap on it, the "×" included, as a tap beside the page's bubbles; once the page is gone, the "×" takes the next.
  */
-class KeptBoxMarker(private val context: Context, private val windowManager: WindowManager, private val onRemove: () -> Unit) {
+class KeptBoxMarker(
+    private val context: Context,
+    private val windowManager: WindowManager,
+    /** The status bar's height in pixels, which the "×" keeps off before Android 11, where only the service reads it. */
+    private val statusBarHeight: () -> Int,
+    /** Puts back above the marker's windows, once they are added, the ones that must stay on top: the floating button (#609). */
+    private val keepOnTop: () -> Unit,
+    private val onRemove: () -> Unit
+) {
     private val density = context.resources.displayMetrics.density
     private var frame: View? = null
     private var handle: View? = null
-    private var handleParams: WindowManager.LayoutParams? = null
     private var drawn: List<OverlayBounds> = emptyList()
+    private var hidden = false
 
-    /** Marks [box], in screen pixels, in place of any box marked before. */
+    /**
+     * False while the "×" must stay off the screen though the frame shows, as while the reading panel is open: the layer
+     * that takes every tap beside the panel lies below the "×", which would let the box go behind the panel. It holds for
+     * every box marked until it is set again.
+     */
+    var offersRemove = true
+        set(value) {
+            field = value
+            showWhatIsDue()
+        }
+
+    /** Marks [box], in screen pixels, in place of any box marked before, and shows it even if the one before was hidden. */
     fun show(box: OverlayBounds) {
         remove()
-        val frameView = KeptBoxFrameView(context, box)
-        windowManager.addView(frameView, frameParams())
-        frame = frameView
+        hidden = false
         val radius = HANDLE_RADIUS_DP * density
-        val square = removeHandleSquare(box, safeArea(), radius, GAP_DP * density, halfTarget = TARGET_DP / 2 * density)
+        val square = removeHandleSquare(box, safeArea(), halfTarget = TARGET_DP / 2 * density)
         val params = handleParams(square)
+        val frameView = KeptBoxFrameView(context, box)
         val handleView = KeptBoxRemoveHandle(context, radius, onRemove)
-        windowManager.addView(handleView, params)
+        frame = frameView
         handle = handleView
-        handleParams = params
+        showWhatIsDue()
+        windowManager.addView(frameView, frameParams())
+        windowManager.addView(handleView, params)
         drawn = frameBounds(box) + discBounds(params)
+        keepOnTop()
     }
 
     /** Takes the frame and the "×" off the screen, keeping their place, until [reveal]; nothing while no box is marked. */
     fun hide() {
-        listOfNotNull(frame, handle).forEach { it.visibility = View.GONE }
+        hidden = true
+        showWhatIsDue()
     }
 
     /** Brings back what [hide] took off the screen. */
     fun reveal() {
-        listOfNotNull(frame, handle).forEach { it.visibility = View.VISIBLE }
+        hidden = false
+        showWhatIsDue()
     }
 
-    /** Puts the "×" back above the windows added since, such as a drawn page, which takes touches and would take its taps. */
-    fun bringToFront() {
-        val view = handle ?: return
-        val params = handleParams ?: return
-        // Immediate, so the window is gone before it is added again; both land in one frame.
-        windowManager.removeViewImmediate(view)
-        windowManager.addView(view, params)
+    private fun showWhatIsDue() {
+        frame?.visibility = if (hidden) View.GONE else View.VISIBLE
+        handle?.visibility = if (hidden || !offersRemove) View.GONE else View.VISIBLE
     }
 
     /** Repaints the frame and the "×" in the day or night paper now chosen. */
@@ -74,7 +96,6 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
         handle?.let { windowManager.removeView(it) }
         frame = null
         handle = null
-        handleParams = null
         drawn = emptyList()
     }
 
@@ -115,9 +136,9 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
                 (screen.right - bars.right).toFloat(), (screen.bottom - bars.bottom).toFloat()
             )
         }
-        // Before Android 11 an overlay window stops short of a visible navigation bar; nothing public sizes the status bar.
+        // Before Android 11 an overlay window stops short of a visible navigation bar, but not of the status bar.
         val metrics = context.resources.displayMetrics
-        return OverlayBounds(0f, 0f, metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat())
+        return OverlayBounds(0f, statusBarHeight().toFloat(), metrics.widthPixels.toFloat(), metrics.heightPixels.toFloat())
     }
 
     private fun frameParams() = WindowManager.LayoutParams(
@@ -168,7 +189,10 @@ class KeptBoxMarker(private val context: Context, private val windowManager: Win
         /** From the box to the frame's outer edge: the gap, a line, the paper and a line. */
         const val FRAME_DP = GAP_DP + LINE_DP + PAPER_DP + LINE_DP
         const val HANDLE_RADIUS_DP = 14f
-        /** The "×"'s square of touch, 48 dp a side whatever the size of the disc. */
+        /**
+         * The "×"'s square of touch, 48 dp a side whatever the size of the disc. It never reaches into the box, so the
+         * disc, centred 10 dp in from the square's edges, stays clear of the box by more than the gap.
+         */
         const val TARGET_DP = 48f
     }
 }
