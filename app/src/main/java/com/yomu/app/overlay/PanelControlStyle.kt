@@ -47,7 +47,7 @@ internal fun Button.paintAsPanelButton(colors: YomuColors) {
     setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink)))
     val flat = context.paperBackground(colors).apply {
         setColor(Color.TRANSPARENT)
-        setStroke((resources.displayMetrics.density).toInt().coerceAtLeast(1), colors.edge)
+        setStroke(resources.displayMetrics.density.toInt().coerceAtLeast(1), colors.edge)
     }
     background = StateListDrawable().apply {
         addState(intArrayOf(-android.R.attr.state_enabled), flat)
