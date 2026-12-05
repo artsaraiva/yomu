@@ -4,6 +4,8 @@ import com.yomu.app.db.HistoryDao
 import com.yomu.app.db.TranslationSessionDao
 import com.yomu.app.db.entities.TranslationEntity
 import com.yomu.app.db.entities.TranslationSessionEntity
+import com.yomu.app.ui.home.sameRegion
+import com.yomu.app.ui.home.sameRegionBubbleCounts
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -37,7 +39,8 @@ class SessionManager @Inject constructor(
     /**
      * Saves a finished page to Recent, in the reading session for [sourceApp], opening one if none is active.
      * The one place that decides whether a page is saved (#454): while Save pages to Recent is off, it writes
-     * nothing, neither page nor session, and leaves the pages already saved as they are.
+     * nothing, neither page nor session, and leaves the pages already saved as they are. A page of a region saved
+     * before takes the place of its earlier pages, so Recent keeps one page per region, its latest (#628).
      */
     suspend fun savePage(
         sourceApp: String,
@@ -59,7 +62,10 @@ class SessionManager @Inject constructor(
             bubbleCount = bubbleCount,
             translationTimeMs = translationTimeMs
         )
-        historyDao.insertTranslation(entity)
+        val counts = sameRegionBubbleCounts(bubbleCount)
+        val replaced = historyDao.getTranslationsWithBubbleCounts(counts.first, counts.last)
+            .filter { sameRegion(it.translatedText, translatedText) }
+        historyDao.replaceTranslations(replaced.map { it.id }, entity)
         sessionDao.updateSessionTimestamp(sessionId, System.currentTimeMillis())
         sessionDao.incrementBubbleCount(sessionId, bubbleCount)
     }

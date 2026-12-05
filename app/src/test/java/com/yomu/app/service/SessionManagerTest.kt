@@ -74,6 +74,42 @@ class SessionManagerTest {
         assertEquals(savedSessions, sessions.rows)
     }
 
+    @Test
+    fun `translating the same region again leaves one page, with the latest translation`() = runTest {
+        finishPage("[0] こんにちは → Hello\n[1] またね → See you", bubbles = 2)
+        finishPage("[4] こんにちは → Hi there\n[5] またね → Later", bubbles = 2)
+
+        assertEquals(listOf("[4] こんにちは → Hi there\n[5] またね → Later"), recent.rows.map { it.translatedText })
+    }
+
+    @Test
+    fun `a region read again with a bubble missing still replaces its earlier page`() = runTest {
+        finishPage("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] お → O", bubbles = 5)
+        finishPage("[0] あ → Ah\n[1] い → Eh\n[2] う → Oo\n[3] え → Hey", bubbles = 4)
+
+        assertEquals(listOf("[0] あ → Ah\n[1] い → Eh\n[2] う → Oo\n[3] え → Hey"), recent.rows.map { it.translatedText })
+    }
+
+    @Test
+    fun `a region that reads different Japanese is kept beside the first`() = runTest {
+        finishPage("[0] こんにちは → Hello", bubbles = 1)
+        finishPage("[0] こんばんは → Good evening", bubbles = 1)
+        finishPage("[0] こんにちは → Hello\n[1] またね → See you", bubbles = 2)
+
+        assertEquals(3, recent.rows.size)
+    }
+
+    @Test
+    fun `with saving off, translating a region again leaves its saved page as it was`() = runTest {
+        finishPage("[0] こんにちは → Hello", bubbles = 1)
+        val saved = recent.rows.toList()
+
+        saveToRecent.save(false)
+        finishPage("[0] こんにちは → Hi there", bubbles = 1)
+
+        assertEquals(saved, recent.rows)
+    }
+
     private suspend fun finishPage(text: String, bubbles: Int) = manager.savePage(
         sourceApp = "manual",
         sourceImagePath = "",
@@ -115,19 +151,25 @@ private class FakeSessionDao : TranslationSessionDao {
 /** Keeps Recent's pages in a list. */
 private class FakeHistoryDao : HistoryDao {
     val rows = mutableListOf<TranslationEntity>()
+    private var lastId = 0L
 
     override fun getAllTranslations(): Flow<List<TranslationEntity>> = flowOf(rows.sortedByDescending { it.createdAt })
 
     override suspend fun getTranslationById(id: Long) = rows.firstOrNull { it.id == id }
 
+    override suspend fun getTranslationsWithBubbleCounts(fewest: Int, most: Int) = rows.filter { it.bubbleCount in fewest..most }
+
     override suspend fun insertTranslation(translation: TranslationEntity): Long {
-        val id = rows.size + 1L
-        rows += translation.copy(id = id)
-        return id
+        rows += translation.copy(id = ++lastId)
+        return lastId
     }
 
     override suspend fun deleteTranslation(translation: TranslationEntity) {
         rows.removeAll { it.id == translation.id }
+    }
+
+    override suspend fun deleteTranslations(ids: List<Long>) {
+        rows.removeAll { it.id in ids }
     }
 
     override suspend fun clearHistory() = rows.clear()

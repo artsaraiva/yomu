@@ -11,12 +11,25 @@ interface HistoryDao {
     
     @Query("SELECT * FROM translations WHERE id = :id")
     suspend fun getTranslationById(id: Long): TranslationEntity?
+
+    @Query("SELECT * FROM translations WHERE bubbleCount BETWEEN :fewest AND :most")
+    suspend fun getTranslationsWithBubbleCounts(fewest: Int, most: Int): List<TranslationEntity>
     
     @Insert
     suspend fun insertTranslation(translation: TranslationEntity): Long
     
     @Delete
     suspend fun deleteTranslation(translation: TranslationEntity)
+
+    @Query("DELETE FROM translations WHERE id IN (:ids)")
+    suspend fun deleteTranslations(ids: List<Long>)
+
+    /** Saves [translation] in place of the pages [replacedIds] names, in one transaction, so a failure keeps them. */
+    @Transaction
+    suspend fun replaceTranslations(replacedIds: List<Long>, translation: TranslationEntity): Long {
+        deleteTranslations(replacedIds)
+        return insertTranslation(translation)
+    }
     
     @Query("DELETE FROM translations")
     suspend fun clearHistory()
