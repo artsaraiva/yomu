@@ -33,8 +33,8 @@ private const val SHRINK_MS = 200
  * A chrome screen whose header stays put while [body] scrolls under it (#629): Back when [onBack] is given, the
  * screen's [title], and its [action], such as Recent's Clear, so a long screen keeps its way out and its action in
  * reach. [scroll] is the state [body] scrolls with; once it leaves the top, the title shrinks from a headline to a
- * title. The header has no surface, shadow or line of its own: it is drawn on the screen's paper, and the body is cut
- * off where it starts. A line the width of the column would close the top of a card cut there.
+ * title. The header has no surface, shadow or line of its own: it is drawn on the screen's paper and the body is cut
+ * off under it, since a line as wide as the column would read as the top edge of a card cut there.
  */
 @Composable
 fun PaperScreen(
