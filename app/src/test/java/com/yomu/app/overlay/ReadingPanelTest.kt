@@ -422,6 +422,23 @@ class ReadingPanelTest {
         assertTrue(checkNotNull(content.withText("Translate again")).isInside(body))
     }
 
+    /** In a window shorter than the panel, the exits keep their own height and the rows above scroll in what is left. */
+    @Test
+    fun inAShortWindowThePinnedPartKeepsItsHeightAndTheRowsAboveGetTheRest() {
+        val content = shownContent() as ViewGroup
+        val body = content.descendants().filterIsInstance<ScrollView>().single()
+        val pinned = content.getChildAt(content.childCount - 1)
+        val width = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+        content.measure(width, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val pinnedHeight = pinned.measuredHeight
+        val window = pinnedHeight + body.measuredHeight / 2
+
+        content.measure(width, View.MeasureSpec.makeMeasureSpec(window, View.MeasureSpec.EXACTLY))
+
+        assertEquals(pinnedHeight, pinned.measuredHeight)
+        assertEquals(window - pinnedHeight, body.measuredHeight)
+    }
+
     /** The rows that tune every page wait behind one row, which keeps the panel short enough to open uncut (#625). */
     @Test
     fun theTuningRowsWaitBehindMoreSettingsWhichSaysWhetherTheyAreShown() {
