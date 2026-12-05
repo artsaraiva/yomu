@@ -3,13 +3,17 @@ package com.yomu.app.overlay
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.BalloonShape
 import com.yomu.pipeline.typesetting.TypesetBubble
@@ -27,8 +31,11 @@ import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -107,14 +114,61 @@ class TranslationRenderOverlayTest {
         val windowManager = mock(WindowManager::class.java)
         val page = finishedPage(windowManager)
         tap(page, 60f, 40f)
-        assertFalse(focusable(page, windowManager))
+        assertFalse(takesKeyboard(page, windowManager))
 
         clickLabelled(page, "Add a name from this bubble")
-        assertTrue(focusable(page, windowManager))
+        assertTrue(takesKeyboard(page, windowManager))
 
         views(page).filterIsInstance<EditText>()[1].setText("Luffy")
         clickLabelled(page, "Save")
         assertEquals(listOf("OCR" to "Luffy"), saved)
+        assertFalse(takesKeyboard(page, windowManager))
+    }
+
+    /** Typing ends with the card still open and its window still focused, which alone would leave the keyboard up. */
+    @Test
+    fun `saving a name puts the keyboard away while the card stays open`() {
+        val windowManager = mock(WindowManager::class.java)
+        val page = finishedPage(windowManager)
+        tap(page, 60f, 40f)
+        clickLabelled(page, "Add a name from this bubble")
+        val field = views(page).filterIsInstance<EditText>()[1]
+        val keyboard = RuntimeEnvironment.getApplication().getSystemService(InputMethodManager::class.java)
+        keyboard.showSoftInput(field, 0)
+        field.setText("Luffy")
+
+        clickLabelled(page, "Save")
+
+        assertFalse(shadowOf(keyboard).isSoftInputVisible)
+        assertTrue(focusable(page, windowManager))
+    }
+
+    /** Only the window holding input focus is offered Back, under gesture and three-button navigation alike (#626). */
+    @Test
+    fun `an open card takes back from the reading app until back closes it`() {
+        val windowManager = mock(WindowManager::class.java)
+        val page = finishedPage(windowManager)
+        assertFalse(focusable(page, windowManager))
+
+        tap(page, 60f, 40f)
+        assertTrue(focusable(page, windowManager))
+        page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+        page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+
+        assertEquals(0, page.childCount)
+        assertFalse(focusable(page, windowManager))
+        assertFalse(page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+    }
+
+    @Test
+    fun `a card closed from its own close button gives back to the reading app`() {
+        val windowManager = mock(WindowManager::class.java)
+        val page = finishedPage(windowManager)
+        tap(page, 60f, 40f)
+
+        views(page).first { it.contentDescription == "Close" }.performClick()
+
+        assertEquals(0, page.childCount)
         assertFalse(focusable(page, windowManager))
     }
 
@@ -130,6 +184,43 @@ class TranslationRenderOverlayTest {
 
         assertEquals(0, page.childCount)
         assertFalse(focusable(page, windowManager))
+    }
+
+    /**
+     * Auto mode, a new translation or a resize can take the page down between a back gesture and its callback, which
+     * the platform posts without checking it is still registered. Closing the card then would lay out a removed window.
+     */
+    @Test
+    @Config(sdk = [34])
+    fun `a back gesture that lands after the page is taken down does nothing`() {
+        val app = RuntimeEnvironment.getApplication()
+        // Predictive back on, as targetSdk 36 has it on Android 16, so Back goes to the window's callback.
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            app.applicationInfo, "setEnableOnBackInvokedCallback", ClassParameter.from(Boolean::class.javaPrimitiveType, true)
+        )
+        val real = app.getSystemService(WindowManager::class.java)
+        var added: View? = null
+        val windows = object : WindowManager by real {
+            override fun addView(view: View, params: ViewGroup.LayoutParams) = real.addView(view, params).also { added = view }
+        }
+        // Through the windows the service gives the page, which pass a layout on to the real window manager.
+        val overlay = TranslationRenderOverlay(app, HideableWindows(windows), { _, _ -> true }) { null }
+        overlay.show(listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH)
+        val page = checkNotNull(added) as ViewGroup
+        shadowOf(Looper.getMainLooper()).idle()
+        page.measure(View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY))
+        page.layout(0, 0, 120, 80)
+        pixelAt(page, 0, 0)
+        tap(page, 60f, 40f)
+        shadowOf(Looper.getMainLooper()).idle()
+        val dispatcher: OnBackInvokedDispatcher = checkNotNull(page.findOnBackInvokedDispatcher())
+        val posted: OnBackInvokedCallback = checkNotNull(ReflectionHelpers.callInstanceMethod(dispatcher, "getTopCallback"))
+
+        overlay.dismissPage()
+        shadowOf(Looper.getMainLooper()).idle()
+        posted.onBackInvoked()
+
+        assertFalse(overlay.isShowing)
     }
 
     /** A drawn Spanish page of one bubble, laid out at the size it was captured. */
@@ -207,12 +298,18 @@ class TranslationRenderOverlayTest {
         }
     }
 
-    /** Whether the window's latest layout params let it take input focus. */
-    private fun focusable(page: View, windowManager: WindowManager): Boolean {
+    /** Whether the window's latest layout params let it take input focus, and with it system Back. */
+    private fun focusable(page: View, windowManager: WindowManager): Boolean =
+        latestFlags(page, windowManager)?.let { it and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0 } ?: false
+
+    /** Whether the window's latest layout params let it take the keyboard. */
+    private fun takesKeyboard(page: View, windowManager: WindowManager): Boolean =
+        latestFlags(page, windowManager)?.let(WindowManager.LayoutParams::mayUseInputMethod) ?: false
+
+    private fun latestFlags(page: View, windowManager: WindowManager): Int? {
         val params = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)
         verify(windowManager, atLeast(0)).updateViewLayout(eq(page), params.capture())
-        val latest = params.allValues.lastOrNull() ?: return false
-        return latest.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE == 0
+        return params.allValues.lastOrNull()?.flags
     }
 
     private fun tap(page: View, x: Float, y: Float) {

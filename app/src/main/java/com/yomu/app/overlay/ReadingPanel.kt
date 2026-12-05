@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
@@ -19,8 +20,8 @@ import com.yomu.core.Constants
  * The panel a long-press on the floating button opens (#551). It docks where [readingPanelFrame] puts it, so the page stays
  * visible, and runs top to bottom by how often a reader needs each row: act on this page, then the rows that tune every
  * page, folded behind "More settings". Auto mode and the exits sit below those in a part that never scrolls, so a reader
- * holding the phone in one hand reaches them as soon as the panel opens (#625). Nothing in it is drawn in the accent, which
- * belongs to the floating button.
+ * holding the phone in one hand reaches them as soon as the panel opens (#625). System Back closes it (#626). Nothing in it
+ * is drawn in the accent, which belongs to the floating button.
  */
 class ReadingPanel(
     private val context: Context,
@@ -49,6 +50,7 @@ class ReadingPanel(
     private var buttonX = 0
     private val views = PanelViews(context)
     private val exits = PanelExits(views, onOpenApp = { remove(); onOpenAppRequested() }, onStop = onStopRequested)
+    private val back = CloseOnBack(::remove)
     /** Each button that is enabled only while its rule holds, such as the last page's actions once a page exists. */
     private val enabledWhen = mutableMapOf<Button, () -> Boolean>()
     private var fontSizeLabel: TextView? = null
@@ -57,14 +59,16 @@ class ReadingPanel(
     private var fontSizeScale = Constants.DEFAULT_FONT_SIZE_SCALE
     private val density = context.resources.displayMetrics.density
 
-    /** True while the panel is open; it closes itself from its ✕, an outside tap or "Open Yomu". */
+    /** True while the panel is open; it closes itself from its ✕, an outside tap, system Back or "Open Yomu". */
     val isShowing: Boolean get() = panelView != null
 
     /** Opens the panel; [buttonX] is the floating button's left edge, which picks the side in landscape. */
     fun show(buttonX: Int) {
         if (panelView != null) return
         this.buttonX = buttonX
-        val content = LinearLayout(context).apply {
+        val content = object : LinearLayout(context) {
+            override fun dispatchKeyEvent(event: KeyEvent): Boolean = back.onKey(event) || super.dispatchKeyEvent(event)
+        }.apply {
             orientation = LinearLayout.VERTICAL
             background = context.paperBackground()
             elevation = density
@@ -76,25 +80,27 @@ class ReadingPanel(
         }
         val frame = frameFor(content)
         val params = WindowManager.LayoutParams(
-            frame.width, frame.height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT
+            frame.width, frame.height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, 0, PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
             x = frame.x
             y = frame.y
+            // Open as long as its window is up, so the window takes Back from the reading app until it is removed.
+            take(WindowInput.Back)
         }
         panelView = content
         this.params = params
         updateAppearance()
         blockTouchesBelow(::remove)
         windowManager.addView(content, params)
+        back.take(content)
         content.alpha = 0f
         if (ValueAnimator.areAnimatorsEnabled()) content.translationY = views.dp(16).toFloat()
         content.animate().alpha(1f).translationY(0f).setDuration(180).start()
     }
 
     fun remove() {
+        back.release()
         panelView?.let {
             it.animate().cancel()
             if (it.isAttachedToWindow) windowManager.removeView(it)

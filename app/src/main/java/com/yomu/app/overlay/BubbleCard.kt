@@ -51,11 +51,12 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
         ).apply { setMargins(margin, margin, margin, margin) }
         lateinit var texts: View
         fun show(content: View, typing: Boolean) {
+            // Before the swap, so the keyboard can be put away while the field it serves is still on the card.
+            host.setTyping(typing)
             removeAllViews()
             addView(content)
             // Before Android 11 an overlay window cannot be fitted above the keyboard, so the fields go to the top, clear of it.
             layoutParams = dock(atTop || typing && Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
-            host.setTyping(typing)
             if (typing) content.requestFocus()
         }
         texts = bubbleTexts(context, bubble, language.promptName, host.close) {

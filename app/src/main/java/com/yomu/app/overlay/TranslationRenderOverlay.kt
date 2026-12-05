@@ -83,10 +83,12 @@ class TranslationRenderOverlay(
                     TranslatedPageGestures.Outcome.None -> Unit
                     TranslatedPageGestures.Outcome.DismissPage -> performClick()
                     TranslatedPageGestures.Outcome.CloseCard -> {
-                        card?.let(::removeView)
+                        val closed = card
                         card = null
                         typing = false
-                        windowManager.setTyping(this, params, typing = false)
+                        // While the card is still up, so a keyboard serving one of its fields is put away with it.
+                        windowManager.setInput(this, params, input)
+                        closed?.let(::removeView)
                     }
                     is TranslatedPageGestures.Outcome.OpenCard -> {
                         val tapped = drawnBounds[outcome.bubbleIndex]
@@ -96,11 +98,12 @@ class TranslationRenderOverlay(
                             saveName = saveName,
                             setTyping = {
                                 typing = it
-                                windowManager.setTyping(this, params, it)
+                                windowManager.setInput(this, params, input)
                             },
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) }
                         )
                         card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host).also(::addView)
+                        windowManager.setInput(this, params, input)
                     }
                 }
             }

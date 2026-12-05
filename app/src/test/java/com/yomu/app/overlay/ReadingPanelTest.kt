@@ -2,6 +2,7 @@ package com.yomu.app.overlay
 
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -94,6 +95,31 @@ class ReadingPanelTest {
 
         panel.show(0)
         verify(windowManager, times(2)).addView(any(View::class.java), any(WindowManager.LayoutParams::class.java))
+    }
+
+    /** Only the window holding input focus is offered Back, so the open panel takes focus, but never the keyboard (#626). */
+    @Test
+    fun `the open panel takes back from the reading app but leaves it the keyboard and the touches beside it`() {
+        panel.show(0)
+        val params = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)
+        verify(windowManager).addView(any(View::class.java), params.capture())
+        val flags = params.value.flags
+
+        assertEquals(0, flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        assertFalse(WindowManager.LayoutParams.mayUseInputMethod(flags))
+        assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0)
+    }
+
+    @Test
+    fun `back closes the panel and unblocks touches`() {
+        val content = shownContent()
+
+        assertTrue(content.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        assertTrue(panel.isShowing)
+        assertTrue(content.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+
+        assertFalse(panel.isShowing)
+        assertEquals(1, unblocks)
     }
 
     private fun shownContent(): View {
