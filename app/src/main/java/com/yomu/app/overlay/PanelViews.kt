@@ -53,9 +53,10 @@ internal class PanelViews(private val context: Context) {
 
     /**
      * A row labelled [label] that folds [content] away and unfolds it, with a chevron that points the way it will go. It
-     * starts folded, and a screen reader hears it as a button, expanded or collapsed.
+     * starts folded, and a screen reader hears it as a button, expanded or collapsed. [onUnfolded] is given the row each
+     * time it opens.
      */
-    fun disclosure(label: String, content: View): Button = Button(context).apply {
+    fun disclosure(label: String, content: View, onUnfolded: (View) -> Unit = {}): Button = Button(context).apply {
         styleAsPanelControl(label) {}
         textSize = 16f
         typeface = Typeface.DEFAULT
@@ -69,7 +70,11 @@ internal class PanelViews(private val context: Context) {
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, 0)
             ViewCompat.setStateDescription(this, if (open) "Expanded" else "Collapsed")
         }
-        setOnClickListener { unfold(content.visibility != View.VISIBLE) }
+        setOnClickListener {
+            val open = content.visibility != View.VISIBLE
+            unfold(open)
+            if (open) onUnfolded(this)
+        }
         unfold(false)
         inkTexts.add(this)
         disclosures.add(this)

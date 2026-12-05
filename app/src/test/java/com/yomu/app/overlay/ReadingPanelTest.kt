@@ -457,6 +457,27 @@ class ReadingPanelTest {
         assertTrue(tuning.none { it.visibleWithin(content) })
     }
 
+    /** Unfolded rows below the fold would look like nothing happened, so the body scrolls More settings up to its top. */
+    @Test
+    fun unfoldingMoreSettingsScrollsItToTheTopOfTheRowsAbove() {
+        val content = shownContent() as ViewGroup
+        val body = content.descendants().filterIsInstance<ScrollView>().single()
+        val pinned = content.getChildAt(content.childCount - 1)
+        val more = checkNotNull(content.withText("More settings"))
+        val width = View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY)
+        content.measure(width, View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val window = pinned.measuredHeight + body.measuredHeight
+        content.measure(width, View.MeasureSpec.makeMeasureSpec(window, View.MeasureSpec.EXACTLY))
+        content.layout(0, 0, 1080, window)
+        assertEquals(0, body.scrollY)
+
+        more.performClick()
+        content.measure(width, View.MeasureSpec.makeMeasureSpec(window, View.MeasureSpec.EXACTLY))
+        content.layout(0, 0, 1080, window)
+
+        assertEquals(more.top, body.scrollY)
+    }
+
     /** Stopping ends the session, so one stray tap only asks; the question takes the exits' place and TalkBack says it. */
     @Test
     fun stopReadingAsksFirstAndOnlyStopEndsTheSession() {

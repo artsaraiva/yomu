@@ -10,6 +10,7 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.doOnNextLayout
 import com.yomu.app.ui.theme.paperBackground
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.Constants
@@ -179,7 +180,10 @@ class ReadingPanel(
             addView(bubblesFoundChoice.createView())
             addView(recallSwitch.createView())
         }
-        addView(views.disclosure("More settings", tuning))
+        addView(views.disclosure("More settings", tuning) { row ->
+            // Rows unfolded below the fold would look like nothing happened; the panel then grows to show as many as fit.
+            doOnNextLayout { (parent as? ScrollView)?.scrollTo(0, row.top) }
+        })
         addView(tuning)
         refreshFontSize()
         refreshAvailability()
