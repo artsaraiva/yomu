@@ -83,11 +83,11 @@ class SessionManagerTest {
     }
 
     @Test
-    fun `a region read again with a bubble missing still replaces its earlier page`() = runTest {
+    fun `a box that reads fewer bubbles than the page before it leaves that page whole`() = runTest {
         finishPage("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] お → O", bubbles = 5)
-        finishPage("[0] あ → Ah\n[1] い → Eh\n[2] う → Oo\n[3] え → Hey", bubbles = 4)
+        finishPage("[5] あ → Ah\n[6] い → Eh\n[7] う → Oo\n[8] え → Hey", bubbles = 4)
 
-        assertEquals(listOf("[0] あ → Ah\n[1] い → Eh\n[2] う → Oo\n[3] え → Hey"), recent.rows.map { it.translatedText })
+        assertEquals(2, recent.rows.size)
     }
 
     @Test
@@ -95,6 +95,33 @@ class SessionManagerTest {
         finishPage("[0] こんにちは → Hello", bubbles = 1)
         finishPage("[0] こんばんは → Good evening", bubbles = 1)
         finishPage("[0] こんにちは → Hello\n[1] またね → See you", bubbles = 2)
+
+        assertEquals(3, recent.rows.size)
+    }
+
+    @Test
+    fun `the same Japanese read in a later reading session is kept beside the first`() = runTest {
+        finishPage("[0] えっ!? → Huh!?", bubbles = 1)
+        sessions.endAll()
+
+        finishPage("[0] えっ!? → What!?", bubbles = 1)
+
+        assertEquals(listOf("[0] えっ!? → Huh!?", "[0] えっ!? → What!?"), recent.rows.map { it.translatedText })
+    }
+
+    @Test
+    fun `the same Japanese read into another language is kept beside the first`() = runTest {
+        finishPage("[0] えっ!? → Huh!?", bubbles = 1)
+        finishPage("[0] えっ!? → Hã!?", bubbles = 1, language = "pt-BR")
+
+        assertEquals(listOf("en", "pt-BR"), recent.rows.map { it.targetLanguage })
+    }
+
+    @Test
+    fun `an interjection read again after another page keeps its first page`() = runTest {
+        finishPage("[0] えっ!? → Huh!?", bubbles = 1)
+        finishPage("[0] こんにちは → Hello", bubbles = 1)
+        finishPage("[0] えっ!? → What!?", bubbles = 1)
 
         assertEquals(3, recent.rows.size)
     }
@@ -110,12 +137,12 @@ class SessionManagerTest {
         assertEquals(saved, recent.rows)
     }
 
-    private suspend fun finishPage(text: String, bubbles: Int) = manager.savePage(
+    private suspend fun finishPage(text: String, bubbles: Int, language: String = "en") = manager.savePage(
         sourceApp = "manual",
         sourceImagePath = "",
         translatedText = text,
         sourceLanguage = "ja",
-        targetLanguage = "en",
+        targetLanguage = language,
         bubbleCount = bubbles,
         translationTimeMs = 900
     )
@@ -139,6 +166,9 @@ private class FakeSessionDao : TranslationSessionDao {
 
     override suspend fun closeSession(id: Long) = change(id) { it.copy(isActive = false) }
 
+    /** Ends every reading session, as five minutes without a page does. */
+    fun endAll() = rows.replaceAll { it.copy(isActive = false) }
+
     override suspend fun closeStaleSessions(timeoutMs: Long) {
         val now = System.currentTimeMillis()
         rows.replaceAll { if (it.isActive && now - it.lastTranslatedAt > timeoutMs) it.copy(isActive = false) else it }
@@ -157,7 +187,8 @@ private class FakeHistoryDao : HistoryDao {
 
     override suspend fun getTranslationById(id: Long) = rows.firstOrNull { it.id == id }
 
-    override suspend fun getTranslationsWithBubbleCounts(fewest: Int, most: Int) = rows.filter { it.bubbleCount in fewest..most }
+    override suspend fun getLatestTranslation(sessionId: Long) =
+        rows.filter { it.sessionId == sessionId }.maxWithOrNull(compareBy({ it.createdAt }, { it.id }))
 
     override suspend fun insertTranslation(translation: TranslationEntity): Long {
         rows += translation.copy(id = ++lastId)
@@ -166,10 +197,6 @@ private class FakeHistoryDao : HistoryDao {
 
     override suspend fun deleteTranslation(translation: TranslationEntity) {
         rows.removeAll { it.id == translation.id }
-    }
-
-    override suspend fun deleteTranslations(ids: List<Long>) {
-        rows.removeAll { it.id in ids }
     }
 
     override suspend fun clearHistory() = rows.clear()

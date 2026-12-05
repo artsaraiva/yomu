@@ -38,37 +38,33 @@ class RecentTextTest {
     }
 
     @Test
-    fun `two saves that read the same Japanese are the same region, whatever it became and in any order`() {
-        assertTrue(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[4] い → Right.\n[3] あ → Oh."))
+    fun `a page that reads the same Japanese again, in any order, rereads the earlier one`() {
+        assertTrue(rereads("[4] い → Right.\n[3] あ → Oh.", "[0] あ → Ah.\n[1] い → Yes."))
     }
 
     @Test
-    fun `a region read again is still the same region when one bubble in five drifts or goes missing`() {
+    fun `a read that finds one more bubble in five rereads the earlier page`() {
+        assertTrue(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] お → O", "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E"))
+    }
+
+    @Test
+    fun `a read that drops a bubble of the earlier page, or reads it differently, doesn't reread it`() {
         val page = "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほぉ → Huh"
 
-        assertTrue(sameRegion(page, "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほお → Huh"))
-        assertTrue(sameRegion(page, "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E"))
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E", page))
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほお → Huh", page))
     }
 
     @Test
-    fun `saves that share less than four in five of their bubbles are different regions`() {
-        assertFalse(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah.\n[1] う → Yes."))
-        assertFalse(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah."))
-        assertFalse(sameRegion("[0] あ → A\n[1] い → I\n[2] う → U", "[0] あ → A\n[1] い → I\n[2] お → O"))
+    fun `a page with more than a quarter more bubbles doesn't reread a box of a few of them`() {
+        assertFalse(rereads("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah."))
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E", "[0] あ → A\n[1] い → I\n[2] う → U"))
     }
 
     @Test
-    fun `text that isn't in the saved form is never the same region as anything`() {
-        assertFalse(sameRegion("Just some text", "Just some text"))
-        assertFalse(sameRegion("[0]  → Hello", "[0]  → Hello"))
-    }
-
-    @Test
-    fun `a page can only be the same region as pages with close to as many bubbles`() {
-        assertEquals(1..1, sameRegionBubbleCounts(1))
-        assertEquals(2..2, sameRegionBubbleCounts(2))
-        assertEquals(4..6, sameRegionBubbleCounts(5))
-        assertEquals(13..20, sameRegionBubbleCounts(16))
+    fun `text that isn't in the saved form never rereads anything`() {
+        assertFalse(rereads("Just some text", "Just some text"))
+        assertFalse(rereads("[0]  → Hello", "[0]  → Hello"))
     }
 
     @Test

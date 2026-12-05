@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -18,49 +19,48 @@ class HistoryDaoTest {
         .allowMainThreadQueries().build()
     private val history = database.historyDao()
 
-    private fun page(text: String, bubbles: Int, savedAt: Long) = TranslationEntity(
-        sourceImagePath = "", translatedText = text, sourceLanguage = "ja", targetLanguage = "en",
-        bubbleCount = bubbles, translationTimeMs = 10L, createdAt = savedAt
+    private fun page(text: String, savedAt: Long, session: Long = 1) = TranslationEntity(
+        sessionId = session, sourceImagePath = "", translatedText = text, sourceLanguage = "ja", targetLanguage = "en",
+        bubbleCount = 1, translationTimeMs = 10L, createdAt = savedAt
     )
 
     @After
     fun close() = database.close()
 
     @Test
-    fun `pages are found by how many bubbles they have, both ends included`() = runBlocking {
-        listOf(2, 4, 5, 6, 8).forEach { history.insertTranslation(page("[0] あ → A", it, savedAt = it.toLong())) }
+    fun `the latest page is the one saved last in that reading session`() = runBlocking {
+        history.insertTranslation(page("[0] あ → A", savedAt = 1))
+        history.insertTranslation(page("[0] い → I", savedAt = 2))
+        history.insertTranslation(page("[0] う → U", savedAt = 3, session = 2))
 
-        assertEquals(listOf(4, 5, 6), history.getTranslationsWithBubbleCounts(4, 6).map { it.bubbleCount }.sorted())
+        assertEquals("[0] い → I", history.getLatestTranslation(1)?.translatedText)
+        assertNull(history.getLatestTranslation(3))
     }
 
     @Test
-    fun `a page saved in place of others leaves them gone and itself the newest`() = runBlocking {
-        val first = history.insertTranslation(page("[0] あ → A", 1, savedAt = 1))
-        val kept = history.insertTranslation(page("[0] い → I", 1, savedAt = 2))
-        val second = history.insertTranslation(page("[0] あ → Ah", 1, savedAt = 3))
+    fun `of two pages saved in the same millisecond, the latest is the one saved second`() = runBlocking {
+        history.insertTranslation(page("[0] あ → A", savedAt = 1))
+        history.insertTranslation(page("[0] い → I", savedAt = 1))
 
-        history.replaceTranslations(listOf(first, second), page("[0] あ → Oh", 1, savedAt = 4))
+        assertEquals("[0] い → I", history.getLatestTranslation(1)?.translatedText)
+    }
 
-        assertEquals(listOf("[0] あ → Oh", "[0] い → I"), history.getAllTranslations().first().map { it.translatedText })
-        assertEquals(kept, history.getAllTranslations().first().last().id)
+    @Test
+    fun `a page saved in place of another leaves it gone and the rest as they were`() = runBlocking {
+        history.insertTranslation(page("[0] い → I", savedAt = 1))
+        val first = history.insertTranslation(page("[0] あ → A", savedAt = 2))
+
+        history.replaceTranslation(history.getTranslationById(first), page("[0] あ → Ah", savedAt = 3))
+
+        assertEquals(listOf("[0] あ → Ah", "[0] い → I"), history.getAllTranslations().first().map { it.translatedText })
     }
 
     @Test
     fun `a page that replaces nothing is simply added`() = runBlocking {
-        history.insertTranslation(page("[0] い → I", 1, savedAt = 1))
+        history.insertTranslation(page("[0] い → I", savedAt = 1))
 
-        history.replaceTranslations(emptyList(), page("[0] あ → A", 1, savedAt = 2))
+        history.replaceTranslation(null, page("[0] あ → A", savedAt = 2))
 
         assertEquals(2, history.getTranslationCount())
-    }
-
-    @Test
-    fun `listed pages are deleted and the rest stay`() = runBlocking {
-        val gone = history.insertTranslation(page("[0] あ → A", 1, savedAt = 1))
-        history.insertTranslation(page("[0] い → I", 1, savedAt = 2))
-
-        history.deleteTranslations(listOf(gone))
-
-        assertEquals(listOf("[0] い → I"), history.getAllTranslations().first().map { it.translatedText })
     }
 }
