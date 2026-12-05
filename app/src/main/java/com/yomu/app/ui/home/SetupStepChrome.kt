@@ -31,7 +31,8 @@ import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.YomuTypography
 
-// The three ways the setup stepper draws a step (#547): open in place, collapsed to one line once done, flat until its turn.
+// How the setup stepper draws a step (#547): open in place, collapsed to one line once done, flat until its turn. The
+// open step's one accent action and its warnings live here too (#630).
 
 /** The open step: its number, what it asks for, and its controls in [content]. */
 @Composable
@@ -56,7 +57,7 @@ internal fun ActiveStep(number: Int, title: String, caption: String, content: @C
 
 /**
  * The open step's next action, or Start reading once every step is done (#630): the one action on the screen in the
- * accent. Only one step is open at a time and Start reading waits for none to be, so two never show at once.
+ * accent. Only one step is open at a time and Start reading shows only once none is, so two never show together.
  */
 @Composable
 internal fun PrimaryStepAction(text: String, onClick: () -> Unit, enabled: Boolean = true, icon: ImageVector? = null) {
