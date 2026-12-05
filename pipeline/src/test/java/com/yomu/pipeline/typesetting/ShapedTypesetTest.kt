@@ -33,11 +33,14 @@ class ShapedTypesetTest {
     private val inscribed = floatArrayOf(29.3f, 43.95f, 170.7f, 256.05f)
     private val glyphs = floatArrayOf(90f, 60f, 110f, 240f)
 
+    // Puts the size limits at 25 to 35 px, the range these 200x300 balloons are drawn for.
+    private val density = 2.5f
+
     private fun area(shape: BalloonShape?) = RenderArea(box = inscribed, shape = shape, glyphBox = glyphs)
 
     @Test
     fun `a round balloon gets a larger font than its inscribed rectangle`() {
-        val typesetter = Typesetter()
+        val typesetter = Typesetter(pixelsPerSp = density)
         val rect = typesetter.typeset(listOf(translated), mapOf(1 to inscribed)).single()
 
         val shaped = typesetter.typeset(translated, area(BalloonShape(interior, ellipse = true)))
@@ -51,7 +54,7 @@ class ShapedTypesetTest {
 
     @Test
     fun `each line fits the chord of the ellipse at its band`() {
-        val shaped = Typesetter().typeset(translated, area(BalloonShape(interior, ellipse = true)))
+        val shaped = Typesetter(pixelsPerSp = density).typeset(translated, area(BalloonShape(interior, ellipse = true)))
 
         val paint = Paint().apply { typeface = Typeface.DEFAULT; textSize = shaped.fontSize }
         val a = 100f
@@ -67,14 +70,14 @@ class ShapedTypesetTest {
 
     @Test
     fun `a caption box gets full-width lines`() {
-        val shaped = Typesetter().typeset(translated, area(BalloonShape(interior, ellipse = false)))
+        val shaped = Typesetter(pixelsPerSp = density).typeset(translated, area(BalloonShape(interior, ellipse = false)))
 
         assertEquals(false, shaped.shape?.ellipse)
     }
 
     @Test
     fun `no shape keeps today's typeset`() {
-        val typesetter = Typesetter()
+        val typesetter = Typesetter(pixelsPerSp = density)
         val rect = typesetter.typeset(listOf(translated), mapOf(1 to inscribed)).single()
 
         val result = typesetter.typeset(translated, area(null))
@@ -89,7 +92,7 @@ class ShapedTypesetTest {
         // A balloon narrower than the box it is supposed to hold: its chords lose to the rectangle.
         val sliver = BalloonShape(floatArrayOf(80f, 40f, 120f, 260f), ellipse = true)
 
-        val result = Typesetter().typeset(translated, area(sliver))
+        val result = Typesetter(pixelsPerSp = density).typeset(translated, area(sliver))
 
         assertNull(result.shape)
     }
@@ -108,9 +111,9 @@ class ShapedTypesetTest {
 
     @Test
     fun `the reader's font scale applies to shaped lines`() {
-        val plain = Typesetter().typeset(translated, area(BalloonShape(interior, ellipse = true)))
+        val plain = Typesetter(pixelsPerSp = density).typeset(translated, area(BalloonShape(interior, ellipse = true)))
 
-        val smaller = Typesetter(fontSizeScale = 0.5f).typeset(translated, area(BalloonShape(interior, ellipse = true)))
+        val smaller = Typesetter(fontSizeScale = 0.5f, pixelsPerSp = density).typeset(translated, area(BalloonShape(interior, ellipse = true)))
 
         assertTrue("scaled ${smaller.fontSize} vs ${plain.fontSize}", smaller.fontSize < plain.fontSize)
     }

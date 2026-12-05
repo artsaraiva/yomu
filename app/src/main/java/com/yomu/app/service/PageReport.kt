@@ -39,7 +39,9 @@ private class ReportedTypeset(
     val fontSize: Float,
     val lines: List<String>,
     /** "ellipse" or "box" when the lines follow the balloon's interior, null for today's rectangle. */
-    val shape: String?
+    val shape: String?,
+    /** The drawn box is larger than the area the text was given: it did not fit at the smallest size. */
+    val grown: Boolean
 )
 
 private class ReportedTimings(
@@ -121,7 +123,7 @@ fun pageReportFiles(
                 translation = bubble?.takeIf { it.answered }?.translatedText,
                 answered = bubble?.answered == true,
                 typeset = typeset[id]?.let { drawn ->
-                    ReportedTypeset(drawn.fontSize, drawn.textLines, drawn.shape?.let { if (it.ellipse) "ellipse" else "box" })
+                    ReportedTypeset(drawn.fontSize, drawn.textLines, drawn.shape?.let { if (it.ellipse) "ellipse" else "box" }, drawn.grown)
                 },
                 box = boxes.indexOfFirst { id in it.result.bubbleBounds }.takeIf { it >= 0 }
             )

@@ -60,7 +60,7 @@ class TranslationRenderOverlayTest {
         overlay.showTypesetBubble(
             TypesetBubble(1, "Hello", "OCR", 12f, listOf("Hello"), floatArrayOf(10f, 10f, 110f, 70f))
         )
-        assertEquals(0xF0FFFFFF.toInt(), pixelAt(view, 20, 40))
+        assertEquals(0xFFFFFFFF.toInt(), pixelAt(view, 20, 40))
     }
 
     /** A shaped bubble paints its oval plus the glyph box, leaving the oval's corners to the page. */
@@ -88,9 +88,9 @@ class TranslationRenderOverlayTest {
             )
         )
 
-        assertEquals("oval centre", 0xF0FFFFFF.toInt(), pixelAt(view, 30, 40))
+        assertEquals("oval centre", 0xFFFFFFFF.toInt(), pixelAt(view, 30, 40))
         assertEquals("oval corner stays page", Color.TRANSPARENT, pixelAt(view, 13, 13))
-        assertEquals("glyph box past the oval", 0xF0FFFFFF.toInt(), pixelAt(view, 60, 6))
+        assertEquals("glyph box past the oval", 0xFFFFFFFF.toInt(), pixelAt(view, 60, 6))
     }
 
     @Test

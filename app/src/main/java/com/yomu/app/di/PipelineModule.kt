@@ -114,8 +114,8 @@ object PipelineModule {
 
     @Provides
     @Singleton
-    fun provideTypesetter(): Typesetter {
-        return Typesetter()
+    fun provideTypesetter(@ApplicationContext context: Context): Typesetter {
+        return Typesetter(pixelsPerSp = context.resources.displayMetrics.density)
     }
 
     @Provides

@@ -15,6 +15,7 @@ import com.yomu.pipeline.bubble.regionBubbles
 import com.yomu.pipeline.context.ContextAssembler
 import com.yomu.pipeline.ocr.OcrEngine
 import com.yomu.pipeline.translation.TranslationEngine
+import com.yomu.pipeline.typesetting.PageFontSizes
 import com.yomu.pipeline.typesetting.TypesetBubble
 import com.yomu.pipeline.typesetting.Typesetter
 import kotlin.coroutines.coroutineContext
@@ -248,13 +249,13 @@ class TranslationPipeline(
 
         currentStage = Stage.TRANSLATION
         callback?.onStageProgress(Stage.TRANSLATION, 0.6f)
-        // Only answered bubbles arrive, so an unanswered one gets no box and the reader sees
-        // the art under it (#330).
+        // Only answered bubbles arrive, so an unanswered one gets no box and the reader sees the art under it (#330).
         val arrived = mutableMapOf<Int, TypesetBubble>()
+        val pageSizes = PageFontSizes()
         var firstBubbleAt: Long? = null
         val translationResult = translationEngine.translate(pageContext.blocks, targetLanguage, glossary) { translated ->
             val typesetStart = System.nanoTime()
-            val typeset = typesetter.typeset(translated, renderAreas.getValue(translated.bubbleId))
+            val typeset = typesetter.typeset(translated, renderAreas.getValue(translated.bubbleId), pageSizes)
             typesetNanos += System.nanoTime() - typesetStart
             if (firstBubbleAt == null) firstBubbleAt = System.currentTimeMillis()
             arrived[typeset.bubbleId] = typeset

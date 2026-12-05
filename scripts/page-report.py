@@ -250,7 +250,9 @@ def layout(bubble: dict) -> str:
     if not typeset:
         return ""
     cut = " ELLIPSIZED" if ellipsized(typeset) else ""
-    return f" [{typeset['fontSize']:.0f}px {len(typeset['lines'])}l {typeset['shape'] or 'rect'}{cut}]"
+    # Reports from before #615 do not say whether the box grew.
+    grown = " GROWN" if typeset.get("grown") else ""
+    return f" [{typeset['fontSize']:.0f}px {len(typeset['lines'])}l {typeset['shape'] or 'rect'}{grown}{cut}]"
 
 
 def ellipsized(typeset: dict) -> bool:
@@ -263,7 +265,9 @@ def summary(page: dict) -> str:
         return "no typeset recorded"
     sizes = [t["fontSize"] for t in drawn]
     cut = sum(ellipsized(t) for t in drawn)
-    return (f"median font {statistics.median(sizes):.1f}px, {cut} ellipsized, "
+    grown = sum(bool(t.get("grown")) for t in drawn)
+    return (f"font {min(sizes):.1f}-{max(sizes):.1f}px, median {statistics.median(sizes):.1f}px, "
+            f"{grown} of {len(drawn)} boxes grown, {cut} ellipsized, "
             f"typeset {page['timings'].get('typesetMs', '-')} ms")
 
 

@@ -64,23 +64,18 @@ class TypesetterFontSizeScaleTest {
         assertTrue("Scaled font size should be smaller", scaled < default)
     }
 
-    @Test
-    fun `scale is clamped to maximum`() {
-        val scaled = Typesetter(fontSizeScale = 100.0f).typeset(
-            listOf(bubble(1, "Hello world")),
-            mapOf(1 to bounds(500f, 500f))
-        ).first().fontSize
+    private fun roomySize(scale: Float) = Typesetter(fontSizeScale = scale).typeset(
+        listOf(bubble(1, "Hello world")),
+        mapOf(1 to bounds(500f, 500f))
+    ).first().fontSize
 
-        assertTrue("Scaled font size should not exceed max clamp", scaled <= 72f)
+    @Test
+    fun `a scale above the largest step is held to it`() {
+        assertEquals(roomySize(2.0f), roomySize(100.0f), 0.01f)
     }
 
     @Test
-    fun `scale is clamped to minimum`() {
-        val scaled = Typesetter(fontSizeScale = 0.01f).typeset(
-            listOf(bubble(1, "Hello world")),
-            mapOf(1 to bounds(500f, 500f))
-        ).first().fontSize
-
-        assertTrue("Scaled font size should not be below min clamp", scaled >= 10f)
+    fun `a scale below the smallest step is held to it`() {
+        assertEquals(roomySize(0.5f), roomySize(0.01f), 0.01f)
     }
 }
