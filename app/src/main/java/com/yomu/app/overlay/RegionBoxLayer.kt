@@ -10,23 +10,18 @@ import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
-import android.text.Layout
-import android.text.StaticLayout
-import android.text.TextPaint
-import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.WindowInsets
 import android.view.WindowManager
 import kotlin.math.roundToInt
 
 /**
- * The full-screen window a region is drawn on (#575), or a kept box edited on (#605): a dim scrim with a hint along the
- * top, and the box cut clear of it with a light outline, so the page under it reads. Added after every other overlay, it
- * sits above the floating button and takes every touch, a drag that starts on the button included. It takes no focus,
- * so the back key still reaches the app. With gesture navigation it keeps the middle of each side edge from the Back
- * gesture (#581).
+ * The full-screen window a region is drawn on (#575), or a kept box edited on (#605): a dim scrim with what to do on a
+ * paper capsule at the top (#618), and the box cut clear of the scrim with a light outline, so the page under it reads.
+ * Added after every other overlay, it sits above the floating button and takes every touch, a drag that starts on the
+ * button included. It takes no focus, so the back key still reaches the app. With gesture navigation it keeps the middle
+ * of each side edge from the Back gesture (#581).
  */
 class RegionBoxLayer(private val context: Context, private val windowManager: WindowManager) {
     private var view: View? = null
@@ -36,8 +31,8 @@ class RegionBoxLayer(private val context: Context, private val windowManager: Wi
 
     /**
      * Shows the layer for one gesture, which reports to [onDrawn] where the finger went down and where it lifted, in
-     * screen pixels, or to [onCancelled] when the system cancels it. A layer already shown goes first, so only this
-     * gesture's callbacks hear it. The layer stays until [remove].
+     * screen pixels, or to [onCancelled] when the reader taps Cancel or the system cancels it. A layer already shown goes
+     * first, so only this gesture's callbacks hear it. The layer stays until [remove].
      */
     fun show(onDrawn: (start: PointF, end: PointF) -> Unit, onCancelled: () -> Unit) {
         add(DrawBoxView(context, onDrawn, onCancelled))
@@ -79,107 +74,18 @@ class RegionBoxLayer(private val context: Context, private val windowManager: Wi
     }
 }
 
-/** Draws the scrim, [hintText] and [box] cut clear of the scrim; a subclass takes the touches that shape the box. */
-@SuppressLint("ViewConstructor")
-private abstract class BoxLayerView(context: Context, private val hintText: String) : View(context) {
-    protected val density = resources.displayMetrics.density
-    private val scrim = Paint().apply { color = SCRIM }
-    private val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 2 * density
-        color = Color.WHITE
-    }
-    private val hintPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
-        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
-    }
-    private var hint: StaticLayout? = null
-
-    /** The box as it stands, in view pixels; empty while there is none. */
-    protected abstract val box: RectF
-
-    init {
-        contentDescription = hintText
-    }
-
-    override fun onSizeChanged(width: Int, height: Int, oldWidth: Int, oldHeight: Int) {
-        val margin = (MARGIN_DP * density).toInt()
-        hint = StaticLayout.Builder.obtain(hintText, 0, hintText.length, hintPaint, (width - 2 * margin).coerceAtLeast(1))
-            .setAlignment(Layout.Alignment.ALIGN_CENTER)
-            .build()
-        claimEdges(width, height)
-    }
-
-    /** Keeps [edgeClaims] from gesture navigation, where a drag that starts on a side edge would go Back to the app under the layer. */
-    protected fun claimEdges(width: Int = this.width, height: Int = this.height) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) systemGestureExclusionRects = edgeClaims(width, height)
-    }
-
-    /**
-     * The parts of a [width] × [height] layer to keep from gesture navigation. Android keeps at most 200 dp of each edge for
-     * a window, so only the middle is claimed; the hint covers the rest.
-     */
-    protected open fun edgeClaims(width: Int, height: Int): List<Rect> = listOf(middleBand(width, height, EDGE_BAND_DP))
-
-    /** A band [bandDp] tall across the middle of a [width] × [height] layer. */
-    protected fun middleBand(width: Int, height: Int, bandDp: Int): Rect {
-        val band = (bandDp * density).toInt()
-        val top = (height - band) / 2
-        return Rect(0, top, width, top + band)
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        canvas.save()
-        canvas.clipOutRect(box)
-        canvas.drawPaint(scrim)
-        canvas.restore()
-        if (!box.isEmpty) {
-            canvas.drawRect(box, outline)
-            drawOverBox(canvas)
-        }
-        val layout = hint ?: return
-        canvas.save()
-        canvas.translate(MARGIN_DP * density, topInset() + MARGIN_DP * density)
-        layout.draw(canvas)
-        canvas.restore()
-    }
-
-    /** Draws anything that marks the box beyond its outline. */
-    protected open fun drawOverBox(canvas: Canvas) = Unit
-
-    /** The status bar and any cutout at the top, so the hint sits below them. */
-    private fun topInset(): Int {
-        val insets = rootWindowInsets ?: return 0
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            insets.getInsets(WindowInsets.Type.statusBars() or WindowInsets.Type.displayCutout()).top
-        } else {
-            @Suppress("DEPRECATION")
-            insets.systemWindowInsetTop
-        }
-    }
-
-    private companion object {
-        const val SCRIM = 0x99000000.toInt()
-        const val MARGIN_DP = 24
-    }
-}
-
-/** The most of each side edge Android keeps from gesture navigation for one window. */
-private const val EDGE_BAND_DP = 200
-
 /** Reports the one drag it takes, the box drawn as it goes. */
-// Touches here draw a box, an action with no click equivalent; a screen reader hears the hint instead.
-@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+@SuppressLint("ViewConstructor")
 private class DrawBoxView(
     context: Context,
     private val onDrawn: (start: PointF, end: PointF) -> Unit,
     private val onCancelled: () -> Unit
-) : BoxLayerView(context, HINT) {
+) : BoxLayerView(context, RegionInstructionView(context, listOf(DRAG_A_BOX), EDGE_NOTE, onCancelled)) {
     private var downOnScreen: PointF? = null
     private val down = PointF()
     override val box = RectF()
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
+    override fun onBoxTouch(event: MotionEvent) {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downOnScreen = PointF(event.rawX, event.rawY)
@@ -194,11 +100,12 @@ private class DrawBoxView(
             MotionEvent.ACTION_UP -> downOnScreen?.let { onDrawn(it, PointF(event.rawX, event.rawY)) }
             MotionEvent.ACTION_CANCEL -> onCancelled()
         }
-        return true
     }
 
     private companion object {
-        const val HINT = "Drag a box over the text · Start away from the edge · Tap to cancel"
+        const val DRAG_A_BOX = "Drag a box over the text"
+        /** Shown with gesture navigation only, where a drag from a side edge outside the claimed middle goes Back (#581). */
+        const val EDGE_NOTE = "Start away from the screen edge"
     }
 }
 
@@ -207,14 +114,13 @@ private class DrawBoxView(
  * outside it. Before Android 11 the layer can sit below the status bar or beside a cutout, so the edit works in screen
  * pixels and the box is drawn where the layer sits.
  */
-// Touches here move and resize a box, actions with no click equivalent; a screen reader hears the hint instead.
-@SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+@SuppressLint("ViewConstructor")
 private class EditBoxView(
     context: Context,
     private val start: RectF,
     private val onEdited: (RectF) -> Unit,
     private val onCancelled: () -> Unit
-) : BoxLayerView(context, HINT) {
+) : BoxLayerView(context, RegionInstructionView(context, INSTRUCTION)) {
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val handleFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val handleEdge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -254,8 +160,8 @@ private class EditBoxView(
         super.onSizeChanged(width, height, oldWidth, oldHeight)
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        val editing = edit ?: return true
+    override fun onBoxTouch(event: MotionEvent) {
+        val editing = edit ?: return
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> editing.down(event.rawX, event.rawY)
             MotionEvent.ACTION_MOVE -> editing.move(event.rawX, event.rawY)
@@ -265,7 +171,6 @@ private class EditBoxView(
         showBox(editing)
         claimEdges()
         invalidate()
-        return true
     }
 
     /** Draws the box [editing] has left, moved from screen pixels to the layer's own. */
@@ -290,7 +195,7 @@ private class EditBoxView(
     }
 
     private companion object {
-        const val HINT = "Drag the box to move it · Drag a corner to resize it · Tap outside to finish"
+        val INSTRUCTION = listOf("Drag the box to move it", "Drag a corner to resize it", "Tap outside to finish")
         /** Half a 48 dp touch target, so each handle can be grabbed from a finger's width away. */
         const val HANDLE_REACH_DP = 24f
         const val HANDLE_RADIUS_DP = 7f

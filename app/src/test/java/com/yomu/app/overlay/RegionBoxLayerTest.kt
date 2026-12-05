@@ -1,12 +1,17 @@
 package com.yomu.app.overlay
 
+import android.graphics.Insets
 import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.TextView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -101,11 +106,154 @@ class RegionBoxLayerTest {
         assertEquals(listOf(Rect(0, 900, 1080, 1500)), view.systemGestureExclusionRects)
     }
 
+    private fun View.laidOut(width: Int, height: Int) = apply {
+        measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY))
+        layout(0, 0, width, height)
+    }
+
+    private fun View.descendants(): List<View> =
+        if (this is ViewGroup) (0 until childCount).map(::getChildAt).flatMap { listOf(it) + it.descendants() } else emptyList()
+
+    private fun View.instruction(): View = descendants().first { it is RegionInstructionView }
+
+    /** Each line of the instruction that shows, top to bottom, without its button. */
+    private fun View.instructionLines(): List<String> = instruction().descendants()
+        .filter { it is TextView && it !is Button && it.visibility == View.VISIBLE }
+        .map { (it as TextView).text.toString() }
+
+    private fun View.cancelButton(): Button = descendants().filterIsInstance<Button>().single()
+
+    /** What the system takes of each edge: [bars] and [cutout] to draw on, [gestures] to start its own gestures from. */
+    private fun View.withInsets(bars: Insets, gestures: Insets, cutout: Insets = Insets.NONE) = apply {
+        dispatchApplyWindowInsets(
+            WindowInsets.Builder()
+                .setInsets(WindowInsets.Type.systemBars(), bars)
+                .setInsets(WindowInsets.Type.systemGestures(), gestures)
+                .setInsets(WindowInsets.Type.displayCutout(), cutout)
+                .build()
+        )
+    }
+
+    /** One instruction a line, and no line for cancelling: the button says that (#618). */
     @Test
-    fun `the layer tells a screen reader what to do`() {
+    fun `the layer says what to do, a line for each thing`() {
         val (view, _) = shown()
 
-        assertEquals("Drag a box over the text · Start away from the edge · Tap to cancel", view.contentDescription)
+        assertEquals(listOf("Drag a box over the text"), view.instructionLines())
+    }
+
+    /** Gesture navigation takes a drag from a side edge as Back, outside the part the layer keeps from it (#581). */
+    @Test
+    @Config(sdk = [34])
+    fun `with gesture navigation the layer says to start away from the edge`() {
+        val (view, _) = shown()
+
+        view.withInsets(bars = Insets.of(0, 100, 0, 60), gestures = Insets.of(80, 100, 80, 60))
+
+        assertEquals(listOf("Drag a box over the text", "Start away from the screen edge"), view.instructionLines())
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun `with navigation buttons the layer says nothing of the edge`() {
+        val (view, _) = shown()
+
+        view.withInsets(bars = Insets.of(0, 100, 0, 130), gestures = Insets.of(0, 100, 0, 130))
+
+        assertEquals(listOf("Drag a box over the text"), view.instructionLines())
+    }
+
+    @Test
+    fun `Cancel on the instruction reports a cancel and no drag`() {
+        val (view, _) = shown()
+        view.laidOut(1080, 2400)
+
+        view.cancelButton().performClick()
+
+        assertEquals(1, cancels)
+        assertEquals(emptyList<Pair<PointF, PointF>>(), drawn)
+    }
+
+    /** The button keeps its touch, so the layer under it reports no drag that ends where it began. */
+    @Test
+    fun `a touch on Cancel is no drag`() {
+        val (view, _) = shown()
+        view.laidOut(1080, 2400)
+        val cancel = view.cancelButton()
+        val (x, y) = view.instruction().left + cancel.left + cancel.width / 2f to view.instruction().top + cancel.top + cancel.height / 2f
+
+        view.touch(MotionEvent.ACTION_DOWN, x, y)
+        view.touch(MotionEvent.ACTION_UP, x, y)
+
+        assertEquals(emptyList<Pair<PointF, PointF>>(), drawn)
+    }
+
+    /** 48 dp a side is 144 px at xxhdpi. */
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    fun `Cancel is a labelled button a finger can hit`() {
+        val (view, _) = shown()
+        view.laidOut(1080, 2400)
+
+        val cancel = view.cancelButton()
+
+        assertEquals("Cancel", cancel.text.toString())
+        assertEquals("Cancel translating part of the screen", cancel.contentDescription)
+        assertTrue(cancel.width >= 144 && cancel.height >= 144)
+    }
+
+    /** At mdpi the capsule keeps 16 px from what the system takes. */
+    @Test
+    @Config(sdk = [34])
+    fun `upright, the instruction sits under the status bar and above the gesture area`() {
+        val (view, _) = shown()
+
+        view.withInsets(bars = Insets.of(0, 100, 0, 60), gestures = Insets.of(80, 100, 80, 60)).laidOut(1080, 2400)
+
+        val instruction = view.instruction()
+        assertEquals(116, instruction.top)
+        assertEquals("centred", 1080f, (instruction.left + instruction.right).toFloat(), 1f)
+        assertTrue(instruction.left >= 96 && instruction.bottom <= 2400 - 76)
+    }
+
+    @Test
+    @Config(sdk = [34])
+    fun `sideways, the instruction keeps clear of the cutout and the navigation bar`() {
+        val (view, _) = shown()
+
+        view.withInsets(bars = Insets.of(0, 60, 130, 0), gestures = Insets.of(0, 60, 130, 0), cutout = Insets.of(120, 0, 0, 0))
+            .laidOut(2400, 1080)
+
+        val instruction = view.instruction()
+        assertEquals(76, instruction.top)
+        assertEquals("centred in what is left", 120f + 2400 - 130, (instruction.left + instruction.right).toFloat(), 1f)
+        assertTrue(instruction.left >= 136 && instruction.right <= 2400 - 146)
+    }
+
+    /** The capsule would cover what the reader is boxing. */
+    @Test
+    fun `the instruction gets out of the way while a box is dragged`() {
+        val (view, _) = shown()
+        view.laidOut(1080, 2400)
+
+        view.touch(MotionEvent.ACTION_DOWN, 100f, 600f)
+        view.touch(MotionEvent.ACTION_MOVE, 250f, 900f)
+
+        assertEquals(View.INVISIBLE, view.instruction().visibility)
+    }
+
+    /** A drag may start anywhere, the capsule's own paper included; only its button keeps a touch. */
+    @Test
+    fun `a drag that starts on the instruction's paper is still a drag`() {
+        val (view, _) = shown()
+        view.laidOut(1080, 2400)
+        val instruction = view.instruction()
+
+        view.touch(MotionEvent.ACTION_DOWN, instruction.left + 4f, instruction.top + 4f)
+        view.touch(MotionEvent.ACTION_MOVE, 400f, 600f)
+        view.touch(MotionEvent.ACTION_UP, 400f, 600f)
+
+        assertEquals(listOf(PointF(instruction.left + 4f, instruction.top + 4f) to PointF(400f, 600f)), drawn)
     }
 
     private fun editing(box: RectF): View {
@@ -165,11 +313,25 @@ class RegionBoxLayerTest {
         )
     }
 
+    /** An edit ends on a tap outside the box and has nothing to cancel, so it shows no button. */
     @Test
-    fun `the edit layer tells a screen reader what to do`() {
+    fun `the edit layer says what to do, a line for each thing`() {
         val view = editing(RectF(200f, 600f, 700f, 1100f))
 
-        assertEquals("Drag the box to move it · Drag a corner to resize it · Tap outside to finish", view.contentDescription)
+        assertEquals(listOf("Drag the box to move it", "Drag a corner to resize it", "Tap outside to finish"), view.instructionLines())
+        assertEquals(emptyList<Button>(), view.descendants().filterIsInstance<Button>())
+    }
+
+    @Test
+    fun `the edit instruction gets out of the way while the box is dragged, then comes back`() {
+        val view = editing(RectF(200f, 600f, 700f, 1100f))
+
+        view.touch(MotionEvent.ACTION_DOWN, 450f, 850f)
+        view.touch(MotionEvent.ACTION_MOVE, 500f, 780f)
+        assertEquals(View.INVISIBLE, view.instruction().visibility)
+        view.touch(MotionEvent.ACTION_UP, 500f, 780f)
+
+        assertEquals(View.VISIBLE, view.instruction().visibility)
     }
 
     @Test
