@@ -26,7 +26,7 @@ Two modes: **day paper** (the primary identity) and **night paper**. Default fol
 | `paper-raised` | cards, popups, sheets | `#FBF4E4` | `#2E2A23` |
 | `ink` | primary text | `#2E2A24` | `#EDE3CE` |
 | `ink-muted` | secondary text, captions | `#6B6353` | `#A99E86` |
-| `accent` | primary action, active state, hero | `#E4572E` | `#F0724A` |
+| `accent` | the 読 mark and one primary action per screen | `#E4572E` | `#F0724A` |
 | `on-accent` | text/icon on an accent fill | `#FFF8EC` | `#1C1915` |
 | `secondary` | informational, low-frequency affordances | `#2A9D8F` | `#3FB8A8` |
 | `edge` | borders, deckled lines, dividers | `#D8C7A5` | `#4A4235` |
@@ -104,6 +104,37 @@ Every interactive surface defines all five. States reuse colour tokens above —
 - **Disabled:** desaturated paper, **shadow removed so the surface lies flat**, `ink-muted` label, non-interactive.
 
 **Rule:** elevation encodes interactivity. Disabled surfaces drop their shadow and lie flat; pressed surfaces sink.
+
+## Controls
+
+Each kind of selection control has one look, on the app's screens and in the reading panel alike. A chosen state is drawn in `ink`, never in `accent`: the accent belongs to the 読 mark and at most one primary action per screen, so a screen of switches and radios does not compete with it.
+
+The colours are defined once, as `YomuColors.controls` in `ui/theme/PaperControls.kt`, and both the Compose components and the panel's Views read them:
+
+| role | token | used for |
+|---|---|---|
+| `on` | `ink` | an on switch's track, the picked segment, a radio's dot and ring, a slider's thumb and travelled track |
+| `onMark` | `paper-raised` | what sits on `on`: an on switch's thumb, the picked segment's label, a slider's ticks |
+| `off` | `ink-muted` | an off switch's outline and thumb, an unpicked radio's ring, the bar's outline, the track ahead of a slider's thumb |
+| `surface` | `paper-raised` | the paper under an off or unpicked state |
+| `divider` | `edge` | the line between two segments |
+| `disabled` | `ink-muted` at 38% | a control that can't be used now |
+
+| control | treatment | app screens | reading panel |
+|---|---|---|---|
+| **Switch** | A 52×32 dp pill. Off: `surface` track with a 2 dp `off` outline and a 16 dp `off` thumb at the start. On: track filled with `on` and a 24 dp `onMark` thumb at the end. The state shows in fill, side and size, not in colour alone. | `PaperSwitch`, inside a row that is the switch | a framework `Switch` dressed by `styleAsPanelSwitch` |
+| **Segmented choice** | One bar with a 1 dp `off` outline and 12 dp corners, `divider` lines between segments, the picked segment filled with `on` and labelled in `onMark`. Used for two to four short, always-visible options. | `PaperSegments` | `PanelSegments` |
+| **Radio** | Material's radio in the control colours: `on` ring and dot when picked, `off` ring when not. Used for a list of choices, one per row; the row is the tap target. | `PaperRadio` | a framework `RadioButton` tinted by `applyPaperColors` |
+| **Slider** | `on` thumb and travelled track, `off` track ahead of it, `onMark` ticks at each step. | `paperSliderColors()` | none |
+| **Section label** | The label over a group of rows: sentence case, the `label` type style in `ink-muted`, announced as a heading. Never uppercase. | `SectionLabel` | none |
+
+One drawable, `PaperSwitchDrawable`, paints the switch in both places, and the shared measurements live in `PaperSwitchSpec` and `PaperSegmentsSpec`, so a change to a control is one edit.
+
+Rules that hold for every control:
+
+- **Contrast.** On against off, and each mark against what it sits on, is at least 3:1 in both modes (WCAG 1.4.11). An on switch's `ink` track against the off track's `paper-raised` is 13.0:1 in day paper and 11.2:1 in night paper; the off outline and thumb against `paper-raised` are 5.4:1 in both. `PaperControlsTest` holds these.
+- **Touch target.** The tappable area is at least 48 dp a side, whatever the size of the drawing.
+- **Screen readers.** A control keeps its platform role (switch, radio button) and its state announcement; the paper look is paint only.
 
 ## Motion
 
