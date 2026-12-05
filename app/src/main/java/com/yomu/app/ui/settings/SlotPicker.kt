@@ -248,7 +248,7 @@ private fun DeliverableRow(
     val statusLabel = deliverableStatus(status, progress, selected, pending)
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            RadioButton(selected = selected, onClick = onPick, enabled = pickable)
+            PaperRadio(selected = selected, onClick = onPick, enabled = pickable)
             Column(Modifier.weight(1f)) {
                 if (recommended) RecommendedBadge()
                 Text(deliverable.name, style = MaterialTheme.typography.titleSmall, color = if (pickable) LocalContentColor.current else muted)

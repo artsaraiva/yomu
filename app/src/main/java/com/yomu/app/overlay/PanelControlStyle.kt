@@ -1,7 +1,9 @@
 package com.yomu.app.overlay
 
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.widget.Button
+import android.widget.RadioButton
 import android.widget.Switch
 import com.yomu.app.ui.theme.PaperSwitchDrawable
 import com.yomu.app.ui.theme.PaperSwitchSpec
@@ -42,4 +44,13 @@ internal fun Switch.styleAsPanelSwitch(description: String) {
 /** Redraws a switch dressed by [styleAsPanelSwitch] in [colors], after the theme changes. */
 internal fun Switch.applyPaperColors(colors: YomuColors) {
     (trackDrawable as? PaperSwitchDrawable)?.colors = colors.controls
+}
+
+/** Draws a reading panel radio as the app's `PaperRadio`: ink when checked, muted when not, fainter when it can't be picked. */
+internal fun RadioButton.applyPaperColors(colors: YomuColors) {
+    val controls = colors.controls
+    buttonTintList = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(controls.disabled, controls.on, controls.off)
+    )
 }

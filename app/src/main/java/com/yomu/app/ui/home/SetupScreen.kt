@@ -149,7 +149,7 @@ private fun LanguageStep(state: HomeUiState, onChoose: (TargetLanguage) -> Unit,
                     Modifier.fillMaxWidth().selectable(selected, enabled = reason == null, role = Role.RadioButton) { onChoose(language) }.heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    RadioButton(selected, onClick = null, enabled = reason == null, colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.onSurface))
+                    PaperRadio(selected, enabled = reason == null)
                     Column {
                         Text(language.promptName, style = MaterialTheme.typography.titleSmall, color = if (reason == null) LocalContentColor.current else muted)
                         reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
