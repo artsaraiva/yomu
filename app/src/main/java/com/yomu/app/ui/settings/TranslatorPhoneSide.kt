@@ -13,8 +13,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -23,6 +21,7 @@ import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.SectionLabel
 import com.yomu.app.ui.theme.warnedText
 
 /**
@@ -54,14 +53,14 @@ internal fun PhoneModelList(
 
     UseRecommended(state.recommendation, onUseRecommended, Modifier.fillMaxWidth())
     if (groups.downloaded.isNotEmpty()) {
-        GroupLabel("Downloaded")
+        SectionLabel("Downloaded", Modifier.padding(start = 4.dp, top = 8.dp))
         groups.downloaded.forEach { model ->
             val inUse = state.phoneTranslates && model.id == selectedId
             DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
         }
     }
     if (groups.toDownload.isNotEmpty()) {
-        GroupLabel(if (groups.downloaded.isEmpty()) "To download" else "More to download")
+        SectionLabel(if (groups.downloaded.isEmpty()) "To download" else "More to download", Modifier.padding(start = 4.dp, top = 8.dp))
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
                 groups.toDownload.forEachIndexed { index, model ->
@@ -112,16 +111,6 @@ internal fun PhoneModelList(
             onDismiss = { confirmSwitch = null }
         )
     }
-}
-
-@Composable
-private fun GroupLabel(text: String) {
-    Text(
-        text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, top = 8.dp).semantics { heading() }
-    )
 }
 
 /** What left the model's card: its size, licence, experimental status and fit, and Delete once it is downloaded. */
