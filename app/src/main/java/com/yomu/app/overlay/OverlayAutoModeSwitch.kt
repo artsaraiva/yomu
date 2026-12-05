@@ -1,7 +1,6 @@
 package com.yomu.app.overlay
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -39,9 +38,8 @@ class OverlayAutoModeSwitch(
                 label = this
             })
             addView(Switch(context).apply {
+                styleAsPanelSwitch("Auto mode")
                 isChecked = on
-                minHeight = dp(48)
-                contentDescription = "Auto mode"
                 setOnCheckedChangeListener { _, checked -> flipped(checked) }
                 switch = this
             })
@@ -61,8 +59,7 @@ class OverlayAutoModeSwitch(
     fun applyColors(colors: YomuColors) {
         label?.setTextColor(colors.ink)
         description?.setTextColor(colors.inkMuted)
-        switch?.thumbTintList = ColorStateList.valueOf(colors.ink)
-        switch?.trackTintList = ColorStateList.valueOf(colors.inkMuted)
+        switch?.applyPaperColors(colors)
     }
 
     private fun flipped(checked: Boolean) {

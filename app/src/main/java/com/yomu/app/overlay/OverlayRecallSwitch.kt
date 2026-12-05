@@ -1,7 +1,6 @@
 package com.yomu.app.overlay
 
 import android.content.Context
-import android.content.res.ColorStateList
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Switch
@@ -31,9 +30,8 @@ class OverlayRecallSwitch(private val context: Context, private val onFlipped: (
             label = this
         })
         addView(Switch(context).apply {
+            styleAsPanelSwitch("Reuse translated pages")
             isChecked = enabled
-            minHeight = dp(48)
-            contentDescription = "Reuse translated pages"
             setOnCheckedChangeListener { _, checked -> flipped(checked) }
             switch = this
         })
@@ -46,8 +44,7 @@ class OverlayRecallSwitch(private val context: Context, private val onFlipped: (
 
     fun applyColors(colors: YomuColors) {
         label?.setTextColor(colors.ink)
-        switch?.thumbTintList = ColorStateList.valueOf(colors.ink)
-        switch?.trackTintList = ColorStateList.valueOf(colors.inkMuted)
+        switch?.applyPaperColors(colors)
     }
 
     private fun flipped(checked: Boolean) {
