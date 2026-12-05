@@ -210,7 +210,9 @@ class OverlayService : Service() {
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)
         regionBoxLayer = RegionBoxLayer(this, pageWindows)
-        keptBoxMarker = KeptBoxMarker(this, pageWindows)
+        keptBoxMarker = KeptBoxMarker(
+            this, pageWindows, statusBarHeight = ::statusBarHeight, keepOnTop = floatingButtonOverlay::bringToFront, onRemove = ::letGoOfKeptBox
+        )
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
         createNotificationChannel()
         val detectionFiles = modelManager.modelFiles(readingSelection.selected(ModelType.DETECTION))
@@ -281,9 +283,10 @@ class OverlayService : Service() {
 
     /**
      * Takes everything that belongs on the manga page off Yomu's own screens, where it would cover what the reader came
-     * back for, and puts it back as it was once they leave (#617): the floating button, a kept box's corners, a drawn page,
-     * the status line and the box layer. Work in flight goes on, and what it draws meanwhile shows on their return. The
-     * reading panel closes instead, as it does on a turn of the screen: its controls are all in the app now in front.
+     * back for, and puts it back as it was once they leave (#617): the floating button, a kept box's frame and "×", a
+     * drawn page, the status line and the box layer. Work in flight goes on, and what it draws meanwhile shows on their
+     * return. The reading panel closes instead, as it does on a turn of the screen: its controls are all in the app now
+     * in front.
      */
     private fun yomuScreenChanged(inFront: Boolean) {
         if (inFront) removeReadingPanel()
@@ -294,6 +297,7 @@ class OverlayService : Service() {
         floatingButton?.updateAppearance()
         readingPanel?.updateAppearance()
         statusOverlay.updateAppearance()
+        keptBoxMarker.updateAppearance()
     }
 
     /** Cancels translation, clears session page recall and the last page, and releases overlays, capture, and pipeline resources. */
@@ -450,8 +454,9 @@ class OverlayService : Service() {
     }
 
     /**
-     * True while nothing of Yomu's but the floating button, the status line and a kept box's corners is drawn, no box is
-     * being drawn and no Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575, #582).
+     * True while nothing of Yomu's but the floating button, the status line and a kept box's frame and "×" is drawn, no
+     * box is being drawn and no Yomu screen is in front, so a settled frame shows only the reader's own app (#573, #575,
+     * #582).
      */
     private fun screenIsBare(): Boolean = !translationRenderOverlay.isShowing && nothingButAPageDrawn()
 
@@ -504,8 +509,15 @@ class OverlayService : Service() {
             onReportRequested = ::reportLastPage,
             onOpenAppRequested = ::openApp,
             onStopRequested = { stopSelf() },
-            blockTouchesBelow = floatingButtonOverlay::blockTouchesBelow,
-            unblockTouchesBelow = floatingButtonOverlay::unblockTouchesBelow
+            // The layer that takes each tap beside the panel lies below a kept box's "×", so the "×" goes while it is up (#627).
+            blockTouchesBelow = { onRelease ->
+                keptBoxMarker.offersRemove = false
+                floatingButtonOverlay.blockTouchesBelow(onRelease)
+            },
+            unblockTouchesBelow = {
+                floatingButtonOverlay.unblockTouchesBelow()
+                keptBoxMarker.offersRemove = true
+            }
         ).also { readingPanel = it }
         // The app can change any of these while the service runs, so re-read them on every long-press.
         panel.updateFontSizeScale(
@@ -654,9 +666,9 @@ class OverlayService : Service() {
     }
 
     /**
-     * Opens the kept box for an edit (#605): after the checks a tap runs, freezes a fresh frame with the box's corners
-     * gone from it, since the box may move over where they were, then shows the box layer over it with the box to move
-     * and resize. A box the reader changed is kept from then on and read from that frame at once, as a page of its own.
+     * Opens the kept box for an edit (#605): after the checks a tap runs, freezes a fresh frame with the box's frame and
+     * "×" gone from it, since the box may move over where they were, then shows the box layer over it with the box to
+     * move and resize. A box the reader changed is kept from then on and read from that frame at once, as a page of its own.
      * An edit that changed nothing or that the system cancelled, or a capture that failed, keeps the box as it was.
      */
     private fun editKeptBox() {
@@ -959,18 +971,18 @@ class OverlayService : Service() {
 
     /**
      * Captures the screen, a frame drawn after this call when [fresh], and fingerprints it off the main thread. The
-     * fingerprint also leaves out a kept box's corners, which the frame the box was drawn on lacks (#582); they stay
-     * out of the ignored regions, which drop the bubbles centred in them.
+     * fingerprint also leaves out a kept box's frame and "×", which the frame the box was drawn on lacks (#582); they
+     * stay out of the ignored regions, which drop the bubbles centred in them.
      */
     private suspend fun capturePage(fresh: Boolean): CapturedPage? {
         Log.i(TAG, "Capture begin fresh=$fresh projectionActive=${screenCaptureManager.isProjectionActive}")
         val bitmap = captureBitmap(fresh)
         Log.i(TAG, "Capture result isNull=${bitmap == null}")
         if (bitmap == null) return null
-        val (ignored, corners) = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) to keptBoxMarker.drawnBounds() }
+        val (ignored, marker) = withContext(Dispatchers.Main) { ignoredRegions(bitmap.width) to keptBoxMarker.drawnBounds() }
         return withContext(Dispatchers.Default) {
             val fingerprintStart = System.currentTimeMillis()
-            CapturedPage(bitmap, ignored, PageFingerprint.of(bitmap, ignored + corners)).also {
+            CapturedPage(bitmap, ignored, PageFingerprint.of(bitmap, ignored + marker)).also {
                 Log.i(TAG, "Fingerprint ms=${System.currentTimeMillis() - fingerprintStart}")
             }
         }
@@ -991,6 +1003,7 @@ class OverlayService : Service() {
         } else {
             translationRenderOverlay.show(page.typesetBubbles, page.pageWidth, page.pageHeight, page.translationResult.targetLanguage)
             // The page's window takes touches and was added above the button, which must still get its gestures (#609).
+            // A kept box's "×" stays below it, so a tap on a bubble or a card is the page's wherever it lands (#627).
             floatingButtonOverlay.bringToFront()
         }
         statusOverlay.remove()
