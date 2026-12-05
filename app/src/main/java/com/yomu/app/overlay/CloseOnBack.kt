@@ -50,8 +50,11 @@ internal class CloseOnBack(private val close: () -> Unit) {
  */
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class BackCallback(onBack: () -> Unit) : View.OnAttachStateChangeListener {
-    private val callback = OnBackInvokedCallback(onBack)
     private var dispatcher: OnBackInvokedDispatcher? = null
+
+    // The platform posts the call without checking the callback is still registered: one landing after the window is
+    // gone must not close, since closing lays out a window the window manager no longer has, and that throws.
+    private val callback = OnBackInvokedCallback { if (dispatcher != null) onBack() }
 
     fun follow(view: View) {
         view.addOnAttachStateChangeListener(this)

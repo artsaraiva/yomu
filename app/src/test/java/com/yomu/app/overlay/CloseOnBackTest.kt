@@ -101,6 +101,26 @@ class CloseOnBackTest {
         windows.removeViewImmediate(root)
     }
 
+    /**
+     * The platform posts a back gesture's callback to the main thread without checking it is still registered, so it can
+     * land after the window is gone: closing then would lay out a window no longer there.
+     */
+    @Test
+    @Config(sdk = [34])
+    fun `a back callback that lands after its window is gone closes nothing`() {
+        predictiveBack()
+        val windows = app.getSystemService(WindowManager::class.java)
+        windows.addView(root, WindowManager.LayoutParams())
+        back.take(root)
+        idle()
+        val posted = checkNotNull(topCallback(root))
+
+        windows.removeViewImmediate(root)
+        posted.onBackInvoked()
+
+        assertEquals(0, closes)
+    }
+
     @Test
     @Config(sdk = [34])
     fun `a released window keeps no back callback`() {
