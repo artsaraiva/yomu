@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- What Android draws until the first frame: paper under clear bars, so a cold start has no dark frame (#616).
+         MainActivity takes over the bars once it knows the reader's theme. -->
+    <style name="Theme.Yomu" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_paper</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">@bool/window_light_bars</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">@bool/window_light_bars</item>
+    </style>
+</resources>

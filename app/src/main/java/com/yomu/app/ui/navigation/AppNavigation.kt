@@ -6,11 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import com.yomu.app.ui.theme.rememberReduceMotion
 import androidx.navigation.NavGraph
 import androidx.navigation.compose.NavHost
@@ -79,7 +77,7 @@ fun AppNavigation(
     }
     var setupRoute by rememberSaveable { mutableStateOf<String?>(null) }
     if (state.modelsLoading || state.setupVisible) {
-        ChromeContent(Modifier.safeDrawingPadding()) {
+        ChromeContent {
             // A translator's screen setup opened, such as the server's (#536); closing it returns to setup.
             val destination = setupRoute?.let(::AppDestination)
             when {
@@ -103,7 +101,7 @@ fun AppNavigation(
     // Never past Home: a second tap on a back arrow mid-transition would otherwise pop Home and leave nothing drawn.
     val backToHome: () -> Unit = { navController.popBackStack(HOME, inclusive = false) }
     // No navigation bar: Home is the app, Settings and the whole of Recent open from it and return with back (#546).
-    ChromeContent(Modifier.safeDrawingPadding()) {
+    ChromeContent {
         NavHost(
             navController = navController,
             startDestination = HOME,

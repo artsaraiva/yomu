@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -47,10 +48,11 @@ fun PaperSurface(
     )
 }
 
+/** The page every screen sits on: paper to the window's edges, [content] clear of the system bars, cutout and keyboard. */
 @Composable
-fun ChromeContent(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
-    PaperSurface(modifier = modifier.fillMaxSize(), elevation = PaperElevation.Page) {
-        Box(contentAlignment = Alignment.TopCenter) {
+fun ChromeContent(content: @Composable BoxScope.() -> Unit) {
+    PaperSurface(modifier = Modifier.fillMaxSize(), elevation = PaperElevation.Page) {
+        Box(Modifier.safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(horizontal = 16.dp), content = content)
         }
     }
