@@ -5,7 +5,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -178,18 +177,18 @@ private fun AboutSheet(onDismiss: () -> Unit) {
     }
 }
 
+/** A settings screen: [title] and Back pinned in a [PaperScreen] header, [description] and [content] scrolling under it. */
 @Composable
 internal fun SettingsPage(title: String, description: String? = null, onBack: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            onBack?.let { IconButton(onClick = it) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }
-            Text(title, style = MaterialTheme.typography.headlineLarge)
+    val scroll = rememberScrollState()
+    PaperScreen(title, scroll, onBack) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+            content()
         }
-        description?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-        content()
     }
 }
 
