@@ -114,7 +114,7 @@ The colours are defined once, as `YomuColors.controls` in `ui/theme/PaperControl
 | role | token | used for |
 |---|---|---|
 | `on` | `ink` | an on switch's track, the picked segment, a radio's dot and ring, a slider's thumb and travelled track |
-| `onMark` | `paper-raised` | what sits on `on`: an on switch's thumb, the picked segment's label, a slider's ticks |
+| `onMark` | `paper-raised` | what sits on `on`: an on switch's thumb, the picked segment's label |
 | `off` | `ink-muted` | an off switch's outline and thumb, an unpicked radio's ring, the bar's outline, the track ahead of a slider's thumb |
 | `surface` | `paper-raised` | the paper under an off or unpicked state |
 | `divider` | `edge` | the line between two segments |
@@ -125,7 +125,7 @@ The colours are defined once, as `YomuColors.controls` in `ui/theme/PaperControl
 | **Switch** | A 52×32 dp pill. Off: `surface` track with a 2 dp `off` outline and a 16 dp `off` thumb at the start. On: track filled with `on` and a 24 dp `onMark` thumb at the end. The state shows in fill, side and size, not in colour alone. | `PaperSwitch`, inside a row that is the switch | a framework `Switch` dressed by `styleAsPanelSwitch` |
 | **Segmented choice** | One bar with a 1 dp `off` outline and 12 dp corners, `divider` lines between segments, the picked segment filled with `on` and labelled in `onMark`. Used for two to four short, always-visible options. | `PaperSegments` | `PanelSegments` |
 | **Radio** | Material's radio in the control colours: `on` ring and dot when picked, `off` ring when not. Used for a list of choices, one per row; the row is the tap target. | `PaperRadio` | a framework `RadioButton` tinted by `applyPaperColors` |
-| **Slider** | `on` thumb and travelled track, `off` track ahead of it, `onMark` ticks at each step. | `paperSliderColors()` | none |
+| **Slider** | `on` thumb and travelled track, `off` track ahead of it. Steps draw no ticks, which would turn a long slider's track into a dotted line. | `paperSliderColors()` | none |
 | **Section label** | The label over a group of rows: sentence case, the `label` type style in `ink-muted`, announced as a heading. Never uppercase. | `SectionLabel` | none |
 
 One drawable, `PaperSwitchDrawable`, paints the switch in both places, and the shared measurements live in `PaperSwitchSpec` and `PaperSegmentsSpec`, so a change to a control is one edit.

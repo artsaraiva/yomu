@@ -23,12 +23,15 @@ fun PaperRadio(selected: Boolean, onClick: (() -> Unit)? = null, enabled: Boolea
     )
 }
 
-/** Every slider's colours: an ink thumb, ink where it has travelled, muted track ahead of it, paper ticks on both. */
+/**
+ * Every slider's colours: an ink thumb, ink where it has travelled and a muted track ahead of it. Steps draw no ticks:
+ * a slider of a hundred steps would turn its track into a dotted line.
+ */
 @Composable
 fun paperSliderColors(): SliderColors {
     val controls = LocalYomuColors.current.controls
     return SliderDefaults.colors(
         thumbColor = Color(controls.on), activeTrackColor = Color(controls.on), inactiveTrackColor = Color(controls.off),
-        activeTickColor = Color(controls.onMark), inactiveTickColor = Color(controls.onMark)
+        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent
     )
 }
