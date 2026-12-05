@@ -21,9 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.lerp
@@ -34,10 +31,10 @@ private const val SHRINK_MS = 200
 
 /**
  * A chrome screen whose header stays put while [body] scrolls under it (#629): Back when [onBack] is given, the
- * screen's [title], and its [action], such as Recent's Clear. [scroll] is the state [body] scrolls with. Once it leaves
- * the top, the title shrinks from a headline to a title and an edge line marks where the body slides under the header,
- * so a long screen keeps its way out and its action in reach. The header has no surface of its own: it is drawn on the
- * screen's paper.
+ * screen's [title], and its [action], such as Recent's Clear, so a long screen keeps its way out and its action in
+ * reach. [scroll] is the state [body] scrolls with; once it leaves the top, the title shrinks from a headline to a
+ * title. The header has no surface, shadow or line of its own: it is drawn on the screen's paper, and the body is cut
+ * off where it starts. A line the width of the column would close the top of a card cut there.
  */
 @Composable
 fun PaperScreen(
@@ -57,16 +54,10 @@ fun PaperScreen(
 private fun ScreenHeader(title: String, scrolled: Boolean, onBack: (() -> Unit)?, action: (@Composable () -> Unit)?) {
     val reduceMotion = rememberReduceMotion()
     val shrink by animateFloatAsState(if (scrolled) 1f else 0f, if (reduceMotion) snap() else tween(SHRINK_MS), label = "header shrink")
-    val edge = Color(LocalYomuColors.current.edge)
     Row(
         Modifier
             .fillMaxWidth()
-            .drawBehind {
-                val stroke = 1.dp.toPx()
-                val y = size.height - stroke / 2
-                drawLine(edge.copy(alpha = shrink), Offset(0f, y), Offset(size.width, y), stroke)
-            }
-            .padding(top = lerp(24.dp, 8.dp, shrink))
+            .padding(top = lerp(24.dp, 8.dp, shrink), bottom = lerp(0.dp, 8.dp, shrink))
             // A minimum, never a fixed height, so a larger font grows the header instead of clipping the title.
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically
