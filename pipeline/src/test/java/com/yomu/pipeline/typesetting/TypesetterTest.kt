@@ -73,13 +73,13 @@ class TypesetterTest {
     }
 
     @Test
-    fun `default background is white and text is black`() {
+    fun `default background is opaque white and text is black`() {
         val result = typesetter.typeset(
             listOf(bubble(1, "Test")),
             mapOf(1 to bounds(100f, 60f))
         )
         val b = result.first()
-        assertEquals(0xF0FFFFFF.toInt(), b.backgroundColor)
+        assertEquals(0xFFFFFFFF.toInt(), b.backgroundColor)
         assertEquals(0xFF000000.toInt(), b.textColor)
     }
 

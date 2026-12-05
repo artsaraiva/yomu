@@ -8,38 +8,18 @@ import com.yomu.pipeline.translation.TranslatedBubble
 import kotlin.math.abs
 import kotlin.math.sqrt
 
-data class TypesetBubble(
-    val bubbleId: Int,
-    val translatedText: String,
-    val originalText: String,
-    val fontSize: Float,
-    val textLines: List<String>,
-    val boundingBox: FloatArray,
-    val backgroundColor: Int = 0xF0FFFFFF.toInt(),
-    val textColor: Int = 0xFF000000.toInt(),
-    /** The balloon interior the lines follow, null for a plain box; its bounds are [boundingBox]. */
-    val shape: BalloonShape? = null,
-    /** The glyph box, painted with [shape] so the Japanese stays hidden where an oval is narrower. */
-    val coverBox: FloatArray? = null,
-    /** [boundingBox] was enlarged past the area the text was given, to hold it at the smallest size. */
-    val grown: Boolean = false
-) {
-    // Typesetting fits the box against this height, so rendering has to draw with it too.
-    val lineHeight: Float get() = fontSize * LINE_HEIGHT_RATIO
+/**
+ * Lays translated text into bubbles. Sizes are in pixels of the captured page; [pixelsPerSp], the display's density,
+ * turns the sp limits into them, so text is the same physical size on every screen. [fontSizeScale] is the reader's
+ * text-size setting, applied on top of the limits.
+ */
+class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float = 1f) {
 
     companion object {
-        const val LINE_HEIGHT_RATIO = 1.5f
-    }
-}
-
-class Typesetter(var fontSizeScale: Float = 1.0f) {
-
-    companion object {
-        private const val MIN_FONT_SIZE = 10f
-        private const val MAX_FONT_SIZE = 36f
-        // A box narrower than its longest word at this size is widened rather than breaking the
-        // word letter by letter (a tall text box around vertical はい rendered "Y / e / s").
-        private const val MIN_WORD_FONT_SIZE = 20f
+        private const val MIN_FONT_SP = 10f
+        private const val MAX_FONT_SP = 14f
+        private const val MIN_READER_SCALE = 0.5f
+        private const val MAX_READER_SCALE = 2f
         // CJK punctuation, kana and ideographs all sit at or above U+3000.
         private const val CJK_START = 0x3000
         private const val PADDING = 0.1f
@@ -58,44 +38,58 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
         typeface = Typeface.DEFAULT
     }
 
+    private val minFontSize: Float get() = MIN_FONT_SP * pixelsPerSp
+    private val maxFontSize: Float get() = MAX_FONT_SP * pixelsPerSp
+    private val readerScale: Float get() = fontSizeScale.coerceIn(MIN_READER_SCALE, MAX_READER_SCALE)
+
+    /** Typesets each translation into its box on its own, as a plain rectangle. */
     fun typeset(
         translations: List<TranslatedBubble>,
         bubbleBounds: Map<Int, FloatArray>
-    ): List<TypesetBubble> {
-        return translations.map { translation ->
-            val bounds = bubbleBounds[translation.bubbleId]
-                ?: floatArrayOf(0f, 0f, 100f, 50f)
-
-            val cleaned = cleanText(translation.translatedText)
-            val boxWidth = (bounds[2] - bounds[0]) * (1 - PADDING * 2)
-            val maxHeight = (bounds[3] - bounds[1]) * (1 - PADDING * 2)
-            val searchWidth = maxOf(boxWidth, longestWordWidth(cleaned, MIN_WORD_FONT_SIZE))
-            val fontSize = calculateFontSize(cleaned, searchWidth, maxHeight)
-            // fontSizeScale can push a word past the searched width, so widen to the final size too.
-            val maxWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
-            val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
-            val textHeight = lineHeight(fontSize) * lines.size
-            val box = grownBounds(bounds, maxWidth, textHeight)
-
-            TypesetBubble(
-                bubbleId = translation.bubbleId,
-                translatedText = cleaned,
-                originalText = translation.originalText,
-                fontSize = fontSize,
-                textLines = lines,
-                boundingBox = box,
-                grown = box !== bounds
-            )
-        }
+    ): List<TypesetBubble> = translations.map { translation ->
+        typesetRect(translation, bubbleBounds[translation.bubbleId] ?: floatArrayOf(0f, 0f, 100f, 50f), maxFontSize)
     }
 
     /**
      * Typesets [translation] into [area]: lines shaped to its balloon when that gives a larger font
-     * than today's rectangle, the rectangle otherwise, so no bubble's font shrinks.
+     * than the rectangle, the rectangle otherwise. A bubble with room for more is held to what
+     * [page] allows, so one page reads as one text size.
      */
-    fun typeset(translation: TranslatedBubble, area: RenderArea): TypesetBubble {
-        val rect = typeset(listOf(translation), mapOf(translation.bubbleId to area.box)).single()
-        return largerFont(rect, area.shape?.let { typesetShaped(translation, it, area.glyphBox) })
+    fun typeset(translation: TranslatedBubble, area: RenderArea, page: PageFontSizes = PageFontSizes()): TypesetBubble {
+        val fit = typesetWithin(translation, area, maxFontSize)
+        val ceiling = page.ceilingFor(fit.fontSize / readerScale)
+        return if (fit.fontSize / readerScale <= ceiling) fit else typesetWithin(translation, area, ceiling)
+    }
+
+    /** The larger of the rectangle and the shaped lines, neither above [ceiling] before the reader's scale. */
+    private fun typesetWithin(translation: TranslatedBubble, area: RenderArea, ceiling: Float): TypesetBubble {
+        val rect = typesetRect(translation, area.box, ceiling)
+        return largerFont(rect, area.shape?.let { typesetShaped(translation, it, area.glyphBox, ceiling) })
+    }
+
+    private fun typesetRect(translation: TranslatedBubble, bounds: FloatArray, ceiling: Float): TypesetBubble {
+        val cleaned = cleanText(translation.translatedText)
+        val boxWidth = (bounds[2] - bounds[0]) * (1 - PADDING * 2)
+        val maxHeight = (bounds[3] - bounds[1]) * (1 - PADDING * 2)
+        // A box narrower than its longest word at the smallest size is widened rather than breaking
+        // the word letter by letter (a tall text box around vertical はい rendered "Y / e / s").
+        val searchWidth = maxOf(boxWidth, longestWordWidth(cleaned, minFontSize))
+        val fontSize = calculateFontSize(cleaned, searchWidth, maxHeight, ceiling) * readerScale
+        // The reader's scale can push a word past the searched width, so widen to the final size too.
+        val maxWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
+        val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
+        val textHeight = lineHeight(fontSize) * lines.size
+        val box = grownBounds(bounds, maxWidth, textHeight)
+
+        return TypesetBubble(
+            bubbleId = translation.bubbleId,
+            translatedText = cleaned,
+            originalText = translation.originalText,
+            fontSize = fontSize,
+            textLines = lines,
+            boundingBox = box,
+            grown = box !== bounds
+        )
     }
 
     /**
@@ -103,7 +97,12 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
      * rectangle its full padded width. Font sizes go from the largest down and, per size, line
      * counts from one up; the first fit wins. Null when nothing fits at the smallest size.
      */
-    private fun typesetShaped(translation: TranslatedBubble, shape: BalloonShape, coverBox: FloatArray): TypesetBubble? {
+    private fun typesetShaped(
+        translation: TranslatedBubble,
+        shape: BalloonShape,
+        coverBox: FloatArray,
+        ceiling: Float
+    ): TypesetBubble? {
         val cleaned = cleanText(translation.translatedText)
         if (cleaned.isEmpty()) return null
         val bounds = shape.bounds
@@ -111,9 +110,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
         val a = (bounds[2] - bounds[0]) / 2f * (1 - pad * 2)
         val b = (bounds[3] - bounds[1]) / 2f * (1 - pad * 2)
         // Sizes are final sizes, the reader's scale already applied, so the lines are measured as drawn.
-        val largest = (MAX_FONT_SIZE * fontSizeScale).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE * 2f)
-        val smallest = (MIN_FONT_SIZE * fontSizeScale).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE * 2f)
-        var size = largest
+        val smallest = minFontSize * readerScale
+        var size = ceiling * readerScale
         while (size >= smallest) {
             val lh = lineHeight(size)
             for (n in 1..(2 * b / lh).toInt()) {
@@ -164,17 +162,19 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
         OCR_TOKEN_REGEX.replace(text, "")
             .let { WHITESPACE_REGEX.replace(it.trim(), " ") }
 
-    private fun calculateFontSize(text: String, maxWidth: Float, maxHeight: Float): Float {
-        var low = MIN_FONT_SIZE
-        var high = MAX_FONT_SIZE
-        var bestSize = MIN_FONT_SIZE
+    /** The largest size up to [ceiling] the text fits the box at, the smallest size when none does. */
+    private fun calculateFontSize(text: String, maxWidth: Float, maxHeight: Float, ceiling: Float): Float {
+        fun fits(size: Float): Boolean =
+            lineHeight(size) * wrapText(text, maxWidth, size).size <= maxHeight && longestWordWidth(text, size) <= maxWidth
+
+        if (fits(ceiling)) return ceiling
+        var low = minFontSize
+        var high = ceiling
+        var bestSize = minFontSize
 
         while (low <= high) {
             val mid = (low + high) / 2
-            val lines = wrapText(text, maxWidth, mid)
-            val totalHeight = lineHeight(mid) * lines.size
-
-            if (totalHeight <= maxHeight && longestWordWidth(text, mid) <= maxWidth) {
+            if (fits(mid)) {
                 bestSize = mid
                 low = mid + 1
             } else {
@@ -182,7 +182,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f) {
             }
         }
 
-        return (bestSize * fontSizeScale).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE * 2f)
+        return bestSize
     }
 
     private fun lineHeight(fontSize: Float): Float = fontSize * TypesetBubble.LINE_HEIGHT_RATIO
