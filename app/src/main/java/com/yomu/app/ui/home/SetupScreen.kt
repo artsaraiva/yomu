@@ -31,7 +31,8 @@ private const val PERMISSION_TITLE = "Let Yomu draw over your manga app"
 
 /**
  * First-run setup as one stepper (#547): the language, the reading kit, then permission to draw over other apps. The
- * step whose turn it is opens in place; once all three are done the screen's one action starts reading.
+ * step whose turn it is opens in place with its next action in the accent (#630); once all three are done that action
+ * starts reading.
  */
 @Composable
 fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: () -> Unit, onOpenDestination: (AppDestination) -> Unit) {
@@ -82,19 +83,14 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
         when (phases.getValue(SetupStepId.Permission)) {
             SetupPhase.Done -> DoneStep("Draw over your manga app", "Allowed")
             SetupPhase.Active -> ActiveStep(3, PERMISSION_TITLE, "Yomu draws its button and translations on top of the page you're reading.") {
-                PaperButton("Open Android settings", {
+                PrimaryStepAction("Open Android settings", {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
-                }, Modifier.fillMaxWidth())
+                })
             }
             SetupPhase.Later -> LaterStep(3, PERMISSION_TITLE, "Opens Android settings. Then you can start reading.")
         }
         if (allDone) {
-            PaperAction(onClick = { if (viewModel.completeSetup()) onStartReading() }, accented = true, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Default.PlayArrow, contentDescription = null)
-                    Text("Start reading", style = MaterialTheme.typography.titleLarge)
-                }
-            }
+            PrimaryStepAction("Start reading", { if (viewModel.completeSetup()) onStartReading() }, icon = Icons.Default.PlayArrow)
             Text(
                 "Android asks to share your screen each time you turn reading on.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -157,6 +153,6 @@ private fun LanguageStep(state: HomeUiState, onChoose: (TargetLanguage) -> Unit,
                 }
             }
         }
-        PaperButton("Continue", onConfirm, Modifier.fillMaxWidth())
+        PrimaryStepAction("Continue", onConfirm)
     }
 }

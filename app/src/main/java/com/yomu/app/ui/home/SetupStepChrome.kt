@@ -77,7 +77,7 @@ internal fun StepWarning(text: String) {
     val warn = Color(LocalYomuColors.current.warn)
     Surface(
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(2.dp, warn)
+        contentColor = MaterialTheme.colorScheme.onSurface, border = BorderStroke(2.dp, warn)
     ) {
         Row(
             Modifier.padding(12.dp).semantics(mergeDescendants = true) {},

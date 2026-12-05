@@ -62,9 +62,9 @@ internal fun KitStep(
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                if (state.setupLowMemory) Text("This phone has little memory. Yomu may close while translating.")
-                if (state.onMeteredNetwork && !kit.downloaded) Text("You're on mobile data.")
-                PaperButton(if (kit.downloaded) "Continue" else "Download", onDownload, Modifier.fillMaxWidth(), enabled = kit.tooBig == null)
+                if (state.setupLowMemory) StepWarning("This phone has little memory. Yomu may close while translating.")
+                if (state.onMeteredNetwork && !kit.downloaded) StepWarning("You're on mobile data. Use Wi-Fi if your data plan has a limit.")
+                PrimaryStepAction(if (kit.downloaded) "Continue" else "Download", onDownload, enabled = kit.tooBig == null)
             }
         }
         Divider()
@@ -78,7 +78,10 @@ internal fun KitStep(
     }
 }
 
-/** One bar and one count for the whole kit. TalkBack hears the download start and end, not each update. */
+/**
+ * The kit's size, and once the download starts one bar and one count for the whole kit: an empty bar before then reads
+ * as stuck (#630). TalkBack hears the download start and end, not each update.
+ */
 @Composable
 private fun KitProgress(kit: SetupKit) {
     Column(
@@ -88,7 +91,7 @@ private fun KitProgress(kit: SetupKit) {
         },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LinearProgressIndicator(
+        if (kit.running) LinearProgressIndicator(
             progress = kit.fraction,
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
             color = Color(LocalYomuColors.current.accent),
@@ -163,13 +166,22 @@ private fun TranslatorChoice(state: HomeUiState, onChoose: (String?) -> Unit) {
     }
 }
 
-/** The chosen translator's picker entries: one that isn't set up opens its screen, and picking a model finishes this step. */
+/**
+ * The chosen translator's picker entries: one that isn't set up opens its screen, and picking a model finishes this step.
+ * A lone entry, such as the server's setup, is the step's next action; a list of models is a choice, so none is put first.
+ */
 @Composable
 private fun TranslatorEntries(group: PickerGroup, onPick: (PickerGroup, TranslatorPickerEntry) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(group.name, style = MaterialTheme.typography.titleMedium)
-        group.entries.forEach { entry ->
-            PaperButton(entry.subtitle?.let { "${entry.name} · $it" } ?: entry.name, { onPick(group, entry) }, Modifier.fillMaxWidth())
+        val only = group.entries.singleOrNull()
+        if (only != null) {
+            only.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            PrimaryStepAction(only.name, { onPick(group, only) })
+        } else {
+            group.entries.forEach { entry ->
+                PaperButton(entry.subtitle?.let { "${entry.name} · $it" } ?: entry.name, { onPick(group, entry) }, Modifier.fillMaxWidth())
+            }
         }
     }
 }
