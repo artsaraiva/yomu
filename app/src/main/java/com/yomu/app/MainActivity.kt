@@ -8,16 +8,19 @@ import com.yomu.core.Constants
 import com.yomu.core.TargetLanguage
 import com.yomu.app.ui.theme.*
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import com.yomu.app.service.OverlayService
 import com.yomu.app.ui.navigation.AppNavigation
 import com.yomu.app.ui.navigation.TranslatorPageSide
@@ -102,13 +105,15 @@ class MainActivity : ComponentActivity() {
                 onDispose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
             }
             val mode = resolveThemeMode(theme, isSystemInDarkTheme())
+            val colors = if (mode == ThemeMode.Night) NightPaper else DayPaper
+            // Clear bars over the paper, their icons in the theme's ink. The window's own background follows too, since
+            // the one its theme gave it is the system's paper, not a theme the reader picked in Settings (#616).
             SideEffect {
-                WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = mode == ThemeMode.Day
-                    isAppearanceLightNavigationBars = mode == ThemeMode.Day
-                }
+                val bars = if (mode == ThemeMode.Day) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+                window.setBackgroundDrawable(ColorDrawable(colors.paper))
             }
-            YomuTheme(colors = if (mode == ThemeMode.Night) NightPaper else DayPaper) {
+            YomuTheme(colors = colors) {
                 AppNavigation(
                     onRequestScreenCapture = { launchScreenCaptureConsent() },
                     languageRequest = languageRequest,

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- paper in YomuColors' day palette; WindowPaperTest holds the two together. -->
+    <color name="window_paper">#F4E9D0</color>
+    <bool name="window_light_bars">true</bool>
+</resources>
