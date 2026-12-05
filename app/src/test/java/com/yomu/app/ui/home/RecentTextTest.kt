@@ -1,6 +1,8 @@
 package com.yomu.app.ui.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentTextTest {
@@ -33,6 +35,40 @@ class RecentTextTest {
     @Test
     fun `text that isn't in the saved form is shown as it is`() {
         assertEquals(listOf(RecentBubble("", "Just some text")), recentBubbles("Just some text"))
+    }
+
+    @Test
+    fun `two saves that read the same Japanese are the same region, whatever it became and in any order`() {
+        assertTrue(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[4] い → Right.\n[3] あ → Oh."))
+    }
+
+    @Test
+    fun `a region read again is still the same region when one bubble in five drifts or goes missing`() {
+        val page = "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほぉ → Huh"
+
+        assertTrue(sameRegion(page, "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほお → Huh"))
+        assertTrue(sameRegion(page, "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E"))
+    }
+
+    @Test
+    fun `saves that share less than four in five of their bubbles are different regions`() {
+        assertFalse(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah.\n[1] う → Yes."))
+        assertFalse(sameRegion("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah."))
+        assertFalse(sameRegion("[0] あ → A\n[1] い → I\n[2] う → U", "[0] あ → A\n[1] い → I\n[2] お → O"))
+    }
+
+    @Test
+    fun `text that isn't in the saved form is never the same region as anything`() {
+        assertFalse(sameRegion("Just some text", "Just some text"))
+        assertFalse(sameRegion("[0]  → Hello", "[0]  → Hello"))
+    }
+
+    @Test
+    fun `a page can only be the same region as pages with close to as many bubbles`() {
+        assertEquals(1..1, sameRegionBubbleCounts(1))
+        assertEquals(2..2, sameRegionBubbleCounts(2))
+        assertEquals(4..6, sameRegionBubbleCounts(5))
+        assertEquals(13..20, sameRegionBubbleCounts(16))
     }
 
     @Test
