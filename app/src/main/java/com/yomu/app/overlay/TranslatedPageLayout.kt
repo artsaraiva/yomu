@@ -11,10 +11,25 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 internal open class TranslatedPageLayout(context: Context) : FrameLayout(context) {
+    private val back = CloseOnBack { onGesture(TranslatedPageGestures.Outcome.CloseCard) }
+
+    /** The open bubble card, which system Back closes (#626). */
     var card: View? = null
+        set(value) {
+            field = value
+            if (value != null) back.take(this) else back.release()
+        }
 
     /** While the card's fields are being typed in, a drag that starts on it edits text and dismisses nothing (#553). */
     var typing = false
+
+    /** What the page's window takes from the reading app: Back while a card is open, and the keyboard too while it is typed in. */
+    val input: WindowInput
+        get() = when {
+            card == null -> WindowInput.None
+            typing -> WindowInput.Keyboard
+            else -> WindowInput.Back
+        }
     var drawnBounds: List<OverlayBounds> = emptyList()
     var onGesture: (TranslatedPageGestures.Outcome) -> Unit = {}
 
@@ -56,12 +71,8 @@ internal open class TranslatedPageLayout(context: Context) : FrameLayout(context
         return handled
     }
 
-    /** Back closes an open card. Keys only reach the page while a card's fields hold the keyboard. */
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.keyCode != KeyEvent.KEYCODE_BACK || card == null) return super.dispatchKeyEvent(event)
-        if (event.action == KeyEvent.ACTION_UP) onGesture(TranslatedPageGestures.Outcome.CloseCard)
-        return true
-    }
+    /** Back closes an open card. Keys reach the page only while its window takes [input] beyond None. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean = back.onKey(event) || super.dispatchKeyEvent(event)
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean =
         outcome == TranslatedPageGestures.Outcome.DismissPage

@@ -86,7 +86,7 @@ class TranslationRenderOverlay(
                         card?.let(::removeView)
                         card = null
                         typing = false
-                        windowManager.setTyping(this, params, typing = false)
+                        windowManager.setInput(this, params, input)
                     }
                     is TranslatedPageGestures.Outcome.OpenCard -> {
                         val tapped = drawnBounds[outcome.bubbleIndex]
@@ -96,11 +96,12 @@ class TranslationRenderOverlay(
                             saveName = saveName,
                             setTyping = {
                                 typing = it
-                                windowManager.setTyping(this, params, it)
+                                windowManager.setInput(this, params, input)
                             },
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) }
                         )
                         card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host).also(::addView)
+                        windowManager.setInput(this, params, input)
                     }
                 }
             }

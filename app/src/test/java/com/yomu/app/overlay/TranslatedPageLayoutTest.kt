@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Rect
 import android.os.Looper
 import android.os.SystemClock
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -13,6 +14,7 @@ import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -114,6 +116,44 @@ class TranslatedPageLayoutTest {
         touch(page, MotionEvent.ACTION_UP, x - 100, y)
 
         assertEquals(emptyList<TranslatedPageGestures.Outcome>(), outcomes)
+    }
+
+    @Test
+    fun `back closes an open card`() {
+        val page = page()
+        val outcomes = mutableListOf<TranslatedPageGestures.Outcome>()
+        page.onGesture = { outcomes.add(it) }
+
+        assertTrue(page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        assertTrue(page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+
+        assertEquals(listOf(TranslatedPageGestures.Outcome.CloseCard), outcomes)
+    }
+
+    @Test
+    fun `back with no card open is left to the reading app`() {
+        val page = page()
+        val outcomes = mutableListOf<TranslatedPageGestures.Outcome>()
+        page.onGesture = { outcomes.add(it) }
+        page.card = null
+
+        assertFalse(page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+        assertFalse(page.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+
+        assertEquals(emptyList<TranslatedPageGestures.Outcome>(), outcomes)
+    }
+
+    @Test
+    fun `the page's window takes back while a card is open and the keyboard too while it is typed in`() {
+        val page = page()
+        assertEquals(WindowInput.Back, page.input)
+
+        page.typing = true
+        assertEquals(WindowInput.Keyboard, page.input)
+
+        page.card = null
+        page.typing = false
+        assertEquals(WindowInput.None, page.input)
     }
 
     private fun page(longText: Boolean = false, atTop: Boolean = true): TranslatedPageLayout {
