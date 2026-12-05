@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,25 +28,25 @@ import androidx.compose.ui.unit.dp
 /** A row of [options] of which exactly one, [selected], is on; the on segment is inked in. */
 @Composable
 fun <T> PaperSegments(options: List<T>, selected: T, label: (T) -> String, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
-    val colors = LocalYomuColors.current
+    val colors = LocalYomuColors.current.controls
     Surface(
-        modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small,
-        color = Color(colors.paperRaised), border = BorderStroke(1.dp, Color(colors.inkMuted))
+        modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(PaperSegmentsSpec.CORNER.dp),
+        color = Color(colors.surface), border = BorderStroke(PaperSegmentsSpec.OUTLINE.dp, Color(colors.off))
     ) {
         Row(Modifier.selectableGroup().height(IntrinsicSize.Min)) {
             options.forEachIndexed { index, option ->
                 val on = option == selected
-                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(Color(colors.edge)))
+                if (index > 0) Box(Modifier.width(PaperSegmentsSpec.OUTLINE.dp).fillMaxHeight().background(Color(colors.divider)))
                 Box(
-                    Modifier.weight(1f).heightIn(min = 48.dp).fillMaxHeight()
-                        .background(if (on) Color(colors.ink) else Color.Transparent)
+                    Modifier.weight(1f).heightIn(min = PaperSegmentsSpec.MIN_HEIGHT.dp).fillMaxHeight()
+                        .background(if (on) Color(colors.on) else Color.Transparent)
                         .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(option) })
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         label(option), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                        color = Color(if (on) colors.paperRaised else colors.ink)
+                        color = Color(if (on) colors.onMark else colors.label)
                     )
                 }
             }

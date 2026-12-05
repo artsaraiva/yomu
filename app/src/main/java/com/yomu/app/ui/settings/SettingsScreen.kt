@@ -1,11 +1,6 @@
 package com.yomu.app.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -17,12 +12,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -166,30 +159,13 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
     }
 }
 
-/** System, Day paper, Night paper as one segmented row; the Material 3 in use has no segmented button yet. */
+/** System, Day paper, Night paper as one segmented row. */
 @Composable
 private fun ThemeRow(theme: String, onChange: (String) -> Unit) {
-    val outline = MaterialTheme.colorScheme.outline
-    // Ink on raised paper: the paper colours leave no tinted container that reads as chosen.
-    val colors = LocalYomuColors.current
+    val labels = mapOf("system" to "System", "day" to "Day paper", "night" to "Night paper")
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Theme", style = MaterialTheme.typography.titleSmall)
-        Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).border(1.dp, outline, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).selectableGroup()
-        ) {
-            listOf("system" to "System", "day" to "Day paper", "night" to "Night paper").forEachIndexed { index, (mode, label) ->
-                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(outline))
-                val selected = theme == mode
-                Box(
-                    Modifier.weight(1f).heightIn(min = 44.dp)
-                        .background(if (selected) Color(colors.ink) else Color.Transparent)
-                        .selectable(selected, role = Role.RadioButton, onClick = { onChange(mode) }),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (selected) Color(colors.paperRaised) else Color.Unspecified)
-                }
-            }
-        }
+        PaperSegments(labels.keys.toList(), theme, { labels.getValue(it) }, onSelect = onChange)
     }
 }
 
