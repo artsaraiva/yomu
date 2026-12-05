@@ -3,6 +3,7 @@ package com.yomu.app.overlay
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -11,6 +12,8 @@ import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.TextView
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.BalloonShape
 import com.yomu.pipeline.typesetting.TypesetBubble
@@ -31,6 +34,8 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
+import org.robolectric.util.ReflectionHelpers.ClassParameter
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -179,6 +184,43 @@ class TranslationRenderOverlayTest {
 
         assertEquals(0, page.childCount)
         assertFalse(focusable(page, windowManager))
+    }
+
+    /**
+     * Auto mode, a new translation or a resize can take the page down between a back gesture and its callback, which
+     * the platform posts without checking it is still registered. Closing the card then would lay out a removed window.
+     */
+    @Test
+    @Config(sdk = [34])
+    fun `a back gesture that lands after the page is taken down does nothing`() {
+        val app = RuntimeEnvironment.getApplication()
+        // Predictive back on, as targetSdk 36 has it on Android 16, so Back goes to the window's callback.
+        ReflectionHelpers.callInstanceMethod<Unit>(
+            app.applicationInfo, "setEnableOnBackInvokedCallback", ClassParameter.from(Boolean::class.javaPrimitiveType, true)
+        )
+        val real = app.getSystemService(WindowManager::class.java)
+        var added: View? = null
+        val windows = object : WindowManager by real {
+            override fun addView(view: View, params: ViewGroup.LayoutParams) = real.addView(view, params).also { added = view }
+        }
+        // Through the windows the service gives the page, which pass a layout on to the real window manager.
+        val overlay = TranslationRenderOverlay(app, HideableWindows(windows), { _, _ -> true }) { null }
+        overlay.show(listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH)
+        val page = checkNotNull(added) as ViewGroup
+        shadowOf(Looper.getMainLooper()).idle()
+        page.measure(View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY))
+        page.layout(0, 0, 120, 80)
+        pixelAt(page, 0, 0)
+        tap(page, 60f, 40f)
+        shadowOf(Looper.getMainLooper()).idle()
+        val dispatcher: OnBackInvokedDispatcher = checkNotNull(page.findOnBackInvokedDispatcher())
+        val posted: OnBackInvokedCallback = checkNotNull(ReflectionHelpers.callInstanceMethod(dispatcher, "getTopCallback"))
+
+        overlay.dismissPage()
+        shadowOf(Looper.getMainLooper()).idle()
+        posted.onBackInvoked()
+
+        assertFalse(overlay.isShowing)
     }
 
     /** A drawn Spanish page of one bubble, laid out at the size it was captured. */
