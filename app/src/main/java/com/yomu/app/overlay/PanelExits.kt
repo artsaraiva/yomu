@@ -1,0 +1,40 @@
+package com.yomu.app.overlay
+
+import android.view.View
+import android.widget.LinearLayout
+
+/**
+ * The reading panel's exits (#625): Open Yomu at one end and Stop reading at the other. Stopping ends the session, so Stop
+ * reading asks first, in the exits' place, and only Stop ends it; Keep reading puts the exits back. Built afresh each time
+ * the panel opens, so a question left unanswered is gone the next time.
+ */
+internal class PanelExits(private val views: PanelViews, private val onOpenApp: () -> Unit, private val onStop: () -> Unit) {
+
+    fun createView(): LinearLayout = views.column().apply {
+        val exits = views.row(topMargin = 8)
+        val question = views.row(topMargin = 8)
+        val asking = views.label(QUESTION).apply {
+            layoutParams = views.weighted()
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        fun ask(asked: Boolean) {
+            exits.visibility = if (asked) View.GONE else View.VISIBLE
+            question.visibility = if (asked) View.VISIBLE else View.GONE
+            // Set again as it appears, so a screen reader hears the question in place of the button it was on.
+            if (asked) asking.text = QUESTION
+        }
+        exits.addView(views.textButton("Open Yomu", onOpenApp))
+        exits.addView(View(context).apply { layoutParams = views.weighted() })
+        exits.addView(views.textButton("Stop reading") { ask(true) })
+        question.addView(asking)
+        question.addView(views.textButton("Keep reading") { ask(false) })
+        question.addView(views.shapedButton("Stop", onStop))
+        addView(exits)
+        addView(question)
+        ask(false)
+    }
+
+    private companion object {
+        const val QUESTION = "Stop reading?"
+    }
+}

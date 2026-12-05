@@ -2,7 +2,6 @@ package com.yomu.app.overlay
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.View
@@ -16,9 +15,11 @@ import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.Constants
 
 /**
- * The panel a long-press on the floating button opens (#551). It docks where [readingPanelFrame] puts it, so
- * the page stays visible, and runs top to bottom by how often a reader needs each row: act on this page,
- * tune how pages read, leave. Nothing in it is drawn in the accent, which belongs to the floating button.
+ * The panel a long-press on the floating button opens (#551). It docks where [readingPanelFrame] puts it, so the page stays
+ * visible, and runs top to bottom by how often a reader needs each row: act on this page, then the rows that tune every
+ * page, folded behind "More settings". Auto mode and the exits sit below those in a part that never scrolls, so a reader
+ * holding the phone in one hand reaches them as soon as the panel opens (#625). Nothing in it is drawn in the accent, which
+ * belongs to the floating button.
  */
 class ReadingPanel(
     private val context: Context,
@@ -42,10 +43,11 @@ class ReadingPanel(
     private val blockTouchesBelow: (onRelease: () -> Unit) -> Unit,
     private val unblockTouchesBelow: () -> Unit
 ) {
-    private var panelView: ScrollView? = null
-    private val inkTexts = mutableListOf<TextView>()
-    private val mutedTexts = mutableListOf<TextView>()
-    private val shapedButtons = mutableListOf<Button>()
+    private var panelView: LinearLayout? = null
+    private var params: WindowManager.LayoutParams? = null
+    private var buttonX = 0
+    private val views = PanelViews(context)
+    private val exits = PanelExits(views, onOpenApp = { remove(); onOpenAppRequested() }, onStop = onStopRequested)
     /** Each button that is enabled only while its rule holds, such as the last page's actions once a page exists. */
     private val enabledWhen = mutableMapOf<Button, () -> Boolean>()
     private var fontSizeLabel: TextView? = null
@@ -60,16 +62,18 @@ class ReadingPanel(
     /** Opens the panel; [buttonX] is the floating button's left edge, which picks the side in landscape. */
     fun show(buttonX: Int) {
         if (panelView != null) return
-        val available = overlayControlSize(context, windowManager)
-        val content = ScrollView(context).apply {
-            addView(createContentView())
+        this.buttonX = buttonX
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             background = context.paperBackground()
             elevation = density
+            addView(ScrollView(context).apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+                addView(createBody())
+            })
+            addView(createPinned())
         }
-        val frame = readingPanelFrame(available.x, available.y, buttonX, dp(8), dp(SIDE_WIDTH_DP)) { width ->
-            content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-            content.measuredHeight
-        }
+        val frame = frameFor(content)
         val params = WindowManager.LayoutParams(
             frame.width, frame.height, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
@@ -80,11 +84,12 @@ class ReadingPanel(
             y = frame.y
         }
         panelView = content
+        this.params = params
         updateAppearance()
         blockTouchesBelow(::remove)
         windowManager.addView(content, params)
         content.alpha = 0f
-        if (ValueAnimator.areAnimatorsEnabled()) content.translationY = dp(16).toFloat()
+        if (ValueAnimator.areAnimatorsEnabled()) content.translationY = views.dp(16).toFloat()
         content.animate().alpha(1f).translationY(0f).setDuration(180).start()
     }
 
@@ -94,10 +99,9 @@ class ReadingPanel(
             if (it.isAttachedToWindow) windowManager.removeView(it)
         }
         panelView = null
+        params = null
         unblockTouchesBelow()
-        inkTexts.clear()
-        mutedTexts.clear()
-        shapedButtons.clear()
+        views.clear()
         enabledWhen.clear()
         fontSizeLabel = null
         smallerText = null
@@ -106,17 +110,8 @@ class ReadingPanel(
 
     fun updateAppearance() {
         val colors = context.paperColors()
-        panelView?.background = context.paperBackground()
-        inkTexts.forEach { it.setTextColor(colors.ink) }
-        mutedTexts.forEach { it.setTextColor(colors.inkMuted) }
-        val dimmable = ColorStateList(
-            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-            intArrayOf(colors.inkMuted, colors.ink)
-        )
-        shapedButtons.forEach {
-            it.setTextColor(dimmable)
-            it.background = context.paperBackground()
-        }
+        panelView?.background = context.paperBackground(colors)
+        views.applyColors(colors)
         languageSwitch.applyColors(colors)
         recallSwitch.applyColors(colors)
         autoModeSwitch.applyColors(colors)
@@ -131,54 +126,86 @@ class ReadingPanel(
     /** Re-checks the buttons that need a last page, or no page translating, after either changes. */
     fun refreshAvailability() = enabledWhen.forEach { (button, enabled) -> button.isEnabled = enabled() }
 
-    private fun createContentView(): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(dp(16), dp(8), dp(16), dp(8))
-        addView(row().apply {
+    private fun frameFor(content: View): PanelFrame {
+        val available = overlayControlSize(context, windowManager)
+        return readingPanelFrame(available.x, available.y, buttonX, views.dp(8), views.dp(SIDE_WIDTH_DP)) { width ->
+            content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            content.measuredHeight
+        }
+    }
+
+    /** Fits the window to the panel again after a row folds or unfolds, such as More settings or the languages. */
+    private fun resize() {
+        val content = panelView ?: return
+        val params = params ?: return
+        val frame = frameFor(content)
+        if (frame.height != params.height || frame.y != params.y) {
+            params.width = frame.width
+            params.height = frame.height
+            params.x = frame.x
+            params.y = frame.y
+            if (content.isAttachedToWindow) windowManager.updateViewLayout(content, params)
+        } else {
+            // Measuring for the frame left the views sized for no height limit; lay them out in the window again.
+            content.requestLayout()
+        }
+    }
+
+    /** Resizes the window whenever this part of the panel changes height, once it has been laid out. */
+    private fun View.resizesPanel() = addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+        if (oldBottom > oldTop && bottom - top != oldBottom - oldTop) post(::resize)
+    }
+
+    /** What scrolls: the language, what acts on this page, and the rows that tune every page behind More settings. */
+    private fun createBody(): LinearLayout = views.column().apply {
+        setPadding(views.dp(16), views.dp(8), views.dp(16), views.dp(8))
+        addView(views.row().apply {
             gravity = Gravity.TOP
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                layoutParams = weighted()
+                layoutParams = views.weighted()
                 addView(languageSwitch.createView())
-                addView(TextView(context).apply {
-                    text = modelName()
-                    textSize = 13f
-                    mutedTexts.add(this)
-                })
+                addView(views.caption(modelName()))
             })
-            addView(textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
+            addView(views.textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
         })
         addView(regionRow())
-        addView(row(topMargin = 8).apply {
+        addView(views.row(topMargin = 8).apply {
             addView(lastPageButton("Translate again", onTranslateAgainRequested))
-            addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = dp(8) })
+            addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = views.dp(8) })
         })
-        addView(row(topMargin = 16).apply {
-            addView(label("Text size").apply { layoutParams = weighted() })
-            addView(shapedButton("−") { stepFontSize(FontSizeSteps.smaller(fontSizeScale)) }.apply {
-                contentDescription = "Smaller text"
-                smallerText = this
-            })
-            addView(label("").apply {
-                gravity = Gravity.CENTER
-                minWidth = dp(64)
-                fontSizeLabel = this
-            })
-            addView(shapedButton("+") { stepFontSize(FontSizeSteps.larger(fontSizeScale)) }.apply {
-                contentDescription = "Larger text"
-                largerText = this
-            })
-        })
-        addView(bubblesFoundChoice.createView())
-        addView(recallSwitch.createView())
-        addView(autoModeSwitch.createView())
-        addView(row(topMargin = 8).apply {
-            addView(textButton("Open Yomu") { remove(); onOpenAppRequested() })
-            addView(View(context).apply { layoutParams = weighted() })
-            addView(textButton("Stop reading", onStopRequested))
-        })
+        val tuning = views.column().apply {
+            addView(textSizeRow())
+            addView(bubblesFoundChoice.createView())
+            addView(recallSwitch.createView())
+        }
+        addView(views.disclosure("More settings", tuning))
+        addView(tuning)
         refreshFontSize()
         refreshAvailability()
+        resizesPanel()
+    }
+
+    /** What never scrolls: auto mode and the exits, in reach as soon as the panel opens. */
+    private fun createPinned(): LinearLayout = views.column().apply {
+        setPadding(views.dp(16), 0, views.dp(16), views.dp(8))
+        addView(views.divider())
+        addView(autoModeSwitch.createView())
+        addView(exits.createView())
+        resizesPanel()
+    }
+
+    private fun textSizeRow(): LinearLayout = views.row(topMargin = 8).apply {
+        addView(views.label("Text size").apply { layoutParams = views.weighted() })
+        addView(views.glyphButton("−", "Smaller text") { stepFontSize(FontSizeSteps.smaller(fontSizeScale)) }.also { smallerText = it })
+        addView(views.label("").apply {
+            gravity = Gravity.CENTER
+            minWidth = views.dp(64)
+            // Spoken as it changes, so a reader using TalkBack hears where each step landed.
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            fontSizeLabel = this
+        })
+        addView(views.glyphButton("+", "Larger text") { stepFontSize(FontSizeSteps.larger(fontSizeScale)) }.also { largerText = it })
     }
 
     private fun stepFontSize(scale: Float) {
@@ -198,56 +225,27 @@ class ReadingPanel(
      * or lets it go instead (#608). The panel is rebuilt each time it opens. Drawing and adjusting start a page, so they
      * wait while one translates; letting go doesn't.
      */
-    private fun regionRow(): LinearLayout = row(topMargin = 12).apply {
+    private fun regionRow(): LinearLayout = views.row(topMargin = 12).apply {
         if (!hasKeptBox()) {
             addView(regionButton("Translate part of the screen", onRegionRequested).apply { enabledWhen[this] = { !isTranslating() } })
             return@apply
         }
         addView(regionButton(ADJUST_BOX, onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
         addView(regionButton("Stop translating part of the screen", onLetGoRequested).apply {
-            (layoutParams as LinearLayout.LayoutParams).apply { marginStart = dp(8); weight = 2f }
+            (layoutParams as LinearLayout.LayoutParams).apply { marginStart = views.dp(8); weight = 2f }
         })
     }
 
     /** A button of the region row; each is as tall as its neighbour, whose label may wrap. */
-    private fun regionButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
+    private fun regionButton(label: String, action: () -> Unit): Button = views.shapedButton(label) { remove(); action() }.apply {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
     }
 
-    private fun lastPageButton(label: String, action: () -> Unit): Button = shapedButton(label) { remove(); action() }.apply {
+    private fun lastPageButton(label: String, action: () -> Unit): Button = views.shapedButton(label) { remove(); action() }.apply {
         // As tall as its neighbour, whose label may wrap at a large font scale.
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
         enabledWhen[this] = hasLastPage
     }
-
-    private fun label(text: String): TextView = TextView(context).apply {
-        this.text = text
-        textSize = 16f
-        inkTexts.add(this)
-    }
-
-    /** A button with the paper outline, so it reads as one over any artwork. */
-    private fun shapedButton(label: String, action: () -> Unit): Button = Button(context).apply {
-        styleAsPanelControl(label, action)
-        shapedButtons.add(this)
-    }
-
-    private fun textButton(label: String, action: () -> Unit): Button = Button(context).apply {
-        styleAsPanelControl(label, action)
-        background = null
-        inkTexts.add(this)
-    }
-
-    private fun row(topMargin: Int = 0): LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            .apply { this.topMargin = dp(topMargin) }
-    }
-
-    private fun weighted() = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-
-    private fun dp(value: Int): Int = (value * density).toInt()
 
     private companion object {
         /** The panel's width when it docks to a side in landscape. */

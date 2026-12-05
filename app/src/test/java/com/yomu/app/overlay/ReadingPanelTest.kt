@@ -1,11 +1,16 @@
 package com.yomu.app.overlay
 
+import android.graphics.drawable.GradientDrawable
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.Button
 import android.widget.RadioButton
+import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
+import androidx.core.view.ViewCompat
 import com.yomu.app.detection.BubblesFound
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.core.TargetLanguage
@@ -21,6 +26,7 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -43,6 +49,7 @@ class ReadingPanelTest {
     private var keptBox = false
     private var letGoRequests = 0
     private var adjustRequests = 0
+    private var stopRequests = 0
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
     private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
@@ -69,7 +76,7 @@ class ReadingPanelTest {
         onAdjustRequested = { adjustRequests++ },
         onReportRequested = {},
         onOpenAppRequested = {},
-        onStopRequested = {},
+        onStopRequested = { stopRequests++ },
         blockTouchesBelow = { releaseOutside = it },
         unblockTouchesBelow = { unblocks++ }
     )
@@ -336,9 +343,9 @@ class ReadingPanelTest {
         val content = shownContent()
         val rows = checkNotNull(content.withText("Translate again")).parent.parent as ViewGroup
         val actions = checkNotNull(content.withText("Translate again")).parent as View
-        val textSize = checkNotNull(content.withText("Text size")).parent as View
+        val textSize = checkNotNull(content.withText("Text size"))
 
-        assertTrue(rows.indexOfChild(actions) < rows.indexOfChild(textSize))
+        assertTrue(rows.indexOfChild(actions) < rows.indexOfChild(textSize.rowIn(rows)))
     }
 
     @Test
@@ -382,7 +389,7 @@ class ReadingPanelTest {
         bubblesFoundChoice.update(0.30f)
         val content = shownContent()
 
-        checkNotNull(content.withText("Bubbles found · Custom"))
+        checkNotNull(content.withText("$BUBBLES_LABEL · Custom"))
         assertTrue(BubblesFound.entries.none { checkNotNull(content.withText(it.label)).isSelected })
         assertEquals(emptyList<Float>(), thresholds)
     }
@@ -394,5 +401,130 @@ class ReadingPanelTest {
 
         assertTrue(content.texts().none { it.currentTextColor == DayPaper.accent })
         checkNotNull(content.withText("Stop reading"))
+    }
+
+    private fun View.isInside(group: View): Boolean = this === group || (parent as? View)?.isInside(group) == true
+
+    /** Whether this view and every parent up to [root] are visible; a detached panel never reports itself shown. */
+    private fun View.visibleWithin(root: View): Boolean =
+        visibility == View.VISIBLE && (this === root || (parent as? View)?.visibleWithin(root) == true)
+
+    private fun View.descendants(): List<View> =
+        listOf(this) + if (this is ViewGroup) (0 until childCount).flatMap { getChildAt(it).descendants() } else emptyList()
+
+    /** A reader holding the phone in one hand reaches the exits without scrolling, however long the rows above get (#625). */
+    @Test
+    fun autoModeOpenYomuAndStopReadingStayOutsideTheRowsThatScroll() {
+        val content = shownContent()
+        val body = content.descendants().filterIsInstance<ScrollView>().single()
+
+        listOf("Auto mode", "Open Yomu", "Stop reading").forEach { assertFalse(it, checkNotNull(content.withText(it)).isInside(body)) }
+        assertTrue(checkNotNull(content.withText("Translate again")).isInside(body))
+    }
+
+    /** The rows that tune every page wait behind one row, which keeps the panel short enough to open uncut (#625). */
+    @Test
+    fun theTuningRowsWaitBehindMoreSettingsWhichSaysWhetherTheyAreShown() {
+        val content = shownContent()
+        val more = checkNotNull(content.withText("More settings"))
+        val tuning = listOf("Text size", BUBBLES_LABEL, "Reuse translated pages").map { checkNotNull(content.withText(it)) }
+        assertEquals(Button::class.java.name, more.accessibilityClassName)
+        assertTrue(tuning.none { it.visibleWithin(content) })
+        assertEquals("Collapsed", ViewCompat.getStateDescription(more))
+
+        more.performClick()
+        assertTrue(tuning.all { it.visibleWithin(content) })
+        assertEquals("Expanded", ViewCompat.getStateDescription(more))
+
+        more.performClick()
+        assertTrue(tuning.none { it.visibleWithin(content) })
+    }
+
+    /** Stopping ends the session, so one stray tap only asks; the question takes the exits' place and TalkBack says it. */
+    @Test
+    fun stopReadingAsksFirstAndOnlyStopEndsTheSession() {
+        val content = shownContent()
+        val stopReading = checkNotNull(content.withText("Stop reading"))
+
+        stopReading.performClick()
+
+        assertEquals(0, stopRequests)
+        assertTrue(panel.isShowing)
+        val question = checkNotNull(content.withText("Stop reading?"))
+        assertTrue(question.visibleWithin(content))
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, question.accessibilityLiveRegion)
+        assertFalse(stopReading.visibleWithin(content))
+
+        checkNotNull(content.withText("Stop")).performClick()
+        assertEquals(1, stopRequests)
+    }
+
+    @Test
+    fun keepReadingPutsTheExitsBackWithoutStopping() {
+        val content = shownContent()
+        checkNotNull(content.withText("Stop reading")).performClick()
+
+        checkNotNull(content.withText("Keep reading")).performClick()
+
+        assertEquals(0, stopRequests)
+        assertTrue(checkNotNull(content.withText("Stop reading")).visibleWithin(content))
+        assertFalse(checkNotNull(content.withText("Stop reading?")).visibleWithin(content))
+    }
+
+    /** Each time the panel opens it shows the exits, not a question left from the last time. */
+    @Test
+    fun anUnansweredStopQuestionIsGoneWhenThePanelOpensAgain() {
+        val first = shownContent()
+        checkNotNull(first.withText("Stop reading")).performClick()
+        panel.remove()
+
+        panel.show(0)
+        val views = ArgumentCaptor.forClass(View::class.java)
+        verify(windowManager, times(2)).addView(views.capture(), any(WindowManager.LayoutParams::class.java))
+
+        assertTrue(checkNotNull(views.value.withText("Stop reading")).visibleWithin(views.value))
+    }
+
+    @Test
+    fun aDisabledPanelActionLiesFlatInAnEdgeOutline() {
+        val translateAgain = checkNotNull(shownContent().withText("Translate again")) as Button
+        assertFalse(translateAgain.isEnabled)
+
+        assertEquals(DayPaper.edge, shadowOf(translateAgain.background.current as GradientDrawable).strokeColor)
+        assertEquals(DayPaper.inkMuted, translateAgain.currentTextColor)
+    }
+
+    /** "Bubbles found" didn't say what Fewer and More change (#625). */
+    @Test
+    fun theBubbleRowSaysWhatItChoosesAndIsAnnouncedAsAHeading() {
+        val label = checkNotNull(shownContent().withText(BUBBLES_LABEL))
+
+        assertTrue(ViewCompat.isAccessibilityHeading(label))
+    }
+
+    @Test
+    fun theLanguageChipIsAnnouncedAsAButtonThatSaysWhetherTheLanguagesAreShown() {
+        val chip = checkNotNull(shownContent().withText("Japanese → English"))
+        assertEquals(Button::class.java.name, chip.accessibilityClassName)
+        assertEquals("Collapsed", ViewCompat.getStateDescription(chip))
+
+        chip.performClick()
+
+        assertEquals("Expanded", ViewCompat.getStateDescription(chip))
+    }
+
+    /** The − and + were 14 sp glyphs; the size between them is spoken as it changes. */
+    @Test
+    fun theTextSizeStepperHasLargeGlyphsAndSpeaksTheNewSize() {
+        val content = shownContent()
+        val larger = checkNotNull(content.described("Larger text")) as Button
+        val size = checkNotNull(content.withText("100%"))
+
+        assertTrue(larger.textSize >= TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 22f, larger.resources.displayMetrics))
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, size.accessibilityLiveRegion)
+    }
+
+    private companion object {
+        const val BUBBLES_LABEL = "How many bubbles to find"
     }
 }
