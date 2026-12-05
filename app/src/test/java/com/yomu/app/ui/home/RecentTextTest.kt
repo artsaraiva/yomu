@@ -1,6 +1,8 @@
 package com.yomu.app.ui.home
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentTextTest {
@@ -33,6 +35,36 @@ class RecentTextTest {
     @Test
     fun `text that isn't in the saved form is shown as it is`() {
         assertEquals(listOf(RecentBubble("", "Just some text")), recentBubbles("Just some text"))
+    }
+
+    @Test
+    fun `a page that reads the same Japanese again, in any order, rereads the earlier one`() {
+        assertTrue(rereads("[4] い → Right.\n[3] あ → Oh.", "[0] あ → Ah.\n[1] い → Yes."))
+    }
+
+    @Test
+    fun `a read that finds one more bubble in five rereads the earlier page`() {
+        assertTrue(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] お → O", "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E"))
+    }
+
+    @Test
+    fun `a read that drops a bubble of the earlier page, or reads it differently, doesn't reread it`() {
+        val page = "[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほぉ → Huh"
+
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E", page))
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E\n[4] ほお → Huh", page))
+    }
+
+    @Test
+    fun `a page with more than a quarter more bubbles doesn't reread a box of a few of them`() {
+        assertFalse(rereads("[0] あ → Ah.\n[1] い → Yes.", "[0] あ → Ah."))
+        assertFalse(rereads("[0] あ → A\n[1] い → I\n[2] う → U\n[3] え → E", "[0] あ → A\n[1] い → I\n[2] う → U"))
+    }
+
+    @Test
+    fun `text that isn't in the saved form never rereads anything`() {
+        assertFalse(rereads("Just some text", "Just some text"))
+        assertFalse(rereads("[0]  → Hello", "[0]  → Hello"))
     }
 
     @Test

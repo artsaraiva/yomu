@@ -23,6 +23,25 @@ fun recentBubbles(saved: String): List<RecentBubble> {
     }
 }
 
+/**
+ * Whether saved page [later] is the region [earlier] read again (#628): every bubble of [earlier] reads the same
+ * Japanese in [later], in any order and whatever it became, and [later] has at most a quarter more bubbles. So [later]
+ * in place of [earlier] loses none of its bubbles, and a page never takes the place of a box of a few of them. A bubble
+ * read differently the second time makes them different pages. Text that isn't in the saved form never rereads anything.
+ */
+fun rereads(later: String, earlier: String): Boolean {
+    val before = japanese(earlier)
+    val after = japanese(later)
+    if (before.isEmpty() || after.isEmpty()) return false
+    val afterCounts = after.groupingBy { it }.eachCount()
+    val allKept = before.groupingBy { it }.eachCount().all { (text, count) -> (afterCounts[text] ?: 0) >= count }
+    return allKept && before.size * 5 >= after.size * 4
+}
+
+/** A saved page's Japanese, bubble by bubble; none when a bubble has none, as in text that isn't in the saved form. */
+private fun japanese(saved: String): List<String> =
+    recentBubbles(saved).map { it.original }.takeIf { bubbles -> bubbles.none { it.isBlank() } }.orEmpty()
+
 /** The translations of a saved page as one run of text, for a row that shows its first lines. */
 fun recentPreview(saved: String): String = recentBubbles(saved).joinToString(" ") { it.translated.replace('\n', ' ') }
 

@@ -36,22 +36,26 @@ internal fun rememberOpenRecent(): OpenRecent {
     return remember(id) { OpenRecent(id) }
 }
 
-/** Home's Recent rows in one card. */
+/** Saved pages in one card, divided by `edge` lines, each saying when it was saved as [time] writes it. */
 @Composable
-internal fun RecentCard(translations: List<TranslationEntity>, onOpen: (TranslationEntity) -> Unit) {
+internal fun RecentCard(
+    translations: List<TranslationEntity>,
+    onOpen: (TranslationEntity) -> Unit,
+    time: (TranslationEntity) -> String = ::savedAt
+) {
     PaperSurface(Modifier.fillMaxWidth()) {
         Column {
             translations.forEachIndexed { index, translation ->
                 if (index > 0) Divider(Modifier.padding(horizontal = 16.dp))
-                RecentRow(translation) { onOpen(translation) }
+                RecentRow(translation, time(translation)) { onOpen(translation) }
             }
         }
     }
 }
 
-/** A saved page: the first two lines of its translation, and when, how many bubbles and which language. */
+/** A saved page: the first two lines of its translation, and when ([time]), how many bubbles and which language. */
 @Composable
-internal fun RecentRow(translation: TranslationEntity, onClick: () -> Unit) {
+private fun RecentRow(translation: TranslationEntity, time: String, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(onClick = onClick, color = Color.Transparent) {
         Row(
@@ -63,7 +67,7 @@ internal fun RecentRow(translation: TranslationEntity, onClick: () -> Unit) {
                     remember(translation.translatedText) { recentPreview(translation.translatedText) },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium
                 )
-                Text(detail(translation), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(recentDetail(time, translation.bubbleCount, translation.targetLanguage), style = MaterialTheme.typography.bodySmall, color = muted)
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = muted)
         }
@@ -76,7 +80,7 @@ private fun RecentTextSheet(translation: TranslationEntity, onDismiss: () -> Uni
     PaperSheet("Translation", onDismiss) {
         SelectionContainer {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(detail(translation), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(recentDetail(savedAt(translation), translation.bubbleCount, translation.targetLanguage), style = MaterialTheme.typography.bodySmall, color = muted)
                 remember(translation.translatedText) { recentBubbles(translation.translatedText) }.forEach { bubble ->
                     Column {
                         Text(bubble.translated, style = MaterialTheme.typography.bodyLarge)
@@ -88,9 +92,13 @@ private fun RecentTextSheet(translation: TranslationEntity, onDismiss: () -> Uni
     }
 }
 
-/** Today's pages show the time alone; older ones need their date too. */
-private fun detail(translation: TranslationEntity): String {
+/** When a page was saved, where no heading gives its day: today's pages the time alone, older ones the date too. */
+private fun savedAt(translation: TranslationEntity): String {
     val format = if (DateUtils.isToday(translation.createdAt)) DateFormat.getTimeInstance(DateFormat.SHORT)
     else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-    return recentDetail(format.format(Date(translation.createdAt)), translation.bubbleCount, translation.targetLanguage)
+    return format.format(Date(translation.createdAt))
 }
+
+/** The time of day a page was saved, for a page under its day's heading. */
+internal fun clockTime(translation: TranslationEntity): String =
+    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(translation.createdAt))
