@@ -5,8 +5,9 @@ import android.widget.LinearLayout
 
 /**
  * The reading panel's exits (#625): Open Yomu at one end and Stop reading at the other. Stopping ends the session, so Stop
- * reading asks first, in the exits' place, and only Stop ends it; Keep reading puts the exits back. Built afresh each time
- * the panel opens, so a question left unanswered is gone the next time.
+ * reading asks first, in the exits' place, and only Stop ends it; Keep reading puts the exits back. Keep reading takes the
+ * end Stop reading had, so a second tap where the first one landed keeps reading. Built afresh each time the panel opens,
+ * so a question left unanswered is gone the next time.
  */
 internal class PanelExits(private val views: PanelViews, private val onOpenApp: () -> Unit, private val onStop: () -> Unit) {
 
@@ -28,8 +29,8 @@ internal class PanelExits(private val views: PanelViews, private val onOpenApp: 
         exits.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
         exits.addView(views.textButton("Stop reading") { ask(true) })
         question.addView(asking)
-        question.addView(views.textButton("Keep reading") { ask(false) })
         question.addView(views.shapedButton("Stop", onStop))
+        question.addView(views.textButton("Keep reading") { ask(false) })
         addView(exits)
         addView(question)
         ask(false)

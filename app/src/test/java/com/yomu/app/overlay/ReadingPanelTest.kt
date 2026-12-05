@@ -497,6 +497,21 @@ class ReadingPanelTest {
         assertEquals(1, stopRequests)
     }
 
+    /** Stop reading sat at the row's end; a second tap there lands on Keep reading, so even a double tap stops nothing. */
+    @Test
+    fun keepReadingTakesTheEndOfTheRowWhereStopReadingWas() {
+        val content = shownContent()
+        val stopReading = checkNotNull(content.withText("Stop reading"))
+        val exits = stopReading.parent as ViewGroup
+        assertEquals(exits.childCount - 1, exits.indexOfChild(stopReading))
+
+        stopReading.performClick()
+
+        val keepReading = checkNotNull(content.withText("Keep reading"))
+        val question = keepReading.parent as ViewGroup
+        assertEquals(question.childCount - 1, question.indexOfChild(keepReading))
+    }
+
     @Test
     fun keepReadingPutsTheExitsBackWithoutStopping() {
         val content = shownContent()
