@@ -75,13 +75,47 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
         else -> totalBytes.toFileSizeString()
     }
 
-    /** What TalkBack announces. It leaves out the bytes, so the download is announced when it starts and ends, not on every update. */
+    /**
+     * What TalkBack announces, in place of the size shown before the download. It leaves out the bytes that have arrived,
+     * so the download is announced when it starts and ends, not on every update.
+     */
     fun announcement(): String = "Reading kit, " + when {
         tooBig != null -> "a model is too big for this phone"
         failed -> "download failed"
         downloaded -> "downloaded"
         running -> "downloading"
-        else -> "not downloaded"
+        else -> "not downloaded, ${totalBytes.toFileSizeString()}"
+    }
+}
+
+/** Where setup's kit step stands, which decides its one emphasised action (#630). */
+sealed interface KitStage {
+    /** The download is running: nothing to do but wait, so no action. */
+    data object Downloading : KitStage
+
+    /** The download failed: Try again. */
+    data object Failed : KitStage
+
+    /** The chosen translator is too big for this phone, so a download would be refused: Change translator. */
+    data class TooBig(val row: SetupModelRow) : KitStage
+
+    /** The kit is in and the translator it was handed to still needs setting up: that translator's entries. */
+    data class SetUpTranslator(val group: PickerGroup) : KitStage
+
+    /** Download, or Continue once the kit is in. */
+    data class Ready(val downloaded: Boolean) : KitStage
+}
+
+/** The kit step's stage: a failed download first, then a running one, the translator the kit waits on, a model too big, else ready. */
+fun HomeUiState.kitStage(): KitStage {
+    val kit = setupKit()
+    // The translator setup hands the pages to, until it takes them (#536).
+    val waitingOn = setupTranslatorGroup()?.takeIf { phoneTranslates && kit.downloaded }
+    return when {
+        setupError -> KitStage.Failed
+        kit.running -> KitStage.Downloading
+        waitingOn != null -> KitStage.SetUpTranslator(waitingOn)
+        else -> kit.tooBig?.let(KitStage::TooBig) ?: KitStage.Ready(kit.downloaded)
     }
 }
 
