@@ -1,0 +1,157 @@
+package com.yomu.app.ui.theme
+
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Back, the title and the screen's action stay in view however far the body scrolls (#629). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w360dp-h640dp")
+class PaperScreenTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test
+    fun `Back, the title and the action stay on screen at the end of a long list`() {
+        val list = LazyListState()
+        compose.setContent {
+            YomuTheme {
+                PaperScreen("Recent", list, onBack = {}, action = { Clear() }) {
+                    LazyColumn(Modifier.fillMaxSize(), state = list) { items(ROWS) { BodyRow(it) } }
+                }
+            }
+        }
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(ROWS - 1)
+        compose.onNodeWithText("Row ${ROWS - 1}").assertIsDisplayed()
+        assertHeaderInView("Recent", action = "Clear")
+    }
+
+    @Test
+    fun `Back and the title stay on screen at the end of a long column`() {
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { ColumnScreen("Settings", scroll) } }
+        compose.onNodeWithText("Row ${ROWS - 1}").performScrollTo()
+        compose.onNodeWithText("Row ${ROWS - 1}").assertIsDisplayed()
+        assertHeaderInView("Settings", action = null)
+    }
+
+    @Test
+    fun `the title shrinks once the body scrolls and grows back at the top`() {
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { ColumnScreen("Settings", scroll) } }
+        val atRest = titleHeight()
+        compose.onNodeWithText("Row ${ROWS / 2}").performScrollTo()
+        compose.waitForIdle()
+        val scrolled = titleHeight()
+        assertTrue("scrolled $scrolled, at rest $atRest", scrolled < atRest)
+        compose.runOnIdle { runBlocking { scroll.scrollTo(0) } }
+        compose.waitForIdle()
+        assertEquals(atRest, titleHeight())
+    }
+
+    @Test
+    fun `the title is announced as a heading`() {
+        compose.setContent { YomuTheme { ColumnScreen("Settings", ScrollState(0)) } }
+        compose.onNode(hasText("Settings") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
+    }
+
+    @Test
+    @Config(fontScale = 1.3f)
+    fun `at 1·3x font size nothing in the header is clipped, at rest or scrolled`() = assertHeaderFitsAtRestAndScrolled()
+
+    /** Compose barely grows a headline at 1.3x, so 2x is where a header that can't grow would cut its title. */
+    @Test
+    @Config(fontScale = 2f)
+    fun `at 2x font size nothing in the header is clipped, at rest or scrolled`() = assertHeaderFitsAtRestAndScrolled()
+
+    private fun assertHeaderFitsAtRestAndScrolled() {
+        val list = LazyListState()
+        compose.setContent {
+            YomuTheme {
+                PaperScreen("Translator", list, onBack = {}, action = { Clear() }) {
+                    LazyColumn(Modifier.fillMaxSize(), state = list) { items(ROWS) { BodyRow(it) } }
+                }
+            }
+        }
+        assertHeaderFits("Translator", action = "Clear")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(ROWS / 2)
+        compose.waitForIdle()
+        assertHeaderFits("Translator", action = "Clear")
+    }
+
+    private fun assertHeaderInView(title: String, action: String?) {
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        title(title).assertIsDisplayed()
+        action?.let { compose.onNodeWithText(it).assertIsDisplayed() }
+    }
+
+    /** Every part of the header is drawn whole: the title's text has room, and nothing is pushed past the screen. */
+    private fun assertHeaderFits(title: String, action: String) {
+        assertHeaderInView(title, action)
+        val layout = mutableListOf<TextLayoutResult>()
+        title(title).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+        assertFalse("the title's text overflows", layout.single().hasVisualOverflow)
+        val screen = compose.onRoot().getBoundsInRoot()
+        for (part in listOf(compose.onNodeWithContentDescription("Back"), title(title), compose.onNodeWithText(action))) {
+            val bounds = part.getBoundsInRoot()
+            assertTrue("$bounds is outside $screen", bounds.left >= screen.left && bounds.right <= screen.right && bounds.top >= screen.top)
+        }
+    }
+
+    private fun titleHeight(): Dp = title("Settings").getBoundsInRoot().let { it.bottom - it.top }
+
+    private fun title(text: String): SemanticsNodeInteraction =
+        compose.onNode(hasText(text) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+
+    @Composable
+    private fun ColumnScreen(title: String, scroll: ScrollState) {
+        PaperScreen(title, scroll, onBack = {}) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll)) { repeat(ROWS) { BodyRow(it) } }
+        }
+    }
+
+    @Composable
+    private fun BodyRow(index: Int) = Text("Row $index", Modifier.height(48.dp))
+
+    @Composable
+    private fun Clear() = TextButton(onClick = {}) { Text("Clear") }
+
+    private companion object {
+        const val ROWS = 60
+    }
+}
