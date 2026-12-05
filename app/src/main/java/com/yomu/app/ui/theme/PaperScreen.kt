@@ -33,7 +33,7 @@ private const val SHRINK_MS = 200
  * A chrome screen whose header stays put while [body] scrolls under it (#629): Back when [onBack] is given, the
  * screen's [title], and its [action], such as Recent's Clear, so a long screen keeps its way out and its action in
  * reach. [scroll] is the state [body] scrolls with; once it leaves the top, the title shrinks from a headline to a
- * title. The header has no surface, shadow or line of its own: it is drawn on the screen's paper and the body is cut
+ * title and moves up, while the header keeps its height. The header has no surface, shadow or line of its own: it is drawn on the screen's paper and the body is cut
  * off under it, since a line as wide as the column would read as the top edge of a card cut there.
  */
 @Composable
@@ -57,7 +57,9 @@ private fun ScreenHeader(title: String, scrolled: Boolean, onBack: (() -> Unit)?
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = lerp(24.dp, 8.dp, shrink), bottom = lerp(0.dp, 8.dp, shrink))
+            // The row moves up as much as room opens under it: a shorter header would hand its height to the body, which
+            // could then fit, scroll back to the top and grow the header again.
+            .padding(top = lerp(24.dp, 8.dp, shrink), bottom = lerp(0.dp, 16.dp, shrink))
             // A minimum, never a fixed height, so a larger font grows the header instead of clipping the title.
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically

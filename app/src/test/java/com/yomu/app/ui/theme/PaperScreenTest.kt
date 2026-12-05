@@ -11,6 +11,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
@@ -84,6 +86,17 @@ class PaperScreenTest {
         assertEquals(atRest, titleHeight())
     }
 
+    /** A header that got shorter would hand its height to the body, which could then fit, scroll back and grow it again. */
+    @Test
+    fun `the body starts at the same place when the title shrinks`() {
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { ColumnScreen("Settings", scroll) } }
+        val atRest = compose.onNodeWithTag(BODY).getBoundsInRoot().top
+        compose.onNodeWithText("Row ${ROWS / 2}").performScrollTo()
+        compose.waitForIdle()
+        assertEquals(atRest, compose.onNodeWithTag(BODY).getBoundsInRoot().top)
+    }
+
     @Test
     fun `the title is announced as a heading`() {
         compose.setContent { YomuTheme { ColumnScreen("Settings", ScrollState(0)) } }
@@ -141,7 +154,7 @@ class PaperScreenTest {
     @Composable
     private fun ColumnScreen(title: String, scroll: ScrollState) {
         PaperScreen(title, scroll, onBack = {}) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll)) { repeat(ROWS) { BodyRow(it) } }
+            Column(Modifier.fillMaxSize().testTag(BODY).verticalScroll(scroll)) { repeat(ROWS) { BodyRow(it) } }
         }
     }
 
@@ -153,5 +166,6 @@ class PaperScreenTest {
 
     private companion object {
         const val ROWS = 60
+        const val BODY = "body"
     }
 }
