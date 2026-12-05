@@ -44,6 +44,11 @@ internal open class TranslatedPageLayout(context: Context) : FrameLayout(context
     private var scrollingCard = false
     private var directionChosen = false
 
+    init {
+        // The page holds focus while a card is open, and once a key moves focus the default highlight would grey out all of it.
+        defaultFocusHighlightEnabled = false
+    }
+
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val openCard = card?.let {
             OverlayBounds(it.left.toFloat(), it.top.toFloat(), it.right.toFloat(), it.bottom.toFloat())

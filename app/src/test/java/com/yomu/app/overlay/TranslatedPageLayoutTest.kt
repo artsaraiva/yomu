@@ -143,6 +143,12 @@ class TranslatedPageLayoutTest {
         assertEquals(emptyList<TranslatedPageGestures.Outcome>(), outcomes)
     }
 
+    /** The page holds focus while a card is open; a key that moves focus, such as Tab, must not grey out the manga under it. */
+    @Test
+    fun `the page draws no focus highlight over the manga`() {
+        assertFalse(page().defaultFocusHighlightEnabled)
+    }
+
     @Test
     fun `the page's window takes back while a card is open and the keyboard too while it is typed in`() {
         val page = page()
