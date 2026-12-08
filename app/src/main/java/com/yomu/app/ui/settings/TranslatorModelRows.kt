@@ -179,12 +179,16 @@ internal fun FoldRow(label: String, open: Boolean, onToggle: () -> Unit) {
 
 @Composable
 internal fun ModelTags(model: SlotDeliverable) {
-    val colors = LocalYomuColors.current
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        modelTags(model).forEach { tag ->
-            Surface(shape = MaterialTheme.shapes.small, color = Color(colors.paper), contentColor = Color(colors.ink), border = BorderStroke(1.dp, Color(colors.edge))) {
-                Text(tag, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-            }
-        }
+        modelTags(model).forEach { ModelTag(it) }
+    }
+}
+
+/** One of a model's tags: [text] in ink on base paper inside an `edge` line, never on the accent (#631). */
+@Composable
+internal fun ModelTag(text: String) {
+    val colors = LocalYomuColors.current
+    Surface(shape = MaterialTheme.shapes.small, color = Color(colors.paper), contentColor = Color(colors.ink), border = BorderStroke(1.dp, Color(colors.edge))) {
+        Text(text, style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }

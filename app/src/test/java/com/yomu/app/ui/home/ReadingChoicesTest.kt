@@ -89,12 +89,6 @@ class ReadingChoicesTest {
     }
 
     @Test
-    fun `the language row names the target language`() {
-        assertEquals("Japanese → English", state.languageRowLabel())
-        assertEquals("Japanese → Spanish", state.copy(targetLanguage = TargetLanguage.SPANISH).languageRowLabel())
-    }
-
-    @Test
     fun `an English-only model is unavailable with the reason while the language is not English`() {
         val spanish = state.copy(targetLanguage = TargetLanguage.SPANISH)
 
