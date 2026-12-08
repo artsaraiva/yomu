@@ -1,8 +1,10 @@
 package com.yomu.app.ui.theme
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -18,6 +20,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -52,49 +55,60 @@ class PaperSliderTest {
         show()
 
         // At a value of 0 the thumb's centre is 10 dp in from the start, on the slider's middle line; it is 20 dp across.
-        assertEquals(DayPaper.controls.on, pixelFromThumb(0, 0))
-        assertEquals(DayPaper.paper, pixelFromThumb(0, 13))
+        val drawn = drawnSlider()
+        assertEquals(DayPaper.controls.on, drawn.fromThumb(0, 0))
+        assertEquals(DayPaper.paper, drawn.fromThumb(0, 13))
     }
 
     @Test
     fun `a faint ink halo shows round the thumb while it is dragged`() {
         show()
         // 15 dp above the thumb's centre: inside the halo, clear of the thumb and the track.
-        assertEquals(DayPaper.paper, pixelFromThumb(0, -15))
+        assertEquals(DayPaper.paper, drawnSlider().fromThumb(0, -15))
 
         compose.onNodeWithTag(SLIDER).performTouchInput {
             down(Offset(10f, centerY))
             moveBy(Offset(30f, 0f))
         }
 
-        assertNear(over((DayPaper.controls.on and 0xFFFFFF) or (HALO_ALPHA shl 24), DayPaper.paper), pixelFromThumb(thumbCentre(), -15))
+        val drawn = drawnSlider()
+        assertNear(HALO, drawn.fromThumb(drawn.thumbCentre(), -15))
     }
 
-    /** How far the thumb's centre now is, in dp, from where it sits at a value of 0: its ink 6 dp below the track's line. */
-    private fun thumbCentre(): Int {
-        val ink = (-10..190).filter { pixelFromThumb(it, 6) == DayPaper.controls.on }
-        return (ink.first() + ink.last()) / 2
+    /** Material's ripple showed focus too; the halo stands in for it, so a keyboard or switch user sees the thumb. */
+    @Test
+    fun `the halo shows while the slider has focus`() {
+        show()
+
+        compose.onNodeWithTag(SLIDER).requestFocus()
+
+        assertNear(HALO, drawnSlider().fromThumb(0, -15))
     }
 
     private fun show() {
         compose.setContent {
             YomuTheme {
-                Box(Modifier.background(Color(DayPaper.paper))) {
+                Box(Modifier.background(Color(DayPaper.paper)).padding(24.dp)) {
                     PaperSlider(value, { value = it }, 0f..4f, steps = 3, onValueChangeFinished = { released++ }, Modifier.width(200.dp).testTag(SLIDER))
                 }
             }
         }
     }
 
-    /** The screen's pixel [dx], [dy] dp from where the thumb sits at a value of 0, at one pixel a dp. */
-    private fun pixelFromThumb(dx: Int, dy: Int): Int {
-        compose.waitForIdle()
-        val bounds = compose.onNodeWithTag(SLIDER).fetchSemanticsNode().boundsInWindow
-        return compose.activity.window.decorView.drawn().getPixel(bounds.left.toInt() + 10 + dx, bounds.center.y.toInt() + dy)
+    private fun drawnSlider(): Bitmap = compose.drawn(SLIDER, around = AROUND)
+
+    /** The pixel [dx], [dy] dp from where the thumb sits at a value of 0, on the slider's middle line, at one pixel a dp. */
+    private fun Bitmap.fromThumb(dx: Int, dy: Int): Int = getPixel(AROUND + 10 + dx, height / 2 + dy)
+
+    /** How far the thumb's centre now is, in dp, from where it sits at a value of 0: its ink 6 dp below the track's line. */
+    private fun Bitmap.thumbCentre(): Int {
+        val ink = (-10..190).filter { fromThumb(it, 6) == DayPaper.controls.on }
+        return (ink.first() + ink.last()) / 2
     }
 
     private companion object {
         const val SLIDER = "slider"
-        const val HALO_ALPHA = 31
+        const val AROUND = 16
+        val HALO = over((DayPaper.controls.on and 0xFFFFFF) or (31 shl 24), DayPaper.paper)
     }
 }

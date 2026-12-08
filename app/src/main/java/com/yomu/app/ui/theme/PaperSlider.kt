@@ -3,6 +3,8 @@ package com.yomu.app.ui.theme
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -21,7 +23,8 @@ import androidx.compose.ui.unit.dp
 /**
  * Every slider: [value] in [valueRange] over [steps], an ink thumb, ink where it has travelled and a muted track ahead
  * of it. Steps draw no ticks: a slider of a hundred steps would turn its track into a dotted line. The thumb is a flat
- * disc, since Material's casts a blurred shadow, and a faint ink halo shows while it is held.
+ * disc, since Material's casts a blurred shadow. A faint ink halo shows while it is held, focused or hovered, where
+ * Material's ripple would.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,9 +64,11 @@ private fun PaperSliderThumb(interaction: MutableInteractionSource) {
     val on = Color(LocalYomuColors.current.controls.on)
     val pressed by interaction.collectIsPressedAsState()
     val dragged by interaction.collectIsDraggedAsState()
+    val focused by interaction.collectIsFocusedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
     Spacer(
         Modifier.size(THUMB_DP.dp).hoverable(interaction).drawBehind {
-            if (pressed || dragged) drawCircle(on.copy(alpha = HALO_ALPHA), radius = THUMB_DP.dp.toPx())
+            if (pressed || dragged || focused || hovered) drawCircle(on.copy(alpha = HALO_ALPHA), radius = THUMB_DP.dp.toPx())
             drawCircle(on)
         }
     )
