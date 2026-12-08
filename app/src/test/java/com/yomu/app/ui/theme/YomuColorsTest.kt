@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.toArgb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import kotlin.math.pow
 
 class YomuColorsTest {
     @Test
@@ -67,17 +66,7 @@ class YomuColorsTest {
     }
 
     private fun assertContrast(foreground: Int, background: Int, minimum: Double) {
-        val light = luminance(foreground)
-        val dark = luminance(background)
-        val ratio = (maxOf(light, dark) + 0.05) / (minOf(light, dark) + 0.05)
+        val ratio = contrast(foreground, background)
         assertTrue("${foreground.toUInt().toString(16)} on ${background.toUInt().toString(16)}: $ratio < $minimum", ratio >= minimum)
-    }
-
-    private fun luminance(color: Int): Double {
-        val channels = listOf(16, 8, 0).map { shift ->
-            val value = ((color shr shift) and 255) / 255.0
-            if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
-        }
-        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
     }
 }

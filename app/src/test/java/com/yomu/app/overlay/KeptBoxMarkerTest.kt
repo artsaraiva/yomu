@@ -13,6 +13,7 @@ import android.view.WindowManager
 import android.view.WindowMetrics
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
+import com.yomu.app.ui.theme.contrast
 import com.yomu.core.Constants
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -33,7 +34,6 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.pow
 
 /** How a kept box shows and is let go (#582, #627), on a 1080 × 2400 screen at xxhdpi (3 px a dp). */
 @RunWith(RobolectricTestRunner::class)
@@ -83,18 +83,6 @@ class KeptBoxMarkerTest {
         app.getSharedPreferences("yomu_prefs", Context.MODE_PRIVATE).edit().putString(Constants.PREF_THEME, name).commit()
     }
 
-    private fun contrast(a: Int, b: Int): Double {
-        val (light, dark) = luminance(a) to luminance(b)
-        return (maxOf(light, dark) + 0.05) / (minOf(light, dark) + 0.05)
-    }
-
-    private fun luminance(color: Int): Double {
-        val channels = listOf(16, 8, 0).map { shift ->
-            val value = ((color shr shift) and 255) / 255.0
-            if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
-        }
-        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722
-    }
 
     /** A tap or swipe on the page must reach the manga app; Android 12+ drops one under an overlay above 0.8 opacity. */
     @Test

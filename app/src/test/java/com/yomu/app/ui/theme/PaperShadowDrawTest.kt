@@ -10,7 +10,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -64,15 +63,13 @@ class PaperShadowDrawTest {
     }
 
     /** The pixel [dx] right of and [dy] below the surface's top left corner, in pixels. */
-    private fun pixel(dx: Int, dy: Int): Int {
-        val bounds = compose.onNodeWithTag(SURFACE).fetchSemanticsNode().boundsInWindow
-        return compose.activity.window.decorView.drawn().getPixel(bounds.left.toInt() + dx, bounds.top.toInt() + dy)
-    }
+    private fun pixel(dx: Int, dy: Int): Int = compose.drawn(SURFACE, around = AROUND).getPixel(AROUND + dx, AROUND + dy)
 
     private companion object {
         const val SURFACE = "surface"
         const val WIDTH = 100
         const val HEIGHT = 60
+        const val AROUND = 16
         val SHADE = over(DayPaper.shadow, DayPaper.paper)
     }
 }

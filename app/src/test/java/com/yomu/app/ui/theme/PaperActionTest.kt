@@ -76,12 +76,12 @@ class PaperActionTest {
 
     /** The screen's pixel [distance] pixels under the middle of the button's bottom edge. */
     private fun pixelBelow(distance: Int): Int {
-        compose.waitForIdle()
-        val bounds = compose.onNodeWithTag(BUTTON).fetchSemanticsNode().boundsInWindow
-        return compose.activity.window.decorView.drawn().getPixel(bounds.center.x.toInt(), bounds.bottom.toInt() + distance - 1)
+        val drawn = compose.drawn(BUTTON, around = AROUND)
+        return drawn.getPixel(drawn.width / 2, drawn.height - AROUND + distance - 1)
     }
 
     private companion object {
         const val BUTTON = "button"
+        const val AROUND = 8
     }
 }

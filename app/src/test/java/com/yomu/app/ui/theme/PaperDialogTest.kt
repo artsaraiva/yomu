@@ -22,7 +22,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.abs
 
 /** Every dialog is one [PaperDialog]: its buttons are paper and ink, never the accent (#632). */
 @RunWith(RobolectricTestRunner::class)
@@ -70,8 +69,8 @@ class PaperDialogTest {
             theme = colors
             listOf("Keep", "Delete").forEach { label ->
                 val pixels = pixelsOf(label)
-                assertTrue("$label has ink", pixels.any { near(it, colors.ink) })
-                assertFalse("$label has no accent", pixels.any { near(it, colors.accent) })
+                assertTrue("$label has ink", pixels.any { near(colors.ink, it, LABEL_TOLERANCE) })
+                assertFalse("$label has no accent", pixels.any { near(colors.accent, it, LABEL_TOLERANCE) })
             }
         }
     }
@@ -100,6 +99,8 @@ class PaperDialogTest {
         return IntArray(width * height).also { window.getPixels(it, 0, width, left, top, width, height) }.toList()
     }
 
-    private fun near(pixel: Int, color: Int): Boolean =
-        listOf(16, 8, 0).all { shift -> abs((pixel shr shift and 0xFF) - (color shr shift and 0xFF)) <= 24 }
+    private companion object {
+        /** Wide enough for a label's anti-aliased edge, still far short of the accent's distance from ink. */
+        const val LABEL_TOLERANCE = 24
+    }
 }
