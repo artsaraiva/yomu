@@ -90,12 +90,12 @@ Every shadow is drawn the same way: the surface's own shape in `ink` at 12%, mov
 
 | level | offset (right, down) | surfaces |
 |---|---|---|
-| `page` | none | the base `paper` background, a screen's header, and any button while pressed or disabled |
+| `page` | none | the base `paper` background, a screen's header, and any paper button while pressed or disabled. The floating button's ring is an overlay control, not a paper button, and keeps its shadow while pressed |
 | `card` | 1.5 dp, 3 dp | content cards (`PaperSurface`) and paper buttons on the app's screens (`PaperAction`, `PaperButton`) |
 | `popup` | 2.5 dp, 5 dp | sheets (`PaperSheet`) and dialogs (`PaperDialog`) |
 | `overlay-control` | 0.5 dp, 1 dp | everything drawn over the manga: the floating button's ring, the progress capsule, the status line, the box layer's instruction, the bubble card, the reading panel, the kept box's "×", and the paper buttons on any of them. Minimal: legibility first |
 
-The levels are `PaperElevation` in `ui/theme/PaperShadow.kt`. Compose surfaces draw theirs with `Modifier.paperShadow`. The overlay's Views take `overlayControlPaper` or `paperButtonBackground` from `ui/theme/OverlayPaper.kt`, which keep the shadow inside the view, so a window never needs room around its control. A bottom sheet stands on the screen's bottom edge, so none of its shadow shows below it (`grounded`). On a phone the rest falls past the screen's right edge; it shows down the sheet's side only where the sheet is narrower than the screen, as in landscape.
+The levels are `PaperElevation` in `ui/theme/PaperShadow.kt`. Compose surfaces draw theirs with `Modifier.paperShadow`. The overlay's Views keep the shadow inside the view, so a window never needs room around its control. The panel, bubble card, status line and box instruction take `overlayControlPaper`, and their buttons take `paperButtonBackground`, both from `ui/theme/OverlayPaper.kt`. The ring (`FloatingButtonView`), the capsule (`ProgressCapsuleView`) and the kept box's "×" (`KeptBoxRemoveHandle`) draw their own shape, so they draw its shadow too, from `overlayShadow()` and `colors.shadow`. A bottom sheet stands on the screen's bottom edge, so none of its shadow shows below it (`grounded`). On a phone the rest falls past the screen's right edge; it shows down the sheet's side only where the sheet is narrower than the screen, as in landscape.
 
 A screen's header is part of the `page` level: Back, the title and the screen's one action, drawn straight on `paper` with no surface, shadow or line of its own. It stays at the top while the screen scrolls under it, and its title shrinks from `headlineLarge` to `titleLarge` and moves up once the screen leaves the top, while the header keeps the height it had at rest, two-line titles included. The header grows with the font size rather than clipping. It is `PaperScreen` in `ui/theme/PaperScreen.kt`, which Settings, its sub-screens and Recent use.
 
