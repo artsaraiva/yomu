@@ -1,8 +1,9 @@
 package com.yomu.app.ui.theme
 
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -40,15 +41,26 @@ fun Modifier.paperShadow(
     colors: YomuColors,
     slide: () -> Float = { 0f },
     grounded: Boolean = false
-): Modifier = if (elevation == PaperElevation.Page) this else drawBehind {
-    val top = slide()
-    val shadow: DrawScope.() -> Unit = {
-        translate(left = elevation.shadowX.dp.toPx(), top = top + elevation.shadowY.dp.toPx()) {
-            drawOutline(shape.createOutline(size, layoutDirection, this), Color(colors.shadow))
+): Modifier = if (elevation == PaperElevation.Page) this else drawWithCache {
+    // Built again only when the size changes; a sliding sheet redraws every frame with the same outline.
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val color = Color(colors.shadow)
+    val right = elevation.shadowX.dp.toPx()
+    val down = elevation.shadowY.dp.toPx()
+    onDrawBehind {
+        val top = slide()
+        if (grounded) {
+            clipRect(left = -size.width, top = top, right = 2 * size.width, bottom = top + size.height) {
+                drawShadow(outline, color, right, top + down)
+            }
+        } else {
+            drawShadow(outline, color, right, top + down)
         }
     }
-    if (grounded) clipRect(left = -size.width, top = top, right = 2 * size.width, bottom = top + size.height, block = shadow) else shadow()
 }
+
+private fun DrawScope.drawShadow(outline: Outline, color: Color, left: Float, top: Float) =
+    translate(left = left, top = top) { drawOutline(outline, color) }
 
 /** 12% of 255. */
 private const val SHADOW_ALPHA = 0x1F
