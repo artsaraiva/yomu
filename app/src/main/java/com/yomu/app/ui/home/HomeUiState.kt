@@ -112,8 +112,6 @@ data class HomeUiState(
     /** The translator entry that takes the next page, or null while the phone does. */
     private fun checkedTranslatorEntry(): TranslatorPickerEntry? = translatorGroups.flatMap { it.entries }.firstOrNull { it.checked }
 
-    fun languageRowLabel(): String = "Japanese → ${targetLanguage.promptName}"
-
     /** What translates the next page and where it runs: a translator's entry with its group, or the phone's model. */
     fun translatorRowLabel(): String {
         translatorGroups.forEach { group ->

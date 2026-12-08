@@ -57,7 +57,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
     SettingsPage("Settings", onBack = onBack) {
         SettingsGroup("Reading") {
-            SettingsEntry("Language", value = state.targetLanguage.promptName, onClick = { languageOpen = true })
+            SettingsEntry("Language", languageLabel(state.targetLanguage), onClick = { languageOpen = true })
             GroupDivider()
             TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
             GroupDivider()
@@ -109,9 +109,9 @@ private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> 
 @Composable
 private fun GroupDivider() = Divider(Modifier.padding(horizontal = 16.dp))
 
-/** A row that opens a page or sheet: [description] under the title, or a short [value] beside it. */
+/** A row that opens a page or sheet, [description] under its title. */
 @Composable
-private fun SettingsEntry(title: String, description: String? = null, value: String? = null, onClick: () -> Unit) {
+private fun SettingsEntry(title: String, description: String, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Surface(onClick = onClick, color = Color.Transparent) {
         Row(
@@ -120,9 +120,8 @@ private fun SettingsEntry(title: String, description: String? = null, value: Str
         ) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall)
-                description?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+                Text(description, style = MaterialTheme.typography.bodySmall, color = muted)
             }
-            value?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = muted) }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = muted)
         }
     }
