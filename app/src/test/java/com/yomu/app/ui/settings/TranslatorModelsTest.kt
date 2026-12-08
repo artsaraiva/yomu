@@ -76,10 +76,10 @@ class TranslatorModelsTest {
     fun `a downloaded model's line says whether it is in use, then its size`() {
         val model = catalog.first()
 
-        assertEquals("In use · 1.00 GB", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.COMFORTABLE))
-        assertEquals("Downloaded · 1.00 GB", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals("In use · 1.0 GB", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals("Downloaded · 1.0 GB", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.COMFORTABLE))
         assertEquals(
-            "Downloaded · 1.00 GB · Can't write Spanish",
+            "Downloaded · 1.0 GB · Can't write Spanish",
             downloadedLine(model, inUse = false, languageBlock = "Can't write Spanish", FitGrade.COMFORTABLE)
         )
     }
@@ -88,8 +88,8 @@ class TranslatorModelsTest {
     fun `a downloaded model that doesn't fit comfortably says so`() {
         val model = catalog.first()
 
-        assertEquals("In use · 1.00 GB · Tight fit: may close Yomu", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.TIGHT))
-        assertEquals("Downloaded · 1.00 GB · Needs more memory", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.WONT_FIT))
+        assertEquals("In use · 1.0 GB · Tight fit: may close Yomu", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.TIGHT))
+        assertEquals("Downloaded · 1.0 GB · Needs more memory", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.WONT_FIT))
     }
 
     @Test
@@ -114,10 +114,10 @@ class TranslatorModelsTest {
     fun `a model's detail holds what left its card`() {
         val plain = SlotDeliverable("q", "Qwen", gb, "Apache-2.0", multilingual = true)
 
-        assertEquals(listOf("1.00 GB", "Licence: Apache-2.0"), modelFacts(plain, FitGrade.COMFORTABLE))
-        assertEquals(listOf("1.00 GB", "Licence: Apache-2.0", "Tight fit: may close Yomu"), modelFacts(plain, FitGrade.TIGHT))
+        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0"), modelFacts(plain, FitGrade.COMFORTABLE))
+        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0", "Tight fit: may close Yomu"), modelFacts(plain, FitGrade.TIGHT))
         assertEquals(
-            listOf("1.00 GB", "Licence: Apache-2.0", "Experimental", "Needs more memory than this phone has"),
+            listOf("1.0 GB", "Licence: Apache-2.0", "Experimental", "Needs more memory than this phone has"),
             modelFacts(plain.copy(experimental = true), FitGrade.WONT_FIT)
         )
     }

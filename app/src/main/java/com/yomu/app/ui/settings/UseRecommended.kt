@@ -2,13 +2,11 @@ package com.yomu.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -66,11 +64,6 @@ internal fun UseRecommended(recommendation: Recommendation, onUse: () -> Unit, m
     }
 }
 
-/** Marks the recommended model wherever the picker lists it (#591). */
+/** Marks the recommended model wherever the picker lists it (#591), as a tag like its others, so the accent stays the screen's one action (#631). */
 @Composable
-internal fun RecommendedBadge() {
-    val colors = LocalYomuColors.current
-    Surface(shape = MaterialTheme.shapes.small, color = Color(colors.accent), contentColor = Color(colors.onAccent)) {
-        Text("Recommended for this phone", style = MaterialTheme.typography.labelMedium, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
-    }
-}
+internal fun RecommendedBadge() = ModelTag("Recommended for this phone")

@@ -8,7 +8,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -77,10 +76,9 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Recent", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         // It counts saved pages, so while saving is off it would undercount what was translated today (#454).
-                        if (saving) Text(
-                            pagesTodayLabel(state.pagesTranslatedToday),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (saving) pagesTodayLabel(state.pagesTranslatedToday)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (state.translations.isNotEmpty()) {
                         TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onOpenRecent) { Text("See all") }
@@ -104,14 +102,16 @@ fun HomeScreen(
     openRecent.Sheet(state.translations)
 }
 
-/** A translator's Home action: quiet accent text in the top row, so the reading control stays the strong one (#543). */
+/**
+ * A translator's Home action, such as Set up server: quiet ink text in the top row (#543), like See all, so Start
+ * reading stays Home's one accent action (#640).
+ */
 @Composable
-private fun HomeAction(label: String, onClick: () -> Unit) {
-    val accent = Color(LocalYomuColors.current.accent)
+internal fun HomeAction(label: String, onClick: () -> Unit) {
     TextButton(
         onClick = onClick,
         modifier = Modifier.defaultMinSize(minHeight = 48.dp),
-        colors = ButtonDefaults.textButtonColors(contentColor = accent)
+        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
     ) {
         Icon(Sparkle, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(6.dp))
