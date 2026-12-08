@@ -51,7 +51,7 @@ fun PaperSheet(title: String, onDismiss: () -> Unit, content: @Composable Column
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // Material slides the sheet up inside this modifier, so the shadow is moved down by the sheet's own offset.
-        modifier = Modifier.paperShadow(PaperElevation.Popup, shape, colors) { sheet.requireOffset() },
+        modifier = Modifier.paperShadow(PaperElevation.Popup, shape, colors, slide = { sheet.requireOffset() }, grounded = true),
         sheetState = sheet,
         shape = shape,
         containerColor = Color(colors.paperRaised),

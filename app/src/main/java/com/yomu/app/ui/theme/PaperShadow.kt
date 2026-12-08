@@ -5,6 +5,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 
@@ -29,14 +31,24 @@ val YomuColors.shadow: Int get() = (ink and 0x00FFFFFF) or (SHADOW_ALPHA shl 24)
 /**
  * Draws [elevation]'s shadow behind this element, in [shape] and [colors]. [slide] is how far down, in pixels, the
  * surface itself is moved by a layout inside this modifier, such as a sheet sliding into place, so the shadow moves
- * with it.
+ * with it. A [grounded] surface stands on the bottom edge of the screen, as a sheet does, so none of its shadow shows
+ * below it.
  */
-fun Modifier.paperShadow(elevation: PaperElevation, shape: Shape, colors: YomuColors, slide: () -> Float = { 0f }): Modifier =
-    if (elevation == PaperElevation.Page) this else drawBehind {
-        translate(left = elevation.shadowX.dp.toPx(), top = slide() + elevation.shadowY.dp.toPx()) {
+fun Modifier.paperShadow(
+    elevation: PaperElevation,
+    shape: Shape,
+    colors: YomuColors,
+    slide: () -> Float = { 0f },
+    grounded: Boolean = false
+): Modifier = if (elevation == PaperElevation.Page) this else drawBehind {
+    val top = slide()
+    val shadow: DrawScope.() -> Unit = {
+        translate(left = elevation.shadowX.dp.toPx(), top = top + elevation.shadowY.dp.toPx()) {
             drawOutline(shape.createOutline(size, layoutDirection, this), Color(colors.shadow))
         }
     }
+    if (grounded) clipRect(left = -size.width, top = top, right = 2 * size.width, bottom = top + size.height, block = shadow) else shadow()
+}
 
 /** 12% of 255. */
 private const val SHADOW_ALPHA = 0x1F
