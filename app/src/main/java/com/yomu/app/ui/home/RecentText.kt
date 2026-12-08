@@ -52,4 +52,5 @@ fun recentDetail(time: String, bubbleCount: Int, languageCode: String): String =
     TargetLanguage.fromCode(languageCode)?.promptName
 ).joinToString(" · ")
 
-fun pagesTodayLabel(pages: Int): String = "$pages ${if (pages == 1) "page" else "pages"} today"
+/** Today's count of saved pages, or null before the first, so Home shows no "0 pages today" over older pages (#631). */
+fun pagesTodayLabel(pages: Int): String? = if (pages == 0) null else "$pages ${if (pages == 1) "page" else "pages"} today"

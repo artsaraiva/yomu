@@ -77,10 +77,9 @@ fun HomeScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Recent", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         // It counts saved pages, so while saving is off it would undercount what was translated today (#454).
-                        if (saving) Text(
-                            pagesTodayLabel(state.pagesTranslatedToday),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (saving) pagesTodayLabel(state.pagesTranslatedToday)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     if (state.translations.isNotEmpty()) {
                         TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onOpenRecent) { Text("See all") }
