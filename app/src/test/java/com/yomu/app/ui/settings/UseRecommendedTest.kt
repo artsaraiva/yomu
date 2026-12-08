@@ -12,7 +12,7 @@ class UseRecommendedTest {
     @Test
     fun `the summary names the model, its download and the Performance reset`() {
         assertEquals(
-            "Switches to Qwen2.5 1.5B Instruct (1.00 GB download) and resets Performance to defaults.",
+            "Switches to Qwen2.5 1.5B Instruct (1.0 GB download) and resets Performance to defaults.",
             recommendedSummary(Recommendation(qwen.id, qwen, gb, resetsLimits = true))
         )
     }
