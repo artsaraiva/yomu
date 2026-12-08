@@ -12,8 +12,12 @@ import org.junit.Assert.assertTrue
 import kotlin.math.abs
 import kotlin.math.pow
 
-/** Everything [this] view draws, as the screen would show it. Drawn in software, so it works under Robolectric. */
-internal fun View.drawn(): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { draw(Canvas(it)) }
+/**
+ * Everything [this] view draws over [background], as the screen would show it. Drawn in software, so it works under
+ * Robolectric. Give a window that is see-through in places, such as a popup's scrim, an opaque [background].
+ */
+internal fun View.drawn(background: Int = Color.TRANSPARENT): Bitmap =
+    Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(background) }.let(::draw) }
 
 /**
  * What the node tagged [tag] draws, cut from the activity's content with [around] pixels of what lies about it on
