@@ -12,7 +12,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.yomu.app.ui.theme.YomuColors
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.core.TargetLanguage
 
 /**
@@ -46,7 +46,7 @@ class OverlayLanguageSwitch(
             minHeight = dp(48)
             minimumHeight = dp(48)
             stateListAnimator = null
-            background = context.paperBackground()
+            background = context.paperButtonBackground()
             setPadding(dp(16), 0, dp(16), 0)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = dp(4) }
@@ -65,6 +65,7 @@ class OverlayLanguageSwitch(
 
     fun applyColors(colors: YomuColors) {
         chip?.setTextColor(colors.ink)
+        chip?.background = context.paperButtonBackground(colors)
         val text = ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink))
         radioButtons.forEach {
             it.setTextColor(text)

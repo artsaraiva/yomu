@@ -26,13 +26,12 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
     val days = remember(state.translations, zone) { recentDays(state.translations, zone) }
     if (confirmClear) {
-        AlertDialog(
+        PaperDialog(
+            title = "Clear recent translations?",
             onDismissRequest = { confirmClear = false },
-            title = { Text("Clear recent translations?") },
-            text = { Text("This removes your saved translations from this phone.") },
-            confirmButton = { TextButton(colors = quiet, onClick = { confirmClear = false; viewModel.clearHistory() }) { Text("Clear") } },
-            dismissButton = { TextButton(colors = quiet, onClick = { confirmClear = false }) { Text("Keep") } }
-        )
+            confirm = DialogAction("Clear") { confirmClear = false; viewModel.clearHistory() },
+            dismiss = listOf(DialogAction("Keep") { confirmClear = false })
+        ) { Text("This removes your saved translations from this phone.") }
     }
     val list = rememberLazyListState()
     val clear: @Composable () -> Unit = { TextButton(colors = quiet, onClick = { confirmClear = true }) { Text("Clear") } }

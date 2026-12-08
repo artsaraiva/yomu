@@ -12,7 +12,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.doOnNextLayout
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.Constants
 
@@ -57,7 +57,6 @@ class ReadingPanel(
     private var smallerText: Button? = null
     private var largerText: Button? = null
     private var fontSizeScale = Constants.DEFAULT_FONT_SIZE_SCALE
-    private val density = context.resources.displayMetrics.density
 
     /** True while the panel is open; it closes itself from its ✕, an outside tap, system Back or "Open Yomu". */
     val isShowing: Boolean get() = panelView != null
@@ -70,8 +69,7 @@ class ReadingPanel(
             override fun dispatchKeyEvent(event: KeyEvent): Boolean = back.onKey(event) || super.dispatchKeyEvent(event)
         }.apply {
             orientation = LinearLayout.VERTICAL
-            background = context.paperBackground()
-            elevation = density
+            background = context.overlayControlPaper()
             addView(ScrollView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
                 addView(createBody())
@@ -117,7 +115,7 @@ class ReadingPanel(
 
     fun updateAppearance() {
         val colors = context.paperColors()
-        panelView?.background = context.paperBackground(colors)
+        panelView?.background = context.overlayControlPaper(colors)
         views.applyColors(colors)
         languageSwitch.applyColors(colors)
         recallSwitch.applyColors(colors)

@@ -13,7 +13,9 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
+import com.yomu.app.ui.theme.shadow
 import kotlin.math.ceil
 
 /**
@@ -32,7 +34,9 @@ class ProgressCapsuleView(context: Context) : View(context) {
         textSize = sp(14f)
     }
     private val captionPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = sp(12f) }
+    private val shadow = context.overlayShadow()
     private val pill = RectF()
+    private val pillShadow = RectF()
     private val mark = RectF()
     private var message = ""
     private var step = 0
@@ -74,8 +78,8 @@ class ProgressCapsuleView(context: Context) : View(context) {
     /** The size the capsule takes for its current message when it may be at most [maxWidth] wide. */
     fun sizeWithin(maxWidth: Int): Point {
         val content = maxOf(titlePaint.measureText(message), marksWidth() + MARK_TO_CAPTION_DP * density + captionPaint.measureText(caption()))
-        val width = ceil(content + (OUTER_PADDING_DP + BUTTON_PADDING_DP) * density).toInt()
-        val height = ceil(lineHeight(titlePaint) + lineHeight(captionPaint) + (LINE_GAP_DP + 2 * VERTICAL_PADDING_DP) * density).toInt()
+        val width = ceil(content + (OUTER_PADDING_DP + BUTTON_PADDING_DP) * density).toInt() + shadow.x
+        val height = ceil(lineHeight(titlePaint) + lineHeight(captionPaint) + (LINE_GAP_DP + 2 * VERTICAL_PADDING_DP) * density).toInt() + shadow.y
         return Point(minOf(width, maxWidth), height)
     }
 
@@ -124,11 +128,19 @@ class ProgressCapsuleView(context: Context) : View(context) {
         super.onDraw(canvas)
         val colors = context.paperColors()
         val inset = edge.strokeWidth / 2f
-        val radius = minOf(RADIUS_DP * density, height / 2f)
+        // The paper leaves its shadow's offset free at its end and bottom, so the shadow stays inside the view.
+        val paperWidth = width - shadow.x
+        val paperHeight = height - shadow.y
+        val radius = minOf(RADIUS_DP * density, paperHeight / 2f)
         // The pill starts as the button's own circle and stretches away from it.
-        val length = 2 * radius + (width - 2 * radius) * grown
-        if (buttonAtRight) pill.set(width - length + inset, inset, width - inset, height - inset)
-        else pill.set(inset, inset, length - inset, height - inset)
+        val length = 2 * radius + (paperWidth - 2 * radius) * grown
+        if (buttonAtRight) pill.set(paperWidth - length + inset, inset, paperWidth - inset, paperHeight - inset)
+        else pill.set(inset, inset, length - inset, paperHeight - inset)
+        pillShadow.set(pill)
+        pillShadow.inset(-inset, -inset)
+        pillShadow.offset(shadow.x.toFloat(), shadow.y.toFloat())
+        fill.color = colors.shadow
+        canvas.drawRoundRect(pillShadow, radius + inset, radius + inset, fill)
         fill.color = colors.paperRaised
         canvas.drawRoundRect(pill, radius, radius, fill)
         edge.color = colors.inkMuted
@@ -136,8 +148,8 @@ class ProgressCapsuleView(context: Context) : View(context) {
 
         val alpha = (grown * 255).toInt()
         val left = (if (buttonAtRight) OUTER_PADDING_DP else BUTTON_PADDING_DP) * density
-        val room = width - (OUTER_PADDING_DP + BUTTON_PADDING_DP) * density
-        val top = (height - lineHeight(titlePaint) - LINE_GAP_DP * density - lineHeight(captionPaint)) / 2f
+        val room = paperWidth - (OUTER_PADDING_DP + BUTTON_PADDING_DP) * density
+        val top = (paperHeight - lineHeight(titlePaint) - LINE_GAP_DP * density - lineHeight(captionPaint)) / 2f
         titlePaint.color = colors.ink
         titlePaint.alpha = alpha
         val title = TextUtils.ellipsize(message, titlePaint, room, TextUtils.TruncateAt.END).toString()

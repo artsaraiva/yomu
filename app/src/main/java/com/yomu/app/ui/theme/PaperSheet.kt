@@ -17,26 +17,47 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 
-/** A bottom sheet on raised paper with [title] over scrolling [content]. */
+/** What the external-link icon on a [PaperLinkRow] tells a screen reader, after the row's own words. */
+internal const val OPENS_OUTSIDE_YOMU = "Opens outside Yomu"
+
+/**
+ * A bottom sheet with [title] over scrolling [content], on the paper every popup shares with [PaperDialog]: raised
+ * paper with 28 dp top corners at the popup level.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PaperSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalYomuColors.current
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Color(colors.paperRaised), contentColor = Color(colors.ink)) {
+    val sheet = rememberModalBottomSheetState()
+    val shape = BottomSheetDefaults.ExpandedShape
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Material slides the sheet up inside this modifier, so the shadow is moved down by the sheet's own offset.
+        modifier = Modifier.paperShadow(PaperElevation.Popup, shape, colors) { sheet.requireOffset() },
+        sheetState = sheet,
+        shape = shape,
+        containerColor = Color(colors.paperRaised),
+        contentColor = Color(colors.ink),
+        tonalElevation = 0.dp
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Text(
                 title,
@@ -64,6 +85,25 @@ internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, ena
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) LocalContentColor.current else muted)
             detail?.let { Text(warnedText(it, warning), style = MaterialTheme.typography.bodySmall, color = muted) }
         }
+    }
+}
+
+/**
+ * A row of a [PaperSheet] that leaves the app, such as a web page: [title] over [detail], ending in an external-link
+ * icon that a screen reader hears with the row. Nothing in it is chosen, so it keeps no room for a check.
+ */
+@Composable
+internal fun PaperLinkRow(title: String, detail: String, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
+        }
+        Icon(painterResource(R.drawable.ic_external_link), contentDescription = OPENS_OUTSIDE_YOMU, modifier = Modifier.size(20.dp), tint = muted)
     }
 }
 

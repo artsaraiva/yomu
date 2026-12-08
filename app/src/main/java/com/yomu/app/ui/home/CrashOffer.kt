@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,7 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.yomu.app.service.CrashOffer
+import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.app.ui.theme.PaperSurface
 
 /**
@@ -56,15 +57,12 @@ internal fun CrashCard(offer: CrashOffer, onAnswer: (accept: Boolean) -> Unit) {
 @Composable
 private fun CrashOfferDialog(offer: CrashOffer, onAnswer: (accept: Boolean) -> Unit, onDismiss: () -> Unit) {
     val switchTo = offer.switchTo
-    AlertDialog(
+    PaperDialog(
+        title = switchTo?.let { "Switch to ${it.name}?" } ?: "Yomu closed last time",
         onDismissRequest = onDismiss,
-        title = { Text(switchTo?.let { "Switch to ${it.name}?" } ?: "Yomu closed last time") },
-        text = { Text("${crashMessage(offer)} ${crashOfferDetail(offer)}") },
-        confirmButton = {
-            TextButton(onClick = { onAnswer(switchTo != null) }) { Text(if (switchTo != null) "Switch" else "Start reading") }
-        },
-        dismissButton = switchTo?.let { { TextButton(onClick = { onAnswer(false) }) { Text("Keep ${offer.crashed.name}") } } }
-    )
+        confirm = DialogAction(if (switchTo != null) "Switch" else "Start reading") { onAnswer(switchTo != null) },
+        dismiss = listOfNotNull(switchTo?.let { DialogAction("Keep ${offer.crashed.name}") { onAnswer(false) } })
+    ) { Text("${crashMessage(offer)} ${crashOfferDetail(offer)}") }
 }
 
 /**

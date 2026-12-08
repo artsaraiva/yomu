@@ -1,12 +1,16 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.yomu.app.ui.theme.DayPaper
+import com.yomu.app.ui.theme.shadow
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.After
@@ -40,6 +44,16 @@ class BubbleCardTest {
         assertEquals(listOf("Japanese", "Spanish"), texts(card).filter { it in LANGUAGES })
         assertTrue(described(card, "Copy Spanish").isClickable)
         assertTrue(described(card, "Copy Japanese").isClickable)
+    }
+
+    /** Android's elevation blurs; the card is paper at the overlay-control level instead (#632). */
+    @Test
+    fun `the card casts the overlay control's hard shadow and no blurred one`() {
+        val card = card()
+
+        assertEquals(0f, card.elevation)
+        val shadow = (card.background as LayerDrawable).getDrawable(0) as GradientDrawable
+        assertEquals(DayPaper.shadow, shadow.color?.defaultColor)
     }
 
     @Test

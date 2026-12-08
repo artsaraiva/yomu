@@ -1,0 +1,42 @@
+package com.yomu.app.ui.theme
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.dp
+
+/**
+ * How high a sheet of paper sits (`docs/design/paper-mache-visual-system.md`). Every level but [Page] casts one hard
+ * shadow: the surface's own shape in [YomuColors.shadow], moved right by [shadowX] and down by [shadowY], with no blur.
+ * A pressed or disabled surface drops to [Page] and lies flat.
+ */
+enum class PaperElevation(val offset: Int) {
+    Page(0), Card(3), Popup(5), OverlayControl(1);
+
+    /** How far right the shadow lies, in dp: half the offset, as if lit from the top left. */
+    val shadowX: Float get() = offset / 2f
+
+    /** How far down the shadow lies, in dp. */
+    val shadowY: Float get() = offset.toFloat()
+}
+
+/** The colour of every paper shadow: [YomuColors.ink] at 12%, so it reads as a shade of whatever lies under it. */
+val YomuColors.shadow: Int get() = (ink and 0x00FFFFFF) or (SHADOW_ALPHA shl 24)
+
+/**
+ * Draws [elevation]'s shadow behind this element, in [shape] and [colors]. [slide] is how far down, in pixels, the
+ * surface itself is moved by a layout inside this modifier, such as a sheet sliding into place, so the shadow moves
+ * with it.
+ */
+fun Modifier.paperShadow(elevation: PaperElevation, shape: Shape, colors: YomuColors, slide: () -> Float = { 0f }): Modifier =
+    if (elevation == PaperElevation.Page) this else drawBehind {
+        translate(left = elevation.shadowX.dp.toPx(), top = slide() + elevation.shadowY.dp.toPx()) {
+            drawOutline(shape.createOutline(size, layoutDirection, this), Color(colors.shadow))
+        }
+    }
+
+/** 12% of 255. */
+private const val SHADOW_ALPHA = 0x1F

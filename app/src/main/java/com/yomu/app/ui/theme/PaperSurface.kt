@@ -13,16 +13,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 
-enum class PaperElevation(val offset: Int) { Page(0), Card(3), Popup(5), OverlayControl(1) }
-
-/** A raised sheet of paper; [selected] outlines it in ink, for the picked one of a set. */
+/** A raised sheet of paper at [elevation]; [selected] outlines it in ink, for the picked one of a set. */
 @Composable
 fun PaperSurface(
     modifier: Modifier = Modifier,
@@ -34,13 +29,7 @@ fun PaperSurface(
     val page = elevation == PaperElevation.Page
     val shape = if (page) RectangleShape else MaterialTheme.shapes.medium
     Surface(
-        modifier = modifier.drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
-            val offset = elevation.offset.dp.toPx()
-            translate(left = offset / 2, top = offset) {
-                drawOutline(outline, Color(colors.ink).copy(alpha = 0.12f))
-            }
-        },
+        modifier = modifier.paperShadow(elevation, shape, colors),
         color = Color(if (page) colors.paper else colors.paperRaised), contentColor = Color(colors.ink),
         shape = shape,
         border = if (page) null else BorderStroke(if (selected) 2.dp else 1.dp, Color(if (selected) colors.ink else colors.edge)),

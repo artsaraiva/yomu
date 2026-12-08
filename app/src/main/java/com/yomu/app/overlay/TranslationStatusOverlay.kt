@@ -2,7 +2,7 @@ package com.yomu.app.overlay
 
 import android.content.Context
 import com.yomu.app.ui.theme.paperColors
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.overlayControlPaper
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
@@ -39,7 +39,7 @@ class TranslationStatusOverlay(
             statusView = TextView(context).apply {
                 text = message
                 setTextColor(context.paperColors().ink)
-                background = context.paperBackground()
+                background = context.overlayControlPaper()
                 maxWidth = (overlayControlSize(context, windowManager).x - 32 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
                 accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
                 textSize = 14f
@@ -71,7 +71,7 @@ class TranslationStatusOverlay(
     fun updateAppearance() {
         statusView?.apply {
             setTextColor(context.paperColors().ink)
-            background = context.paperBackground()
+            background = context.overlayControlPaper()
         }
     }
 

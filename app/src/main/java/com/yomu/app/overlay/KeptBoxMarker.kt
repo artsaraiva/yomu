@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
+import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
 import kotlin.math.roundToInt
 
@@ -117,12 +118,13 @@ class KeptBoxMarker(
         )
     }
 
-    /** The "×"'s disc, centred in the window [params] lays out, reaching a pixel past its edge. */
+    /** The "×"'s disc and its shadow, centred in the window [params] lays out, reaching a pixel past their edge. */
     private fun discBounds(params: WindowManager.LayoutParams): OverlayBounds {
         val reach = HANDLE_RADIUS_DP * density + 1
+        val shadow = context.overlayShadow()
         val centreX = params.x + params.width / 2f
         val centreY = params.y + params.height / 2f
-        return OverlayBounds(centreX - reach, centreY - reach, centreX + reach, centreY + reach)
+        return OverlayBounds(centreX - reach, centreY - reach, centreX + reach + shadow.x, centreY + reach + shadow.y)
     }
 
     /** The part of the screen, in screen pixels, that the system bars and a cutout leave, shown or hidden. */

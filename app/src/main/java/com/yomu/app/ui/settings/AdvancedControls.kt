@@ -16,7 +16,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.yomu.app.ui.theme.paperSliderColors
+import com.yomu.app.ui.theme.PaperSlider
 import kotlin.math.roundToInt
 
 /**
@@ -86,13 +86,12 @@ internal fun SliderRow(label: String, text: SliderText, consequence: String, war
 /** A stepped slider over [positions] + 1 places from 0; callers keep the position local and save in [onRelease]. */
 @Composable
 internal fun SteppedSlider(position: Int, positions: Int, onMove: (Int) -> Unit, onRelease: () -> Unit) {
-    Slider(
+    PaperSlider(
         value = position.toFloat(),
         onValueChange = { onMove(it.roundToInt()) },
-        onValueChangeFinished = onRelease,
         valueRange = 0f..positions.toFloat(),
         steps = positions - 1,
-        colors = paperSliderColors(),
+        onValueChangeFinished = onRelease,
         modifier = Modifier.fillMaxWidth()
     )
 }

@@ -10,7 +10,9 @@ import android.graphics.Typeface
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.sin
+import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
+import com.yomu.app.ui.theme.shadow
 
 class FloatingButtonView(context: Context) : View(context) {
     enum class State { IDLE, TRANSLATING }
@@ -26,6 +28,7 @@ class FloatingButtonView(context: Context) : View(context) {
         typeface = Typeface.DEFAULT_BOLD
         textSize = 24f * density
     }
+    private val shadow = context.overlayShadow()
     private val bounds = RectF()
     private val stopBounds = RectF()
     private var rotationAngle = 0f
@@ -105,9 +108,12 @@ class FloatingButtonView(context: Context) : View(context) {
         val cy = height / 2f
         val radius = minOf(width, height) / 2f - inset
         bounds.set(cx - radius, cy - radius, cx + radius, cy + radius)
+        edge.strokeWidth = 2f * density
+        // The paper's hard shadow, its outer edge moved right and down; the inset leaves it room inside the view.
+        fill.color = colors.shadow
+        canvas.drawCircle(cx + shadow.x, cy + shadow.y, radius + edge.strokeWidth / 2f, fill)
         fill.color = colors.paperRaised
         canvas.drawCircle(cx, cy, radius, fill)
-        edge.strokeWidth = 2f * density
         edge.color = colors.inkMuted
         canvas.drawCircle(cx, cy, radius, edge)
         bounds.inset(4f * density, 4f * density)

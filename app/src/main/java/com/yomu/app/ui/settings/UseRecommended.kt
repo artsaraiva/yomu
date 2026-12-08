@@ -6,12 +6,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +21,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yomu.app.service.Recommendation
 import com.yomu.app.ui.theme.LocalYomuColors
+import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.core.toFileSizeString
 
 private const val USE_RECOMMENDED = "Use recommended for this phone"
@@ -54,18 +54,15 @@ internal fun UseRecommended(recommendation: Recommendation, onUse: () -> Unit, m
     }
     PaperButton(USE_RECOMMENDED, { confirming = true }, modifier)
     if (confirming) {
-        AlertDialog(
+        PaperDialog(
+            title = "$USE_RECOMMENDED?",
             onDismissRequest = { confirming = false },
-            title = { Text("$USE_RECOMMENDED?") },
-            text = { Text(recommendedSummary(recommendation)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirming = false
-                    onUse()
-                }) { Text("Use recommended") }
+            confirm = DialogAction("Use recommended") {
+                confirming = false
+                onUse()
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } }
-        )
+            dismiss = listOf(DialogAction("Cancel") { confirming = false })
+        ) { Text(recommendedSummary(recommendation)) }
     }
 }
 

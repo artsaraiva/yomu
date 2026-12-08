@@ -2,8 +2,6 @@ package com.yomu.app.ui.theme
 
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SliderColors
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
@@ -20,18 +18,5 @@ fun PaperRadio(selected: Boolean, onClick: (() -> Unit)? = null, enabled: Boolea
             selectedColor = Color(controls.on), unselectedColor = Color(controls.off),
             disabledSelectedColor = Color(controls.disabled), disabledUnselectedColor = Color(controls.disabled)
         )
-    )
-}
-
-/**
- * Every slider's colours: an ink thumb, ink where it has travelled and a muted track ahead of it. Steps draw no ticks:
- * a slider of a hundred steps would turn its track into a dotted line.
- */
-@Composable
-fun paperSliderColors(): SliderColors {
-    val controls = LocalYomuColors.current.controls
-    return SliderDefaults.colors(
-        thumbColor = Color(controls.on), activeTrackColor = Color(controls.on), inactiveTrackColor = Color(controls.off),
-        activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent
     )
 }
