@@ -99,7 +99,7 @@ Paper made concrete, procedurally (per [ADR-0011](../adr/0011-procedural-paper-t
 - An overlay control's shadow darkens a white page, and the panel's `paper-raised` under its buttons, by at least 5 L*. That is about twice the card's step, because the strip is only 1 dp deep and a thin mark needs more difference to show.
 - No shadow darkens a white page by more than 40 L*. The page then stays on the light side of mid-grey, so the shadow reads as a shade of it, not a dark band. One colour serves every background, so this also caps how dark the shadow gets on night paper.
 
-A popup's shadow falls on its scrim, not on paper, and the scrim is darker than any paper, so the shadow shows less there. On a night sheet's scrim (`#181612`) it is only about 2 L* darker; by day it is about 5. A popup stands apart mainly by its raised paper against the scrim, and its shadow adds little, by night most of all. For the warm tone to clear 3 L* on the night scrim it would need about 70% alpha, which darkens white by more than 60 L*.
+A popup's shadow falls on its scrim, not on paper, and the scrim is darker than any paper, so the shadow shows less there. On a night sheet's scrim (`#181612`) it is only about 2 L* darker; by day it is about 5. A popup stands apart mainly by its raised paper against the scrim, and its shadow adds little, by night most of all. For the warm tone to clear 3 L* on the night scrim it would need about 63% alpha, which darkens white by about 57 L*.
 
 Every shadow is drawn the same way: the surface's own shape in the palette's shadow colour, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
 
