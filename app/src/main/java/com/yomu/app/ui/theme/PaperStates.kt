@@ -11,7 +11,6 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,29 +48,18 @@ fun PaperLoading(message: String = "Loading…") {
 }
 
 /**
- * The error card. A screen reader reads its warning and message once when the card appears, so a screen swapping it in
- * needs no code of its own (#638); Try again stays out of what is read. A card brought back after rotation isn't read again.
+ * The error card. Its warning and message are a polite live region, so a screen reader reads them when the card appears
+ * and a screen swapping it in needs no code of its own (#638). Try again stays outside, so a change to it isn't read out.
  */
 @Composable
 fun PaperError(message: String, onRetry: () -> Unit) {
-    var shown by rememberSaveable { mutableStateOf(false) }
-    val restored = remember { shown }
-    var live by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        shown = true
-        // A live region is read when it changes, not when it appears, so it is switched on once the card is on screen.
-        if (!restored) {
-            delay(LIVE_REGION_DELAY_MS)
-            live = true
-        }
-    }
     Surface(
         shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.error), modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                Modifier.semantics { if (live) liveRegion = LiveRegionMode.Polite },
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(Icons.Default.Warning, contentDescription = "Error", tint = MaterialTheme.colorScheme.error)
@@ -81,9 +69,6 @@ fun PaperError(message: String, onRetry: () -> Unit) {
         }
     }
 }
-
-/** Past Compose's 100 ms batching of accessibility changes, so the switch isn't folded into the card's appearance. */
-private const val LIVE_REGION_DELAY_MS = 500L
 
 @Composable
 fun PaperEmpty(message: String) {
