@@ -47,6 +47,10 @@ fun PaperLoading(message: String = "Loading…") {
     }
 }
 
+/**
+ * The error card. Its warning and message are a polite live region, so a screen reader reads them when the card appears
+ * and a screen swapping it in needs no code of its own (#638). Try again stays outside, so a change to it isn't read out.
+ */
 @Composable
 fun PaperError(message: String, onRetry: () -> Unit) {
     Surface(
@@ -54,7 +58,10 @@ fun PaperError(message: String, onRetry: () -> Unit) {
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.error), modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Icon(Icons.Default.Warning, contentDescription = "Error", tint = MaterialTheme.colorScheme.error)
                 Text(message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             }
