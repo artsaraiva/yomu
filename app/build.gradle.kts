@@ -109,3 +109,6 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+
+// Robolectric reads its SDK jars through Gradle, never downloading them at test time (#645).
+apply(from = rootProject.file("gradle/robolectric.gradle.kts"))

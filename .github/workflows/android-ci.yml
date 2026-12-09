@@ -49,3 +49,13 @@ jobs:
       - name: Verify Android project (main)
         if: github.event_name == 'push'
         run: ./gradlew lint test assembleDebug
+      # Robolectric reads its SDK jars from Gradle's cache (gradle/robolectric.gradle.kts, #645).
+      # A jar it downloaded itself would land in ~/.m2, which no cache keeps.
+      - name: Check Robolectric downloaded nothing
+        run: |
+          if [ -e ~/.m2/repository/org/robolectric ]; then
+            echo "::error::Robolectric downloaded jars during the tests:"
+            find ~/.m2/repository/org/robolectric -name '*.jar'
+            exit 1
+          fi
+          echo "Robolectric downloaded nothing: ~/.m2/repository/org/robolectric does not exist."
