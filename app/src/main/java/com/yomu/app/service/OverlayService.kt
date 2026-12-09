@@ -105,6 +105,8 @@ class OverlayService : Service() {
     private lateinit var floatingButtonOverlay: FloatingButtonOverlay
     private lateinit var displayProbe: DisplayProbe
     private lateinit var translationRenderOverlay: TranslationRenderOverlay
+    /** Takes the drawn page off the screen while auto mode, off, finds another page under it, and back on (#651). */
+    private lateinit var pageAside: HideableWindows
     private var floatingButton: FloatingButtonView? = null
     private lateinit var statusOverlay: TranslationStatusOverlay
     private lateinit var regionBoxLayer: RegionBoxLayer
@@ -149,8 +151,15 @@ class OverlayService : Service() {
             },
             underDrawnPage = ::fingerprintUnderDrawnPage,
             clearDrawnPage = {
-                Log.i(TAG, "Clears a page drawn over another")
+                Log.i(TAG, "Auto mode clears a page drawn over another")
                 translationRenderOverlay.dismissPage()
+                pageAside.hidden = false
+            },
+            setAsideDrawnPage = { aside ->
+                if (aside != pageAside.hidden) {
+                    Log.i(TAG, if (aside) "Sets aside a page drawn over another" else "Puts back a page set aside")
+                }
+                pageAside.hidden = aside
             }
         )
     }
@@ -205,8 +214,9 @@ class OverlayService : Service() {
                 letGoOfKeptBox()
             }
         }
+        pageAside = HideableWindows(pageWindows)
         translationRenderOverlay = TranslationRenderOverlay(
-            this, pageWindows, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
+            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)
         regionBoxLayer = RegionBoxLayer(this, pageWindows)
@@ -466,8 +476,8 @@ class OverlayService : Service() {
 
     /**
      * Fingerprints the frame in front as [fingerprintNewestFrame] does, leaving out what a finished page paints over
-     * it, so auto mode, on or off, can tell that the page under a drawn one has changed (#613, #651). Null while no
-     * finished page is all that covers the screen.
+     * it, so auto mode, on or off, can tell that the page under a drawn one has changed (#613, #651), even while the
+     * page is set aside. Null while no finished page is all that covers the screen.
      */
     private fun fingerprintUnderDrawnPage(): PageFingerprint? {
         if (!nothingButAPageDrawn()) return null
@@ -590,7 +600,7 @@ class OverlayService : Service() {
     private fun cancelTranslation() {
         translationJob?.cancel()
         regionBoxLayer.remove()
-        translationRenderOverlay.remove()
+        dropDrawnPage()
         floatingButtonOverlay.hideProgress()
         statusOverlay.remove()
         floatingButton?.setState(FloatingButtonView.State.IDLE)
@@ -730,9 +740,17 @@ class OverlayService : Service() {
 
     private fun touchExploration(): Boolean = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
 
+    /** Removes the drawn page, even one set aside, so the next page drawn shows. On the main thread. */
+    private fun dropDrawnPage() {
+        translationRenderOverlay.remove()
+        pageAside.hidden = false
+    }
+
     /** Runs [block] as the translation job; once it ends, the panel offers again what waits for no page translating. On the main thread. */
     private fun launchTranslation(block: suspend (Job) -> Unit) {
         dismissHint()
+        // A page set aside must not come back over the capture, nor keep the next page drawn off the screen.
+        if (pageAside.hidden) dropDrawnPage()
         translationJob = scope.launch { block(coroutineContext.job) }.apply {
             invokeOnCompletion { mainScope.launch { readingPanel?.refreshAvailability() } }
         }
