@@ -40,6 +40,9 @@ updates:
         versions: [">= 2.12"]
       - dependency-name: "androidx.compose:compose-bom"
         update-types: ["version-update:semver-major"]
+      # Each version is a different Android SDK, not a newer jar ("16-..." is SDK 36); they move
+      # with Robolectric (gradle/robolectric.gradle.kts, #645).
+      - dependency-name: "org.robolectric:android-all-instrumented"
     groups:
       # First match wins, so the toolchain lands as one PR instead of
       # kotlin.jvm moving without kotlin.android. Names are exact: the

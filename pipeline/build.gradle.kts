@@ -26,3 +26,6 @@ dependencies {
     testImplementation("androidx.test:core:1.5.0")
     testImplementation("androidx.test.ext:junit:1.1.5")
 }
+
+// Robolectric reads its SDK jars through Gradle, never downloading them at test time (#645).
+apply(from = rootProject.file("gradle/robolectric.gradle.kts"))
