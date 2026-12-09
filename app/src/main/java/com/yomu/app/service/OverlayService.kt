@@ -149,7 +149,7 @@ class OverlayService : Service() {
             },
             underDrawnPage = ::fingerprintUnderDrawnPage,
             clearDrawnPage = {
-                Log.i(TAG, "Auto mode clears a page drawn over another")
+                Log.i(TAG, "Clears a page drawn over another")
                 translationRenderOverlay.dismissPage()
             }
         )
@@ -466,8 +466,8 @@ class OverlayService : Service() {
 
     /**
      * Fingerprints the frame in front as [fingerprintNewestFrame] does, leaving out what a finished page paints over
-     * it, so auto mode can tell that the page under a drawn one has changed (#613). Null while no finished page is all
-     * that covers the screen.
+     * it, so auto mode, on or off, can tell that the page under a drawn one has changed (#613, #651). Null while no
+     * finished page is all that covers the screen.
      */
     private fun fingerprintUnderDrawnPage(): PageFingerprint? {
         if (!nothingButAPageDrawn()) return null

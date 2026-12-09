@@ -22,11 +22,12 @@ class AutoModeTest {
     /** The bubbles of the finished page Yomu has drawn, or null while none is drawn. */
     private var drawnBubbles: List<OverlayBounds>? = null
     private var cleared = 0
+    private var fingerprints = 0
     private val translated = mutableListOf<String>()
     private val autoMode = AutoMode(
         scope = scope,
         screenIsBare = { bare },
-        fingerprint = { screen.fingerprint },
+        fingerprint = { fingerprints++; screen.fingerprint },
         translate = { translated += screen.name },
         underDrawnPage = { drawnBubbles?.let { PageFingerprint.of(screen.pixels, WIDTH, HEIGHT, listOf(STATUS_BAR) + it) } },
         clearDrawnPage = { cleared++ }
@@ -142,15 +143,38 @@ class AutoModeTest {
         assertEquals(0, cleared)
     }
 
+    /** Back passed through to the app, or any change with no touch on the drawn page, must not leave old bubbles over the new page (#651). */
     @Test
-    fun `a drawn page stays while auto mode is off`() {
-        settle()
-        draw(BUBBLES)
+    fun `a drawn page is cleared while auto mode is off once the screen under it settles on another page`() {
         autoMode.on = false
+        autoMode.started(screen.fingerprint)
+        draw(BUBBLES)
 
         settle(frame("page 2", withBubbles(page(2))))
 
+        assertEquals(1, cleared)
+        assertEquals(emptyList<String>(), translated)
+    }
+
+    @Test
+    fun `a drawn page stays over the page it translates while auto mode is off`() {
+        autoMode.on = false
+        autoMode.started(screen.fingerprint)
+        draw(BUBBLES)
+
+        settle(frame("page 1 translated", withBubbles(page(1))))
+
         assertEquals(0, cleared)
+    }
+
+    /** With auto mode off, a screen with nothing of Yomu's drawn on it is never read. */
+    @Test
+    fun `a bare screen is not read while auto mode is off`() {
+        autoMode.on = false
+
+        settle(frame("page 2", page(2)))
+
+        assertEquals(0, fingerprints)
     }
 
     @Test

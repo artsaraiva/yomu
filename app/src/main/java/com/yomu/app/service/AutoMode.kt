@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
  * volume-key turn, or a swipe through a page still translating (#613). So a screen that settles under a drawn page is
  * read too: [underDrawnPage] is the frame in front without the drawn bubbles, or null while no finished page is all
  * that covers the screen, and [clearDrawnPage] takes the page off once that frame is a new page. Clearing it redraws
- * the screen, which then settles bare and is translated.
+ * the screen, which then settles bare and is translated. That check runs with auto mode off too, since Back passed
+ * through to the app leaves the old bubbles over the page before just the same (#651); off, nothing is translated
+ * after it, and a bare screen is never read.
  */
 class AutoMode(
     private val scope: CoroutineScope,
@@ -34,10 +36,10 @@ class AutoMode(
     // A tap starts its page off the main thread.
     @Volatile private var lastStarted: PageFingerprint? = null
 
-    /** Reports a frame the screen just drew; the wait for it to settle starts over. */
+    /** Reports a frame the screen just drew; the wait for it to settle starts over, unless auto mode is off and the screen is bare. */
     fun onFrame() {
         pending?.cancel()
-        if (!on) return
+        if (!on && screenIsBare()) return
         pending = scope.launch {
             delay(QUIET_MS)
             if (!screenIsBare()) {
@@ -46,6 +48,7 @@ class AutoMode(
                 if (lastStarted?.let { under.comparableWith(it) && under.changedShare(it) >= NEW_PAGE_SHARE } == true) clearDrawnPage()
                 return@launch
             }
+            if (!on) return@launch
             val page = fingerprint() ?: return@launch
             if (lastStarted?.let { page.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
             started(page)
