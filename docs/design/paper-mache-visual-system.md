@@ -86,7 +86,16 @@ Paper made concrete, procedurally (per [ADR-0011](../adr/0011-procedural-paper-t
 
 ### Elevation levels
 
-Every shadow is drawn the same way: the surface's own shape in `ink` at 12%, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
+Every shadow is drawn the same way: the surface's own shape in the mode's shadow colour, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
+
+**A shadow always darkens what it falls on, in both modes.** The shadow is what shows a surface can be pressed. A shadow that lightened would read as a highlight edge, not as height, so the colour is set per mode:
+
+| mode | shadow colour | why |
+|---|---|---|
+| day paper | `ink` at 12% | dark ink darkens light paper |
+| night paper | `#0C0A07`, a warm near-black, at 40% | night `ink` is cream and would lighten. At 40% the shadow darkens `paper` and `paper-raised` by a step you can see but stays brown, not a black slab. Over a white manga page, an overlay control's 1 dp shadow still shows plainly |
+
+`PaperShadowTest` holds the rule in both modes, in CIELAB lightness (L*): a shadow darkens `paper` and `paper-raised` by at least 3 L*, and a white page by at least 5 L*. A 3 L* step is just past the smallest difference visible between two patches side by side, enough for the 3–5 dp shadows of cards and popups. The overlay's 1 dp strip gets about twice that, because a thin mark needs more difference to show.
 
 | level | offset (right, down) | surfaces |
 |---|---|---|
