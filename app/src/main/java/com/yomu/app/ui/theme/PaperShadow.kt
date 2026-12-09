@@ -26,8 +26,14 @@ enum class PaperElevation(val offset: Int) {
     val shadowY: Float get() = offset.toFloat()
 }
 
-/** The colour of every paper shadow: [YomuColors.ink] at 12%, so it reads as a shade of whatever lies under it. */
-val YomuColors.shadow: Int get() = (ink and 0x00FFFFFF) or (SHADOW_ALPHA shl 24)
+/**
+ * The colour of every paper shadow, translucent so it reads as a shade of whatever lies under it. It always darkens
+ * what it falls on, which is how the reader tells a raised surface from a flat one. By day it is [YomuColors.ink] at
+ * 12%. Night ink is cream and would lighten, so by night it is a warm near-black at 40%: enough to darken night paper,
+ * not so much that it reads as a black slab, and still plain over a white manga page.
+ */
+val YomuColors.shadow: Int
+    get() = if (this == NightPaper) NIGHT_SHADOW else (ink and 0x00FFFFFF) or (DAY_SHADOW_ALPHA shl 24)
 
 /**
  * Draws [elevation]'s shadow behind this element, in [shape] and [colors]. [slide] is how far down, in pixels, the
@@ -63,4 +69,7 @@ private fun DrawScope.drawShadow(outline: Outline, color: Color, left: Float, to
     translate(left = left, top = top) { drawOutline(outline, color) }
 
 /** 12% of 255. */
-private const val SHADOW_ALPHA = 0x1F
+private const val DAY_SHADOW_ALPHA = 0x1F
+
+/** `#0C0A07`, a warm near-black, at 40% (0x66 of 255). */
+private const val NIGHT_SHADOW = 0x660C0A07

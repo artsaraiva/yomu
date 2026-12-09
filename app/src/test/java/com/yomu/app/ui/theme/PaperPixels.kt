@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import org.junit.Assert.assertTrue
 import kotlin.math.abs
+import kotlin.math.cbrt
 import kotlin.math.pow
 
 /**
@@ -61,6 +62,18 @@ internal fun contrast(a: Int, b: Int): Double {
     val (one, other) = luminance(a) to luminance(b)
     return (maxOf(one, other) + 0.05) / (minOf(one, other) + 0.05)
 }
+
+/**
+ * The CIELAB lightness L* of an opaque ARGB colour, from 0 (black) to 100 (white). Equal steps look about equally far
+ * apart, in the dark as in the light, which WCAG [contrast] does not: it squeezes every dark pair towards 1.
+ */
+internal fun lightness(color: Int): Double {
+    val y = luminance(color)
+    return if (y > LAB_EPSILON) 116 * cbrt(y) - 16 else LAB_KAPPA * y
+}
+
+private const val LAB_EPSILON = 216.0 / 24389
+private const val LAB_KAPPA = 24389.0 / 27
 
 private fun luminance(color: Int): Double {
     val channels = listOf(16, 8, 0).map { shift ->
