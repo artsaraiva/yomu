@@ -1,7 +1,9 @@
 package com.yomu.app.ui.theme
 
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
@@ -10,6 +12,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -124,6 +129,84 @@ class PaperScreenTest {
     @Config(fontScale = 2f)
     fun `at 2x font size nothing in the header is clipped, at rest or scrolled`() = assertHeaderFitsAtRestAndScrolled()
 
+    /** On a short screen, such as landscape or one with the keyboard open, the header is one row (#644). */
+    @Test
+    fun `on a short screen the header is one row, at rest and scrolled, with Back and the action in view`() {
+        val list = LazyListState()
+        compose.setContent {
+            YomuTheme {
+                Box(Modifier.height(SHORT)) {
+                    PaperScreen("Recent", list, onBack = {}, action = { Clear() }) {
+                        LazyColumn(Modifier.fillMaxSize().testTag(BODY), state = list) { items(ROWS) { BodyRow(it) } }
+                    }
+                }
+            }
+        }
+        assertEquals(ROW, bodyTop())
+        assertHeaderInView("Recent", action = "Clear")
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(ROWS - 1)
+        compose.waitForIdle()
+        assertEquals(ROW, bodyTop())
+        assertHeaderInView("Recent", action = "Clear")
+    }
+
+    /** A header the scroll could shorten would let a body this close to fitting fit, scroll back and grow it again. */
+    @Test
+    fun `a body slightly taller than a short screen stays scrolled and the header keeps its height`() =
+        assertSteadyAtTheEnd(SHORT)
+
+    @Test
+    fun `a body slightly taller than a tall screen stays scrolled and the header keeps its height`() =
+        assertSteadyAtTheEnd(TALL)
+
+    /** The keyboard shortens the screen frame by frame; the header shrinks once, straight down to one row. */
+    @Test
+    fun `when the keyboard shortens the screen the header shrinks to one row without bouncing`() {
+        var screen by mutableStateOf(TALL)
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { Box(Modifier.height(screen)) { SlightlyTallScreen(scroll, SHORT) } } }
+        val atRest = bodyTop()
+        compose.mainClock.autoAdvance = false
+        val tops = mutableListOf<Dp>()
+        repeat(FRAMES) { frame ->
+            screen = TALL - (TALL - SHORT) * minOf(1f, (frame + 1) / 15f)
+            compose.mainClock.advanceTimeByFrame()
+            tops += bodyTop()
+        }
+        assertTrue("header grew back: $tops", tops.zipWithNext().all { (a, b) -> b <= a })
+        assertTrue("resting header $atRest", atRest > ROW)
+        assertEquals(ROW, tops.last())
+    }
+
+    private fun assertSteadyAtTheEnd(screen: Dp) {
+        val scroll = ScrollState(0)
+        compose.setContent { YomuTheme { Box(Modifier.height(screen)) { SlightlyTallScreen(scroll, screen) } } }
+        compose.runOnIdle { runBlocking { scroll.scrollTo(scroll.maxValue) } }
+        compose.waitForIdle()
+        val top = bodyTop()
+        val offset = scroll.value
+        assertTrue("the body should overflow a little, scrolled $offset", offset > 0)
+        compose.mainClock.autoAdvance = false
+        repeat(FRAMES) {
+            compose.mainClock.advanceTimeByFrame()
+            assertEquals(top, bodyTop())
+            assertEquals(offset, scroll.value)
+        }
+    }
+
+    /** A body [OVERFLOW] taller than the room left under a header at its resting height on a [screen]-tall screen. */
+    @Composable
+    private fun SlightlyTallScreen(scroll: ScrollState, screen: Dp) {
+        val header = if (screen < 480.dp) ROW else 72.dp
+        PaperScreen("Your server", scroll, onBack = {}) {
+            Column(Modifier.fillMaxSize().testTag(BODY).verticalScroll(scroll)) {
+                Spacer(Modifier.height(screen - header + OVERFLOW))
+            }
+        }
+    }
+
+    private fun bodyTop(): Dp = compose.onNodeWithTag(BODY).getBoundsInRoot().top
+
     private fun assertHeaderFitsAtRestAndScrolled() {
         val list = LazyListState()
         compose.setContent {
@@ -184,5 +267,10 @@ class PaperScreenTest {
         const val ROWS = 60
         const val BODY = "body"
         const val LONG_TITLE = "Title wide enough to wrap once"
+        const val FRAMES = 30
+        val ROW = 48.dp
+        val OVERFLOW = 8.dp
+        val SHORT = 200.dp
+        val TALL = 600.dp
     }
 }
