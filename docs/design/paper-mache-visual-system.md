@@ -86,16 +86,22 @@ Paper made concrete, procedurally (per [ADR-0011](../adr/0011-procedural-paper-t
 
 ### Elevation levels
 
-**A shadow always darkens what it falls on, in both modes.** The shadow is what shows a surface can be pressed. A shadow that lightened would read as a highlight edge, not as height, so the colour is set per mode:
+**A shadow always darkens what it falls on, in both modes.** The shadow is what shows a surface can be pressed. A shadow that lightened would read as a highlight edge, not as height. So the colour follows the palette: `ink` at 12% where `ink` is darker than `paper`, and a dark tone where it is lighter.
 
 | mode | shadow colour | why |
 |---|---|---|
 | day paper | `ink` at 12% | dark ink darkens light paper |
 | night paper | `#0C0A07`, a warm near-black, at 40% | night `ink` is cream and would lighten. At 40% the shadow darkens `paper` and `paper-raised` by a step you can see but stays brown, not a black slab. Over a white manga page, an overlay control's 1 dp shadow still shows plainly |
 
-`PaperShadowTest` holds the rule in both modes, in CIELAB lightness (L*): a shadow darkens `paper` and `paper-raised` by at least 3 L*, and a white page by at least 5 L*. A 3 L* step is just past the smallest difference visible between two patches side by side, enough for the 3–5 dp shadows of cards and popups. The overlay's 1 dp strip gets about twice that, because a thin mark needs more difference to show.
+`PaperShadowTest` holds the rule for every palette, in CIELAB lightness (L*), where equal steps look about equally far apart:
 
-Every shadow is drawn the same way: the surface's own shape in the mode's shadow colour, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
+- A card's shadow darkens `paper` and `paper-raised` by at least 3 L*. That is just past the smallest difference visible between two patches side by side, and a card's shadow is 3 dp deep.
+- An overlay control's shadow darkens a white page, and the panel's `paper-raised` under its buttons, by at least 5 L*. That is about twice the card's step, because the strip is only 1 dp deep and a thin mark needs more difference to show.
+- No shadow darkens a white page by more than 40 L*. The page then stays on the light side of mid-grey, so the shadow reads as a shade of it, not a dark band. One colour serves every background, so this also caps how dark the shadow gets on night paper.
+
+A popup's shadow falls on its scrim, not on paper, and the scrim is darker than any paper, so the shadow shows less there. On a night sheet's scrim (`#181612`) it is only about 2 L* darker; by day it is about 5. A popup stands apart mainly by its raised paper against the scrim, and its shadow adds little, by night most of all. For the warm tone to clear 3 L* on the night scrim it would need about 70% alpha, which darkens white by more than 60 L*.
+
+Every shadow is drawn the same way: the surface's own shape in the palette's shadow colour, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
 
 | level | offset (right, down) | surfaces |
 |---|---|---|
