@@ -1,6 +1,7 @@
 package com.yomu.app.ui.settings
 
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -49,5 +50,18 @@ class ServerSetupKeyboardTest {
         apiKey.performImeAction()
         compose.waitForIdle()
         assertEquals(ServerConnection.Failed(ConnectFailure.NOT_AN_ADDRESS), viewModel.state.value.connection)
+        // The keyboard goes, so what Connect says, and the server's models, show under the button.
+        apiKey.assertIsNotFocused()
+    }
+
+    @Test
+    fun `Go with no address does nothing`() {
+        compose.setContent { YomuTheme { ServerSetupScreen(viewModel, onBack = {}) } }
+        val apiKey = compose.onNode(hasSetTextAction() and hasText("API key (optional)"))
+        apiKey.performClick()
+        apiKey.performImeAction()
+        compose.waitForIdle()
+        assertEquals(ServerConnection.NotConnected, viewModel.state.value.connection)
+        apiKey.assertIsFocused()
     }
 }

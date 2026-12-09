@@ -9,6 +9,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -58,6 +60,8 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
     val error = MaterialTheme.colorScheme.error
     val connecting = state.connection == ServerConnection.Connecting
     val canConnect = state.address.isNotBlank() && !connecting
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
@@ -76,8 +80,15 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
-                // and connects from there, as Connect would, so it stays in reach under the keyboard.
-                keyboardActions = KeyboardActions(onGo = { if (canConnect) onConnect() })
+                // and connects from there, as Connect would, so it stays in reach under the keyboard. The keyboard goes, so
+                // what Connect says and the server's models show.
+                keyboardActions = KeyboardActions(onGo = {
+                    if (canConnect) {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        onConnect()
+                    }
+                })
             )
             PaperButton(if (connecting) "Connecting…" else "Connect", onConnect, enabled = canConnect)
             when (val connection = state.connection) {
