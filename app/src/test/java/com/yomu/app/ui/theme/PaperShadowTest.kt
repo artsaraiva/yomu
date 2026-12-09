@@ -8,21 +8,29 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** A paper shadow always darkens what it falls on, by day and by night (#649). */
+/** A paper shadow always darkens what it falls on, in every palette (#649). */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class PaperShadowTest {
     @Test
-    fun `a shadow darkens paper and raised paper, by day and by night`() {
-        listOf(DayPaper, NightPaper).forEach { colors ->
-            assertDarkens(colors.shadow, colors.paper, ON_PAPER)
-            assertDarkens(colors.shadow, colors.paperRaised, ON_PAPER)
+    fun `a card's shadow darkens paper and raised paper, in every palette`() {
+        PALETTES.forEach { colors ->
+            assertDarkens(colors, colors.paper, atLeast = CARD_STEP)
+            assertDarkens(colors, colors.paperRaised, atLeast = CARD_STEP)
         }
     }
 
     @Test
-    fun `an overlay control's shadow shows on a white manga page, by day and by night`() {
-        listOf(DayPaper, NightPaper).forEach { colors -> assertDarkens(colors.shadow, Color.WHITE, ON_PAGE) }
+    fun `an overlay control's shadow shows on a white page and on the panel's raised paper, in every palette`() {
+        PALETTES.forEach { colors ->
+            assertDarkens(colors, Color.WHITE, atLeast = OVERLAY_STEP)
+            assertDarkens(colors, colors.paperRaised, atLeast = OVERLAY_STEP)
+        }
+    }
+
+    @Test
+    fun `a shadow never turns a white page into a dark band, in every palette`() {
+        PALETTES.forEach { colors -> assertDarkens(colors, Color.WHITE, atMost = WHITE_CEILING) }
     }
 
     @Test
@@ -41,26 +49,43 @@ class PaperShadowTest {
         assertEquals(0f, PaperElevation.Page.shadowY)
     }
 
-    /** Fails unless [shadow], laid over the opaque [under], is at least [step] units of lightness darker than it. */
-    private fun assertDarkens(shadow: Int, under: Int, step: Double) {
-        val drop = lightness(under) - lightness(over(shadow, under))
-        val message = "shadow #%08X over #%06X darkens it by %.1f L*, less than %.1f"
-        assertTrue(message.format(shadow, under and 0xFFFFFF, drop, step), drop >= step)
+    /**
+     * Fails unless [colors]' shadow, laid over the opaque [under], makes it darker by between [atLeast] and [atMost]
+     * units of lightness.
+     */
+    private fun assertDarkens(colors: YomuColors, under: Int, atLeast: Double = 0.0, atMost: Double = 100.0) {
+        val drop = lightness(under) - lightness(over(colors.shadow, under))
+        val message = "shadow #%08X over #%06X darkens it by %.1f L*, outside %.1f to %.1f"
+        assertTrue(message.format(colors.shadow, under and 0xFFFFFF, drop, atLeast, atMost), drop in atLeast..atMost)
     }
 
     private companion object {
         /**
-         * The least a shadow darkens `paper` or `paperRaised`, in L* ([lightness]). Two patches side by side look
-         * different from a colour difference of about 2.3, so 3 is just past that. Card and popup shadows are 3 to 5 dp
-         * deep, wide enough to be seen at that step.
+         * Both palettes, and a night palette that is not [NightPaper] itself, as retuning one of its colours would
+         * make it: the shadow must follow the palette's paper and ink, not its name.
          */
-        const val ON_PAPER = 3.0
+        val PALETTES = listOf(DayPaper, NightPaper, NightPaper.copy(accent = 0xFFE8663F.toInt()))
 
         /**
-         * The least an overlay control's shadow darkens a white manga page, in L*: about twice the step that shows
-         * between two patches, because that shadow is a strip only 1 dp deep, and a thin mark needs more difference
-         * to be seen than a broad one. Night `ink` at 12%, the shadow before #649, darkened white by 1.
+         * The least a card's shadow darkens `paper` or `paperRaised`, in L* ([lightness]). Two patches side by side
+         * look different from a colour difference of about 2.3, so 3 is just past that. A card's shadow is 3 dp deep,
+         * wide enough to be seen at that step.
          */
-        const val ON_PAGE = 5.0
+        const val CARD_STEP = 3.0
+
+        /**
+         * The least an overlay control's shadow darkens a white manga page, or the panel's raised paper under its
+         * buttons, in L*: about twice [CARD_STEP], because that shadow is a strip only 1 dp deep, and a thin mark
+         * needs more difference to be seen than a broad one. Night `ink` at 12%, the shadow before #649, darkened
+         * white by 1.
+         */
+        const val OVERLAY_STEP = 5.0
+
+        /**
+         * The most a shadow darkens a white page, in L*. A page at 60 is still on the light side of mid-grey (50),
+         * so the shadow reads as a shade of the page, not a dark band of its own. One colour serves every background,
+         * so this also caps how dark the shadow gets on night paper. Opaque black would darken white by 100.
+         */
+        const val WHITE_CEILING = 40.0
     }
 }

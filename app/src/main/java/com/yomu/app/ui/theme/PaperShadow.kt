@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /**
@@ -28,12 +29,18 @@ enum class PaperElevation(val offset: Int) {
 
 /**
  * The colour of every paper shadow, translucent so it reads as a shade of whatever lies under it. It always darkens
- * what it falls on, which is how the reader tells a raised surface from a flat one. By day it is [YomuColors.ink] at
- * 12%. Night ink is cream and would lighten, so by night it is a warm near-black at 40%: enough to darken night paper,
- * not so much that it reads as a black slab, and still plain over a white manga page.
+ * what it falls on, which is how the reader tells a raised surface from a flat one. Where [YomuColors.ink] is darker
+ * than [YomuColors.paper], as by day, it is that ink at 12%. Where ink is lighter, as by night's cream, ink would
+ * lighten, so it is a warm near-black at 40%: enough to darken night paper, not so much that it reads as a black slab,
+ * and still plain over a white manga page. It follows the palette's colours, not its name, so a retuned night palette
+ * keeps the dark tone.
  */
 val YomuColors.shadow: Int
-    get() = if (this == NightPaper) NIGHT_SHADOW else (ink and 0x00FFFFFF) or (DAY_SHADOW_ALPHA shl 24)
+    get() = if (Color(ink).luminance() > Color(paper).luminance()) {
+        DARK_SHADOW
+    } else {
+        (ink and 0x00FFFFFF) or (INK_SHADOW_ALPHA shl 24)
+    }
 
 /**
  * Draws [elevation]'s shadow behind this element, in [shape] and [colors]. [slide] is how far down, in pixels, the
@@ -68,8 +75,8 @@ fun Modifier.paperShadow(
 private fun DrawScope.drawShadow(outline: Outline, color: Color, left: Float, top: Float) =
     translate(left = left, top = top) { drawOutline(outline, color) }
 
-/** 12% of 255. */
-private const val DAY_SHADOW_ALPHA = 0x1F
+/** 12% of 255: the shadow's alpha where ink is darker than paper. */
+private const val INK_SHADOW_ALPHA = 0x1F
 
-/** `#0C0A07`, a warm near-black, at 40% (0x66 of 255). */
-private const val NIGHT_SHADOW = 0x660C0A07
+/** `#0C0A07`, a warm near-black, at 40% (0x66 of 255): the shadow where ink is lighter than paper. */
+private const val DARK_SHADOW = 0x660C0A07
