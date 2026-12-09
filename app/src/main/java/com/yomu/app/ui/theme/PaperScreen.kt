@@ -35,8 +35,17 @@ import androidx.compose.ui.unit.lerp
 
 private const val SHRINK_MS = 200
 
-/** Below this height, Material's compact height, the header is one row: a phone in landscape, or with the keyboard up. */
-private val SHORT_SCREEN = 480.dp
+/**
+ * Below this height the header is one row: a short screen, such as landscape, or one the keyboard leaves under 480dp.
+ * It is the screen's own height, after the system bars and the keyboard, not the window's.
+ */
+internal val SHORT_SCREEN = 480.dp
+
+/** The header's one row: room for Back, at least, and the title, which grows past it with the font size. */
+internal val HEADER_ROW = 48.dp
+
+/** The room above the row at rest, so a normal screen's resting header is [HEADER_ROW] plus this. */
+internal val HEADER_TOP_AT_REST = 24.dp
 
 /**
  * A chrome screen whose header stays put while [body] scrolls under it (#629): Back when [onBack] is given, the
@@ -44,7 +53,7 @@ private val SHORT_SCREEN = 480.dp
  * reach. [scroll] is the state [body] scrolls with. Once it leaves the top, the title shrinks from a headline to a
  * title and moves up, and the header keeps the height it had at rest.
  *
- * On a screen shorter than [SHORT_SCREEN], such as landscape or with the keyboard open, the header is a single row,
+ * On a screen shorter than [SHORT_SCREEN], such as landscape or one the keyboard leaves that short, the header is one row,
  * Back, the title at its smaller size and the action, at rest and scrolled, so it gives the body all the height it can
  * spare (#644). Its height follows the screen's, never the scroll, so a body that only just fits can't set it bouncing.
  *
@@ -100,11 +109,11 @@ private fun ScreenHeader(
                 // The row moves up as far as room opens under it, so a one-line header keeps its height even when the
                 // screen opens already scrolled and its resting height was never measured. On a short screen both go.
                 .padding(
-                    top = lerp(lerp(24.dp, 8.dp, shrink), 0.dp, oneRow),
+                    top = lerp(lerp(HEADER_TOP_AT_REST, 8.dp, shrink), 0.dp, oneRow),
                     bottom = lerp(lerp(0.dp, 16.dp, shrink), 0.dp, oneRow)
                 )
                 // A minimum, never a fixed height, so a larger font grows the header instead of clipping the title.
-                .heightIn(min = 48.dp),
+                .heightIn(min = HEADER_ROW),
             verticalAlignment = Alignment.CenterVertically
         ) {
             onBack?.let { IconButton(onClick = it) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }

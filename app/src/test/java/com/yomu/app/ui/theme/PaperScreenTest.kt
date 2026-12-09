@@ -197,7 +197,7 @@ class PaperScreenTest {
     /** A body [OVERFLOW] taller than the room left under a header at its resting height on a [screen]-tall screen. */
     @Composable
     private fun SlightlyTallScreen(scroll: ScrollState, screen: Dp) {
-        val header = if (screen < 480.dp) ROW else 72.dp
+        val header = if (screen < SHORT_SCREEN) HEADER_ROW else HEADER_ROW + HEADER_TOP_AT_REST
         PaperScreen("Your server", scroll, onBack = {}) {
             Column(Modifier.fillMaxSize().testTag(BODY).verticalScroll(scroll)) {
                 Spacer(Modifier.height(screen - header + OVERFLOW))
@@ -268,7 +268,7 @@ class PaperScreenTest {
         const val BODY = "body"
         const val LONG_TITLE = "Title wide enough to wrap once"
         const val FRAMES = 30
-        val ROW = 48.dp
+        val ROW = HEADER_ROW
         val OVERFLOW = 8.dp
         val SHORT = 200.dp
         val TALL = 600.dp
