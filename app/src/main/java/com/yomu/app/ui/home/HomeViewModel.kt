@@ -111,6 +111,9 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    /** Setup's kit step reports the network's data limit while it is on screen, since it can change without a pause (#637). */
+    fun setMeteredNetwork(metered: Boolean) = _uiState.update { it.copy(onMeteredNetwork = metered) }
+
     /** Re-reads the picks, and readiness with them, which Settings changes while Home is off screen. */
     fun refreshSlots() = _uiState.update { it.withSlots() }
 
@@ -283,15 +286,11 @@ class HomeViewModel @Inject constructor(
         historyJob = viewModelScope.launch { recentHistory.load() }
     }
 
-    fun clearHistory() {
-        viewModelScope.launch { recentHistory.clear() }
-    }
+    fun clearHistory() { viewModelScope.launch { recentHistory.clear() } }
 
     fun dismissServiceError() = _uiState.update { it.copy(serviceError = false) }
 
-    fun stopService() {
-        OverlayService.stop(context)
-    }
+    fun stopService() = OverlayService.stop(context)
 
     override fun onCleared() {
         context.unregisterReceiver(serviceStateReceiver)

@@ -32,6 +32,9 @@ import com.yomu.app.ui.theme.PaperButton
 internal const val KIT_TITLE = "Download the reading kit"
 internal const val KIT_CAPTION = "Finds the speech bubbles, reads the Japanese and translates it."
 
+// Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
+private const val DATA_LIMIT_WARNING = "This connection may have a data limit."
+
 /**
  * Setup's open second step (#547): the three models as one download, with what is inside behind a disclosure. Only the
  * translator can be changed here, since it is the one a reader has a reason to choose; the other two change in Settings.
@@ -42,8 +45,11 @@ internal fun KitStep(
     onDownload: () -> Unit,
     onChangeTranslator: () -> Unit,
     onChooseTranslator: (String?) -> Unit,
-    onPickEntry: (PickerGroup, TranslatorPickerEntry) -> Unit
+    onPickEntry: (PickerGroup, TranslatorPickerEntry) -> Unit,
+    onMeteredNetwork: (Boolean) -> Unit
 ) {
+    // Kept current while the step is up: Wi-Fi can drop or come back without the app pausing (#637).
+    WatchMeteredNetwork(onMeteredNetwork)
     val kit = state.setupKit()
     var contentsOpen by rememberSaveable { mutableStateOf(false) }
     ActiveStep(2, KIT_TITLE, KIT_CAPTION) {
@@ -52,14 +58,15 @@ internal fun KitStep(
             KitStage.Downloading -> Unit
             KitStage.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StepError("Couldn't download. Check your connection and storage.")
+                // Wi-Fi dropping is a common cause, and Try again would then fetch the rest over mobile data.
+                if (state.onMeteredNetwork) StepWarning(DATA_LIMIT_WARNING)
                 PrimaryStepAction("Try again", onDownload)
             }
             is KitStage.SetUpTranslator -> TranslatorEntries(stage.group, onPickEntry)
             is KitStage.TooBig, is KitStage.Ready -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (stage is KitStage.TooBig) StepError("${stage.row.deliverable.name} is too big for this phone.")
                 if (state.setupLowMemory) StepWarning("This phone has little memory. Yomu may close while translating.")
-                // Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
-                if (state.onMeteredNetwork && !kit.downloaded) StepWarning("This connection may have a data limit.")
+                if (state.onMeteredNetwork && !kit.downloaded) StepWarning(DATA_LIMIT_WARNING)
                 if (stage is KitStage.TooBig) PrimaryStepAction("Change translator", onChangeTranslator)
                 else PrimaryStepAction(if (kit.downloaded) "Continue" else "Download", onDownload)
             }
