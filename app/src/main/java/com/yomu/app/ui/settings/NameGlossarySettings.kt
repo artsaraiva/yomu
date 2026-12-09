@@ -9,7 +9,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.core.GlossaryEntry
 
@@ -68,23 +70,15 @@ fun NameGlossarySettings(viewModel: NameGlossaryViewModel, onBack: () -> Unit) {
 private fun GlossaryEntryDialog(entry: GlossaryEntry, onSave: (String, String) -> Unit, onDelete: (() -> Unit)?, onDismiss: () -> Unit) {
     var term by remember { mutableStateOf(entry.term) }
     var rendering by remember { mutableStateOf(entry.rendering) }
-    AlertDialog(
+    PaperDialog(
+        title = if (onDelete == null) "Add name" else "Edit name",
         onDismissRequest = onDismiss,
-        title = { Text(if (onDelete == null) "Add name" else "Edit name") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(term, { term = it }, label = { Text("Japanese") }, singleLine = true)
-                OutlinedTextField(rendering, { rendering = it }, label = { Text("Always translate as") }, singleLine = true)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(term, rendering) }, enabled = term.isNotBlank() && rendering.isNotBlank()) { Text("Save") }
-        },
-        dismissButton = {
-            Row {
-                onDelete?.let { TextButton(onClick = it) { Text("Delete") } }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
-            }
+        confirm = DialogAction("Save", enabled = term.isNotBlank() && rendering.isNotBlank()) { onSave(term, rendering) },
+        dismiss = listOfNotNull(onDelete?.let { DialogAction("Delete", onClick = it) }, DialogAction("Cancel", onClick = onDismiss))
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(term, { term = it }, label = { Text("Japanese") }, singleLine = true)
+            OutlinedTextField(rendering, { rendering = it }, label = { Text("Always translate as") }, singleLine = true)
         }
-    )
+    }
 }

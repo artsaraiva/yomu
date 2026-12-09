@@ -19,7 +19,8 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.DrawableRes
 import com.yomu.app.R
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.overlayControlPaper
+import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
@@ -41,8 +42,7 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()
     return ScrollView(context).apply {
-        background = context.paperBackground()
-        elevation = density
+        background = context.overlayControlPaper()
         setPadding(2 * margin, margin, margin, 2 * margin)
         fun dock(top: Boolean) = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
@@ -96,7 +96,7 @@ private fun bubbleTexts(context: Context, bubble: TypesetBubble, language: Strin
         addView(cardRow(context).apply {
             gravity = Gravity.CENTER
             minimumHeight = dp(48)
-            background = context.paperBackground()
+            background = context.paperButtonBackground()
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { setMargins(0, dp(12), dp(8), 0) }
             setOnClickListener { onAddName() }

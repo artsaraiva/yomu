@@ -1,0 +1,66 @@
+package com.yomu.app.ui.theme
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.dp
+
+/**
+ * How high a sheet of paper sits (`docs/design/paper-mache-visual-system.md`). Every level but [Page] casts one hard
+ * shadow: the surface's own shape in [YomuColors.shadow], moved right by [shadowX] and down by [shadowY], with no blur.
+ * A pressed or disabled surface drops to [Page] and lies flat.
+ */
+enum class PaperElevation(val offset: Int) {
+    Page(0), Card(3), Popup(5), OverlayControl(1);
+
+    /** How far right the shadow lies, in dp: half the offset, as if lit from the top left. */
+    val shadowX: Float get() = offset / 2f
+
+    /** How far down the shadow lies, in dp. */
+    val shadowY: Float get() = offset.toFloat()
+}
+
+/** The colour of every paper shadow: [YomuColors.ink] at 12%, so it reads as a shade of whatever lies under it. */
+val YomuColors.shadow: Int get() = (ink and 0x00FFFFFF) or (SHADOW_ALPHA shl 24)
+
+/**
+ * Draws [elevation]'s shadow behind this element, in [shape] and [colors]. [slide] is how far down, in pixels, the
+ * surface itself is moved by a layout inside this modifier, such as a sheet sliding into place, so the shadow moves
+ * with it. A [grounded] surface stands on the bottom edge of the screen, as a sheet does, so none of its shadow shows
+ * below it.
+ */
+fun Modifier.paperShadow(
+    elevation: PaperElevation,
+    shape: Shape,
+    colors: YomuColors,
+    slide: () -> Float = { 0f },
+    grounded: Boolean = false
+): Modifier = if (elevation == PaperElevation.Page) this else drawWithCache {
+    // Built again only when the size changes; a sliding sheet redraws every frame with the same outline.
+    val outline = shape.createOutline(size, layoutDirection, this)
+    val color = Color(colors.shadow)
+    val right = elevation.shadowX.dp.toPx()
+    val down = elevation.shadowY.dp.toPx()
+    onDrawBehind {
+        val top = slide()
+        if (grounded) {
+            clipRect(left = -size.width, top = top, right = 2 * size.width, bottom = top + size.height) {
+                drawShadow(outline, color, right, top + down)
+            }
+        } else {
+            drawShadow(outline, color, right, top + down)
+        }
+    }
+}
+
+private fun DrawScope.drawShadow(outline: Outline, color: Color, left: Float, top: Float) =
+    translate(left = left, top = top) { drawOutline(outline, color) }
+
+/** 12% of 255. */
+private const val SHADOW_ALPHA = 0x1F

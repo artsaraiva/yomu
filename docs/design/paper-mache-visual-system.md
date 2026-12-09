@@ -79,21 +79,32 @@ Legibility where text is dense; personality where it is cheap.
 Paper made concrete, procedurally (per [ADR-0011](../adr/0011-procedural-paper-texture.md)). Restrained stacked paper — not literal cutout collage.
 
 - **Corners:** generous rounded radius on paper surfaces.
-- **Border:** a thin `edge` (warm ink) stroke defines each surface.
-- **Layering:** a soft offset drop shadow sells stacked paper. **Elevation encodes interactivity** (see states).
+- **Border:** a thin `edge` (warm ink) stroke defines each surface on a screen. A popup has none: its scrim and shadow set it apart.
+- **Layering:** a hard offset shadow, with no blur, sells stacked paper. **Elevation encodes interactivity** (see states).
 - **No tilt on chrome cards** — rotation fights scannability and text baselines. Any playful rotation is reserved for decorative, non-content elements.
 - **Deckled / torn edge** is an accent used sparingly, not on every surface.
 
 ### Elevation levels
 
-| level | surface | shadow |
+Every shadow is drawn the same way: the surface's own shape in `ink` at 12%, moved right by half the level's offset and down by all of it, with no blur. Yomu's screens and overlay controls use no Material or Android elevation, which would blur it.
+
+| level | offset (right, down) | surfaces |
 |---|---|---|
-| `page` | base `paper` background | none |
-| `card` | content surfaces on a screen | soft offset |
-| `popup` | reading panel, dialogs, sheets | larger offset |
-| `overlay-control` | elements over live manga | minimal — legibility first |
+| `page` | none | the base `paper` background, a screen's header, and any paper button while pressed or disabled. The floating button's ring is an overlay control, not a paper button, and keeps its shadow while pressed |
+| `card` | 1.5 dp, 3 dp | content cards (`PaperSurface`) and paper buttons on the app's screens (`PaperAction`, `PaperButton`) |
+| `popup` | 2.5 dp, 5 dp | sheets (`PaperSheet`) and dialogs (`PaperDialog`) |
+| `overlay-control` | 0.5 dp, 1 dp | everything drawn over the manga: the floating button's ring, the progress capsule, the status line, the box layer's instruction, the bubble card, the reading panel, the kept box's "×", and the paper buttons on any of them. Minimal: legibility first |
+
+The levels are `PaperElevation` in `ui/theme/PaperShadow.kt`. Compose surfaces draw theirs with `Modifier.paperShadow`. The overlay's Views keep the shadow inside the view, so a window never needs room around its control. The panel, bubble card, status line and box instruction take `overlayControlPaper`, and their buttons take `paperButtonBackground`, both from `ui/theme/OverlayPaper.kt`. The ring (`FloatingButtonView`), the capsule (`ProgressCapsuleView`) and the kept box's "×" (`KeptBoxRemoveHandle`) draw their own shape, so they draw its shadow too, from `overlayShadow()` and `colors.shadow`. A bottom sheet stands on the screen's bottom edge, so none of its shadow shows below it (`grounded`). On a phone the rest falls past the screen's right edge; it shows down the sheet's side only where the sheet is narrower than the screen, as in landscape.
 
 A screen's header is part of the `page` level: Back, the title and the screen's one action, drawn straight on `paper` with no surface, shadow or line of its own. It stays at the top while the screen scrolls under it, and its title shrinks from `headlineLarge` to `titleLarge` and moves up once the screen leaves the top, while the header keeps the height it had at rest, two-line titles included. The header grows with the font size rather than clipping. It is `PaperScreen` in `ui/theme/PaperScreen.kt`, which Settings, its sub-screens and Recent use.
+
+### Popups
+
+Sheets and dialogs are one kind of paper: `paper-raised` with 28 dp corners (the top two on a sheet), at the `popup` level, with no outline, a `titleLarge` title in `ink` and body text in `ink`.
+
+- **Buttons.** A dialog's confirming action is a `PaperButton`; each other action is a `PaperTextButton`, its label in `ink`, never the accent. A dialog hands its actions to `PaperDialog` as `DialogAction`s and never draws a button itself. A sheet uses the same two buttons.
+- **Sheet rows.** A row that picks one of a set is a `PaperSheetRow`: a check beside the chosen row, and the same room kept on the others so the titles line up. A row that leaves the app, such as a web page, is a `PaperLinkRow`: no room for a check, and an external-link icon at its end that a screen reader hears with the row as "Opens outside Yomu".
 
 ## Component states
 
@@ -105,7 +116,7 @@ Every interactive surface defines all five. States reuse colour tokens above —
 - **Success:** a brief `accent` confirmation (toast / checkmark) that self-dismisses.
 - **Disabled:** desaturated paper, **shadow removed so the surface lies flat**, `ink-muted` label, non-interactive.
 
-**Rule:** elevation encodes interactivity. Disabled surfaces drop their shadow and lie flat; pressed surfaces sink.
+**Rule:** elevation encodes interactivity. Disabled surfaces drop their shadow and lie flat; pressed surfaces sink, losing their shadow while held.
 
 ## Controls
 
@@ -127,7 +138,7 @@ The colours are defined once, as `YomuColors.controls` in `ui/theme/PaperControl
 | **Switch** | A 52×32 dp pill. Off: `surface` track with a 2 dp `off` outline and a 16 dp `off` thumb at the start. On: track filled with `on` and a 24 dp `onMark` thumb at the end. The state shows in fill, side and size, not in colour alone. | `PaperSwitch`, inside a row that is the switch | a framework `Switch` dressed by `styleAsPanelSwitch` |
 | **Segmented choice** | One bar with a 1 dp `off` outline and 12 dp corners, `divider` lines between segments, the picked segment filled with `on` and labelled in `onMark`. Used for two to four short, always-visible options. | `PaperSegments` | `PanelSegments` |
 | **Radio** | Material's radio in the control colours: `on` ring and dot when picked, `off` ring when not. Used for a list of choices, one per row; the row is the tap target. | `PaperRadio` | a framework `RadioButton` tinted by `applyPaperColors` |
-| **Slider** | `on` thumb and travelled track, `off` track ahead of it. Steps draw no ticks, which would turn a long slider's track into a dotted line. | `paperSliderColors()` | none |
+| **Slider** | `on` thumb and travelled track, `off` track ahead of it. Steps draw no ticks, which would turn a long slider's track into a dotted line. The thumb is a flat disc with no shadow, and a faint `on` halo shows while it is held. | `PaperSlider` | none |
 | **Section label** | The label over a group of rows: sentence case, the `label` type style in `ink-muted`, announced as a heading. Never uppercase. | `SectionLabel` | none |
 
 One drawable, `PaperSwitchDrawable`, paints the switch in both places, and the shared measurements live in `PaperSwitchSpec` and `PaperSegmentsSpec`, so a change to a control is one edit.

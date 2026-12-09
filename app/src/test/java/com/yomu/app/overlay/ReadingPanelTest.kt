@@ -1,6 +1,8 @@
 package com.yomu.app.overlay
 
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
@@ -14,6 +16,7 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.yomu.app.detection.BubblesFound
 import com.yomu.app.ui.theme.DayPaper
+import com.yomu.app.ui.theme.shadow
 import com.yomu.core.TargetLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,7 +30,6 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -565,12 +567,24 @@ class ReadingPanelTest {
     }
 
     @Test
-    fun aDisabledPanelActionLiesFlatInAnEdgeOutline() {
+    fun aDisabledPanelActionLiesFlatWithNoFillOrShadow() {
         val translateAgain = checkNotNull(shownContent().withText("Translate again")) as Button
         assertFalse(translateAgain.isEnabled)
 
-        assertEquals(DayPaper.edge, shadowOf(translateAgain.background.current as GradientDrawable).strokeColor)
+        val layers = translateAgain.background.current as LayerDrawable
+        assertEquals(Color.TRANSPARENT, (layers.getDrawable(1) as GradientDrawable).color?.defaultColor)
+        assertEquals(Color.TRANSPARENT, (layers.getDrawable(0) as GradientDrawable).color?.defaultColor)
         assertEquals(DayPaper.inkMuted, translateAgain.currentTextColor)
+    }
+
+    /** Android's elevation blurs; the panel is paper at the overlay-control level instead (#632). */
+    @Test
+    fun thePanelCastsTheOverlayControlsHardShadowAndNoBlurredOne() {
+        val content = shownContent()
+
+        assertEquals(0f, content.elevation)
+        val shadow = (content.background as LayerDrawable).getDrawable(0) as GradientDrawable
+        assertEquals(DayPaper.shadow, shadow.color?.defaultColor)
     }
 
     /** "Bubbles found" didn't say what Fewer and More change (#625). */

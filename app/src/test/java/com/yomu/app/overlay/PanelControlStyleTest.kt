@@ -1,6 +1,8 @@
 package com.yomu.app.overlay
 
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.util.TypedValue
 import android.widget.Button
 import android.widget.RadioButton
@@ -9,6 +11,7 @@ import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.NightPaper
 import com.yomu.app.ui.theme.PaperSwitchDrawable
 import com.yomu.app.ui.theme.controls
+import com.yomu.app.ui.theme.shadow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -16,7 +19,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -68,28 +70,48 @@ class PanelControlStyleTest {
         assertEquals(NightPaper.controls.disabled, tint.getColorForState(intArrayOf(), 0))
     }
 
-    private fun Button.paper() = shadowOf(background.current as GradientDrawable)
+    private fun Button.layer(index: Int) = (background.current as LayerDrawable).getDrawable(index) as GradientDrawable
 
-    /** A muted label alone left a disabled action looking like an enabled one (#625); it also drops its raised paper. */
+    private fun Button.fill() = layer(1).color?.defaultColor
+
+    private fun Button.shadow() = layer(0).color?.defaultColor
+
+    /**
+     * A muted label alone left a disabled action looking like an enabled one (#625); it also drops its raised paper. The
+     * outline's colour and width are drawn and checked in `OverlayPaperTest`.
+     */
     @Test
-    fun `a disabled panel button lies flat in a thin edge outline with a muted label, in both themes`() {
+    fun `a disabled panel button lies flat with no fill or shadow and a muted label, in both themes`() {
         listOf(DayPaper, NightPaper).forEach { colors ->
             val button = Button(context).apply {
                 styleAsPanelControl("Translate again") {}
                 paintAsPanelButton(colors)
             }
-            val raised = button.paper()
-            assertEquals(colors.inkMuted, raised.strokeColor)
+            assertEquals(colors.paperRaised, button.fill())
+            assertEquals(colors.shadow, button.shadow())
             assertEquals(colors.ink, button.currentTextColor)
 
             button.isEnabled = false
 
-            val flat = button.paper()
-            assertEquals(colors.edge, flat.strokeColor)
-            assertTrue(flat.strokeWidth < raised.strokeWidth)
+            assertEquals(Color.TRANSPARENT, button.fill())
+            assertEquals(Color.TRANSPARENT, button.shadow())
             assertEquals(colors.inkMuted, button.currentTextColor)
             assertEquals(0f, button.elevation)
         }
+    }
+
+    @Test
+    fun `a panel button casts the overlay's hard shadow and loses it while pressed`() {
+        val button = Button(context).apply {
+            styleAsPanelControl("Translate again") {}
+            paintAsPanelButton(DayPaper)
+        }
+        assertEquals(DayPaper.shadow, button.shadow())
+
+        button.isPressed = true
+
+        assertEquals(Color.TRANSPARENT, button.shadow())
+        assertEquals(DayPaper.paperRaised, button.fill())
     }
 
     @Test

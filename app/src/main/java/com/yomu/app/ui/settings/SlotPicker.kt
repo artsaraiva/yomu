@@ -1,8 +1,6 @@
 package com.yomu.app.ui.settings
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material3.*
@@ -66,7 +64,6 @@ internal fun SlotPicker(
  * a [recommendation], the translator's sheet badges the recommended model under "Use recommended for this phone"
  * (#591); given [onShowAllModels], it ends with the "Show all models" switch (#593).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SlotPickerSheet(
     title: String,
@@ -90,12 +87,11 @@ internal fun SlotPickerSheet(
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
+    PaperSheet(title, onDismiss) {
         Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 32.dp),
+            Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
             recommendation?.let { UseRecommended(it, onUseRecommended) }
             deliverables.forEach { deliverable ->
                 DeliverableRow(
@@ -157,13 +153,12 @@ internal fun deleteSelectedPrompt(phoneModelIdle: Boolean): DeletePrompt = if (p
 @Composable
 internal fun DeleteSelectedDialog(phoneModelIdle: Boolean, onDelete: () -> Unit, onKeep: () -> Unit) {
     val prompt = deleteSelectedPrompt(phoneModelIdle)
-    AlertDialog(
+    PaperDialog(
+        title = prompt.title,
         onDismissRequest = onKeep,
-        title = { Text(prompt.title) },
-        text = { Text(prompt.text) },
-        confirmButton = { TextButton(onClick = onDelete) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = onKeep) { Text("Keep") } }
-    )
+        confirm = DialogAction("Delete", onClick = onDelete),
+        dismiss = listOf(DialogAction("Keep", onClick = onKeep))
+    ) { Text(prompt.text) }
 }
 
 /** What the "Before you switch" dialog says for [reason] (#590). */
@@ -178,28 +173,26 @@ internal fun switchReasonText(reason: SwitchReason): String = when (reason) {
  */
 @Composable
 internal fun BeforeYouSwitchDialog(reasons: Set<SwitchReason>, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
+    PaperDialog(
+        title = "Before you switch",
         onDismissRequest = onDismiss,
-        title = { Text("Before you switch") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { reasons.forEach { Text(switchReasonText(it)) } }
-        },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Switch") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+        confirm = DialogAction("Switch", onClick = onConfirm),
+        dismiss = listOf(DialogAction("Cancel", onClick = onDismiss))
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { reasons.forEach { Text(switchReasonText(it)) } }
+    }
 }
 
 /** Every surface that chooses a language asks the same thing when the model in use writes English only (#338). */
 @Composable
 internal fun LanguageOfferDialog(offer: LanguageSwitch.Offer, keep: TargetLanguage, onAccept: () -> Unit, onDecline: () -> Unit) {
     val download = if (offer.downloadBytes > 0) " It downloads ${offer.downloadBytes.toFileSizeString()} first." else ""
-    AlertDialog(
+    PaperDialog(
+        title = "Switch to ${offer.model.name}?",
         onDismissRequest = onDecline,
-        title = { Text("Switch to ${offer.model.name}?") },
-        text = { Text("${offer.current.name} writes English only. ${offer.model.name} can translate into ${offer.language.promptName}.$download") },
-        confirmButton = { TextButton(onClick = onAccept) { Text("Switch") } },
-        dismissButton = { TextButton(onClick = onDecline) { Text("Keep ${keep.promptName}") } }
-    )
+        confirm = DialogAction("Switch", onClick = onAccept),
+        dismiss = listOf(DialogAction("Keep ${keep.promptName}", onClick = onDecline))
+    ) { Text("${offer.current.name} writes English only. ${offer.model.name} can translate into ${offer.language.promptName}.$download") }
 }
 
 internal fun deliverableStatus(status: ModelStatus?, progress: Int?, selected: Boolean, pending: Boolean): String = when {

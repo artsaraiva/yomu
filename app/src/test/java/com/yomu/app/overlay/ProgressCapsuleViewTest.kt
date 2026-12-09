@@ -1,7 +1,13 @@
 package com.yomu.app.overlay
 
 import android.animation.ValueAnimator
+import android.graphics.Color
 import android.view.View
+import com.yomu.app.ui.theme.DayPaper
+import com.yomu.app.ui.theme.assertNear
+import com.yomu.app.ui.theme.drawn
+import com.yomu.app.ui.theme.over
+import com.yomu.app.ui.theme.shadow
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,6 +17,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The capsule that carries the stage message out of the floating button (#552). */
 @RunWith(RobolectricTestRunner::class)
@@ -65,6 +72,26 @@ class ProgressCapsuleViewTest {
         capsule.show("Translating on your server", step = 3)
 
         assertTrue(capsule.sizeWithin(120).x <= 120)
+    }
+
+    @Test
+    @Config(qualifiers = "xxhdpi")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the capsule casts the overlay's hard shadow along its far end and bottom, inside its own bounds`() {
+        setAnimationScale(0f)
+        capsule.show("Finding text bubbles", step = 1)
+        val size = capsule.sizeWithin(2000)
+        capsule.measure(View.MeasureSpec.makeMeasureSpec(size.x, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(size.y, View.MeasureSpec.EXACTLY))
+        capsule.layout(0, 0, size.x, size.y)
+        capsule.setBackgroundColor(Color.WHITE)
+
+        val drawn = capsule.drawn()
+
+        val shade = over(DayPaper.shadow, Color.WHITE)
+        assertNear(shade, drawn.getPixel(size.x / 2, size.y - 1))
+        assertNear(shade, drawn.getPixel(size.x - 1, size.y / 2))
+        // The paper's outline ends where the shadow's 3 px start.
+        assertNear(DayPaper.inkMuted, drawn.getPixel(size.x / 2, size.y - 4))
     }
 
     /** The system's "animator duration scale"; zero is what "Remove animations" sets. The setter is hidden from apps. */

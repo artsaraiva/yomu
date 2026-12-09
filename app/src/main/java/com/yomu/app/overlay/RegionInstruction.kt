@@ -4,17 +4,17 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Point
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.overlayControlPaper
+import com.yomu.app.ui.theme.overlayShadow
+import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.app.ui.theme.paperColors
 
 /**
- * What the box layer tells the reader (#618): raised paper with the ink outline over an offset shadow, so it reads on
+ * What the box layer tells the reader (#618): an overlay control's raised paper with the ink outline, so it reads on
  * any page under the scrim. [lines] run top to bottom, one thing to do on each; [edgeNote] follows them only while
  * [showsEdgeNote]. With [onCancel] the capsule ends in a Cancel button, the one part of it that keeps a touch: a drag
  * may start on the rest.
@@ -72,18 +72,11 @@ internal class RegionInstructionView(
         inkLines.forEach { it.setTextColor(colors.ink) }
         edgeLine?.setTextColor(colors.inkMuted)
         cancel?.setTextColor(colors.ink)
-        cancel?.background = context.paperBackground()
-        val offset = dp(SHADOW_OFFSET_DP)
-        val shadow = GradientDrawable().apply {
-            cornerRadius = CORNER_DP * density
-            setColor(SHADOW)
-        }
-        background = LayerDrawable(arrayOf(shadow, context.paperBackground())).apply {
-            setLayerInset(0, 0, offset, 0, 0)
-            setLayerInset(1, 0, 0, 0, offset)
-        }
-        // A button brings its own 12 dp to the capsule's end; the shadow lies under the bottom padding.
-        setPadding(dp(16), dp(8), dp(if (cancel == null) 16 else 8), dp(8) + offset)
+        cancel?.background = context.paperButtonBackground(colors)
+        background = context.overlayControlPaper(colors)
+        // A button brings its own 12 dp to the capsule's end; the shadow lies beside the end and bottom padding.
+        val shadow = context.overlayShadow()
+        setPadding(dp(16), dp(8), dp(if (cancel == null) 16 else 8) + shadow.x, dp(8) + shadow.y)
     }
 
     private fun line(text: String, size: Float): TextView = TextView(context).apply {
@@ -96,9 +89,5 @@ internal class RegionInstructionView(
     private companion object {
         const val CANCEL = "Cancel"
         const val CANCEL_DESCRIPTION = "Cancel translating part of the screen"
-        /** The corner [paperBackground] gives the paper, so the shadow under it has the same shape. */
-        const val CORNER_DP = 20f
-        const val SHADOW_OFFSET_DP = 3
-        const val SHADOW = 0x66000000
     }
 }

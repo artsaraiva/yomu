@@ -167,11 +167,10 @@ private fun AboutSheet(onDismiss: () -> Unit) {
         Text(
             "Yomu v${appVersion()}",
             style = MaterialTheme.typography.bodyMedium,
-            // Lined up with the rows' titles, which leave room for a check.
-            modifier = Modifier.padding(start = 52.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        PaperSheetRow("Source code and licence", "Free software under the GNU AGPL-3.0", checked = false) { uri.openUri(REPOSITORY) }
-        PaperSheetRow("Report a problem", "Opens a new issue on GitHub", checked = false) { uri.openUri("$REPOSITORY/issues/new") }
+        PaperLinkRow("Source code and licence", "Free software under the GNU AGPL-3.0") { uri.openUri(REPOSITORY) }
+        PaperLinkRow("Report a problem", "Opens a new issue on GitHub") { uri.openUri("$REPOSITORY/issues/new") }
     }
 }
 

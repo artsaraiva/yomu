@@ -8,7 +8,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
-import com.yomu.app.ui.theme.paperBackground
+import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.app.ui.theme.paperColors
 
 /**
@@ -42,7 +42,7 @@ internal fun bubbleNameFields(context: Context, japanese: String, save: (term: S
     val term = field(japanese)
     val rendering = field("")
     val saveButton = button("Save") { if (save(term.text.toString(), rendering.text.toString())) onDone() }.apply {
-        background = context.paperBackground()
+        background = context.paperButtonBackground()
         setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink)))
     }
     val refreshSave = { saveButton.isEnabled = term.text.isNotBlank() && rendering.text.isNotBlank() }

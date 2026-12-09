@@ -1,10 +1,10 @@
 package com.yomu.app.ui.home
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import com.yomu.app.translation.TranslatorPick
+import com.yomu.app.ui.theme.DialogAction
+import com.yomu.app.ui.theme.PaperDialog
 
 /**
  * Asked when a translator's pick needs the reader to agree first, such as the first server pick before any page's
@@ -12,11 +12,10 @@ import com.yomu.app.translation.TranslatorPick
  */
 @Composable
 internal fun TranslatorConfirmDialog(confirm: TranslatorPick.Confirm, onAccept: () -> Unit, onDecline: () -> Unit) {
-    AlertDialog(
+    PaperDialog(
+        title = confirm.title,
         onDismissRequest = onDecline,
-        title = { Text(confirm.title) },
-        text = { Text(confirm.message) },
-        confirmButton = { TextButton(onClick = onAccept) { Text(confirm.confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDecline) { Text("Cancel") } }
-    )
+        confirm = DialogAction(confirm.confirmLabel, onClick = onAccept),
+        dismiss = listOf(DialogAction("Cancel", onClick = onDecline))
+    ) { Text(confirm.message) }
 }

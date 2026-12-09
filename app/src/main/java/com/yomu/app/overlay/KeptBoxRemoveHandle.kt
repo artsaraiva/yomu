@@ -6,19 +6,22 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 import android.widget.Button
+import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
+import com.yomu.app.ui.theme.shadow
 
 /** What the kept box's "×" tells a screen reader it does (#627), in the words of the reading panel's row that does the same. */
 internal const val LET_GO_OF_BOX = "Stop translating part of the screen"
 
 /**
- * The paper "×" that lets a kept box go (#627): a disc of [radius] in raised paper with the ink-muted outline every
- * overlay control wears, an ink cross on it, centred in a view that is the whole of its touch target. A tap, or a screen
- * reader's click, calls [onRemove].
+ * The paper "×" that lets a kept box go (#627): a disc of [radius] in raised paper with the ink-muted outline and the
+ * hard shadow every overlay control wears, an ink cross on it, centred in a view that is the whole of its touch target.
+ * A tap, or a screen reader's click, calls [onRemove].
  */
 @SuppressLint("ViewConstructor")
 internal class KeptBoxRemoveHandle(context: Context, private val radius: Float, onRemove: () -> Unit) : View(context) {
     private val density = resources.displayMetrics.density
+    private val shadow = context.overlayShadow()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -44,6 +47,8 @@ internal class KeptBoxRemoveHandle(context: Context, private val radius: Float, 
         val centreY = height / 2f
         // The outline's outer edge is the disc's, so nothing reaches past the radius.
         val outlineMiddle = radius - OUTLINE_DP * density / 2
+        fill.color = colors.shadow
+        canvas.drawCircle(centreX + shadow.x, centreY + shadow.y, radius, fill)
         fill.color = colors.paperRaised
         canvas.drawCircle(centreX, centreY, outlineMiddle, fill)
         edge.color = colors.inkMuted
