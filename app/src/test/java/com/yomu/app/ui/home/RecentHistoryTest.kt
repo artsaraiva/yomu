@@ -7,6 +7,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -66,6 +69,32 @@ class RecentHistoryTest {
         assertTrue(state.value.clearError)
 
         history(flowOf(emptyList())).clear()
+        assertFalse(state.value.clearError)
+    }
+
+    @Test
+    fun `a retry that fails again shows it is clearing, then the error again`() = runTest {
+        val failing = history(flowOf(emptyList()), clearFails = true)
+        failing.clear()
+
+        val retry = launch { failing.clear() }
+        runCurrent()
+        assertTrue(state.value.clearing)
+        assertFalse(state.value.clearError)
+        // A failure comes back at once, so the busy card stays long enough to be seen and read out.
+        advanceTimeBy(RecentHistory.CLEAR_BUSY_MS - 1)
+        assertTrue(state.value.clearing)
+
+        retry.join()
+        assertFalse(state.value.clearing)
+        assertTrue(state.value.clearError)
+    }
+
+    @Test
+    fun `a clear that works is not left busy`() = runTest {
+        history(flowOf(emptyList())).clear()
+
+        assertFalse(state.value.clearing)
         assertFalse(state.value.clearError)
     }
 }

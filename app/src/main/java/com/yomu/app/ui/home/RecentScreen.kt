@@ -42,7 +42,9 @@ fun RecentScreen(viewModel: HomeViewModel, onBack: () -> Unit) {
             contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (state.clearError) item {
+            if (state.clearing) item {
+                PaperLoading("Clearing recent translations…")
+            } else if (state.clearError) item {
                 PaperError("Couldn't clear Recent. Your translations are still saved.", viewModel::clearHistory)
             }
             when {
