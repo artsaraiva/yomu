@@ -49,7 +49,14 @@ data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, 
 }
 
 /** The reading kit (#547): every model setup downloads, shown as one download. */
-data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val failed: Boolean, val paused: Boolean = false) {
+data class SetupKit(
+    val rows: List<SetupModelRow>,
+    val running: Boolean,
+    val failed: Boolean,
+    val paused: Boolean = false,
+    /** Paused for want of any connection, which TalkBack tells apart from a data-limit pause. */
+    val offline: Boolean = false
+) {
     val totalBytes: Long get() = rows.sumOf { it.deliverable.sizeBytes }
 
     /** A finished model counts whole and the running one by the bytes that have arrived. */
@@ -86,6 +93,7 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
         tooBig != null -> "a model is too big for this phone"
         failed -> "download failed"
         downloaded -> "downloaded"
+        paused && offline -> "download paused, no connection"
         paused -> "download paused"
         running -> "downloading"
         else -> "not downloaded, ${totalBytes.toFileSizeString()}"
@@ -127,7 +135,7 @@ fun HomeUiState.kitStage(): KitStage {
     }
 }
 
-fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError, setupPause != null)
+fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError, setupPause != null, setupPause == KitPause.Offline)
 
 /** True from tapping Download until every model is in, or one fails. */
 val HomeUiState.setupRunning: Boolean get() = setupStarted && !setupError && !setupDownloadsReady

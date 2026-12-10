@@ -90,13 +90,17 @@ class ModelManagerDownloadTest {
             start()
         }
         val stalled = ModelManager(context, dao, OkHttpClient.Builder().readTimeout(60, TimeUnit.SECONDS).build())
-        val tasks = listOf(ModelManager.DownloadTask(File(tmp.root, "model.onnx"), server.url("/model.onnx").toString(), "", 1_000L))
+        val partial = File(tmp.root, "model.onnx")
+        val tasks = listOf(ModelManager.DownloadTask(partial, server.url("/model.onnx").toString(), "", 1_000L))
         val started = CompletableDeferred<Unit>()
 
         val download = launch(Dispatchers.IO) { stalled.downloadTasks("model", tasks) { started.complete(Unit) } }
         withTimeout(5_000) { started.await() }
         withTimeout(2_000) { download.cancelAndJoin() }
 
+        // The broken read ends as a cancellation, not a failure: the partial file goes and the model is available again.
+        assertFalse(partial.exists())
+        assertEquals(ModelStatus.AVAILABLE, dao.statuses["model"])
         // Its throttled writer sleeps past the wait shutdown allows, which is the server's to give up on, not the download's.
         runCatching { server.shutdown() }
     }

@@ -11,6 +11,7 @@ import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.core.Constants
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -541,7 +542,8 @@ class ModelManager @Inject constructor(
 
         val call = okHttpClient.newCall(request)
         // execute() and read() block past cancellation; cancelling the call unblocks them instead of the read timeout.
-        val cancelOnCancel = launch {
+        // Undispatched, so its finally is in place even if the job is cancelled before IO would have run it.
+        val cancelOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 awaitCancellation()
             } finally {

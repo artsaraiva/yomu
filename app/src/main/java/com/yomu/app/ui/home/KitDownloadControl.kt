@@ -53,12 +53,11 @@ internal class KitDownloadControl(
         when {
             pause == null -> if (state.value.setupPause != null) resume()
             job?.isActive == true -> {
-                // Before the cancel, so the download ending sees it paused.
                 hold(pause)
                 job?.cancel()
             }
             // The socket on a lost network can fail before the callback reaches the main thread.
-            state.value.setupPause != null || failureGrace?.isActive == true -> hold(pause)
+            state.value.setupPause != null || (failureGrace?.isActive == true && state.value.setupError) -> hold(pause)
         }
     }
 
@@ -91,7 +90,8 @@ internal class KitDownloadControl(
             val done = download()
             val pause = pauseFor(connection)
             when {
-                done -> watchNetwork(false)
+                // A model too big to download ends without an error, and no network explains it.
+                done || !state.value.setupError -> watchNetwork(false)
                 pause != null -> hold(pause)
                 else -> failureGrace = scope.launch {
                     delay(FAILURE_GRACE_MS)

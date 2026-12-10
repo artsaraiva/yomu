@@ -124,6 +124,24 @@ class KitDownloadControlTest {
     }
 
     @Test
+    fun `a download refused as too big stays on Change translator when the network changes`() = runTest {
+        val control = KitDownloadControl(backgroundScope, state, { watching += it }) {
+            // SetupDownload's too-big refusal: not started, no error.
+            state.update { it.copy(setupStarted = false) }
+            false
+        }
+        control.start()
+        runCurrent()
+
+        control.networkChanged(Metered)
+        control.networkChanged(Offline)
+        runCurrent()
+
+        assertNull(state.value.setupPause)
+        assertEquals(false, watching.last())
+    }
+
+    @Test
     fun `a failure on a metered connection the reader agreed to stays a failure`() = runTest {
         val control = downloadingOnWifi()
         control.networkChanged(Metered)
