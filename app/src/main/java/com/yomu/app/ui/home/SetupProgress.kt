@@ -49,7 +49,14 @@ data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, 
 }
 
 /** The reading kit (#547): every model setup downloads, shown as one download. */
-data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val failed: Boolean) {
+data class SetupKit(
+    val rows: List<SetupModelRow>,
+    val running: Boolean,
+    val failed: Boolean,
+    val paused: Boolean = false,
+    /** Paused for want of any connection, which TalkBack tells apart from a data-limit pause. */
+    val offline: Boolean = false
+) {
     val totalBytes: Long get() = rows.sumOf { it.deliverable.sizeBytes }
 
     /** A finished model counts whole and the running one by the bytes that have arrived. */
@@ -63,6 +70,9 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
         }
 
     val fraction: Float get() = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else 0f
+
+    /** Only while bytes are arriving: a paused download waits on the network, not on Yomu staying open. */
+    val asksToKeepOpen: Boolean get() = running && !paused
 
     val downloaded: Boolean get() = rows.isNotEmpty() && rows.all { it.state == SetupModelState.Done }
 
@@ -83,6 +93,8 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
         tooBig != null -> "a model is too big for this phone"
         failed -> "download failed"
         downloaded -> "downloaded"
+        paused && offline -> "download paused, no connection"
+        paused -> "download paused"
         running -> "downloading"
         else -> "not downloaded, ${totalBytes.toFileSizeString()}"
     }
@@ -92,6 +104,9 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
 sealed interface KitStage {
     /** The download is running: nothing to do but wait, so no action. */
     data object Downloading : KitStage
+
+    /** The download is paused (#658): on a data limit, Continue or wait for Wi-Fi; with no connection, wait for one. */
+    data class Paused(val pause: KitPause) : KitStage
 
     /** The download failed: Try again. */
     data object Failed : KitStage
@@ -106,20 +121,21 @@ sealed interface KitStage {
     data class Ready(val downloaded: Boolean) : KitStage
 }
 
-/** The kit step's stage: a failed download first, then a running one, the translator the kit waits on, a model too big, else ready. */
+/** The kit step's stage: a failed download first, then a paused one, a running one, the translator the kit waits on, a model too big, else ready. */
 fun HomeUiState.kitStage(): KitStage {
     val kit = setupKit()
     // The translator setup hands the pages to, until it takes them (#536).
     val waitingOn = setupTranslatorGroup()?.takeIf { phoneTranslates && kit.downloaded }
     return when {
         setupError -> KitStage.Failed
+        setupPause != null -> KitStage.Paused(setupPause)
         kit.running -> KitStage.Downloading
         waitingOn != null -> KitStage.SetUpTranslator(waitingOn)
         else -> kit.tooBig?.let(KitStage::TooBig) ?: KitStage.Ready(kit.downloaded)
     }
 }
 
-fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError)
+fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError, setupPause != null, setupPause == KitPause.Offline)
 
 /** True from tapping Download until every model is in, or one fails. */
 val HomeUiState.setupRunning: Boolean get() = setupStarted && !setupError && !setupDownloadsReady

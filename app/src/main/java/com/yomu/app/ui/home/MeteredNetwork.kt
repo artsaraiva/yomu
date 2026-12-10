@@ -15,22 +15,32 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
+/** What the default network may cost: nothing, a data limit (#637), or there is none (#658). */
+enum class Connection { Unmetered, Metered, Offline }
+
 /**
- * Tells [onChange] whether the default network may have a data limit (#637): once on [start], from
- * [ConnectivityManager.isActiveNetworkMetered], then on every change until [stop]. Calls come on the main thread.
+ * Tells [onChange] what the default network may cost: once on [start], then on every change until [stop]. Calls come on
+ * the main thread.
  */
-internal class MeteredNetworkWatch(private val connectivity: ConnectivityManager, private val onChange: (Boolean) -> Unit) {
+internal class MeteredNetworkWatch(private val connectivity: ConnectivityManager, private val onChange: (Connection) -> Unit) {
     private var callback: ConnectivityManager.NetworkCallback? = null
 
     fun start() {
         if (callback != null) return
-        onChange(connectivity.isActiveNetworkMetered)
+        onChange(
+            when {
+                connectivity.activeNetwork == null -> Connection.Offline
+                connectivity.isActiveNetworkMetered -> Connection.Metered
+                else -> Connection.Unmetered
+            }
+        )
         val watching = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
-                onChange(!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = onChange(
+                if (capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) Connection.Unmetered else Connection.Metered
+            )
 
-            // Called only when no other network takes over; with none, Android's own answer is metered.
-            override fun onLost(network: Network) = onChange(true)
+            // Called only when no other network takes over.
+            override fun onLost(network: Network) = onChange(Connection.Offline)
         }
         // Without a handler the calls come on ConnectivityManager's own thread.
         connectivity.registerDefaultNetworkCallback(watching, Handler(Looper.getMainLooper()))
@@ -45,7 +55,7 @@ internal class MeteredNetworkWatch(private val connectivity: ConnectivityManager
 
 /** Runs a [MeteredNetworkWatch] while this is on screen and its screen is resumed, so a paused app holds no callback. */
 @Composable
-internal fun WatchMeteredNetwork(onChange: (Boolean) -> Unit) {
+internal fun WatchMeteredNetwork(onChange: (Connection) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val latest by rememberUpdatedState(onChange)

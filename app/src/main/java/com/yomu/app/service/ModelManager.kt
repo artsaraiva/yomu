@@ -11,16 +11,20 @@ import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.core.Constants
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -536,23 +540,38 @@ class ModelManager @Inject constructor(
             .url(url)
             .build()
 
-        val response = okHttpClient.newCall(request).execute()
-        if (!response.isSuccessful) {
-            return@withContext false
+        val call = okHttpClient.newCall(request)
+        // execute() and read() block past cancellation; cancelling the call unblocks them instead of the read timeout.
+        // Undispatched, so its finally is in place even if the job is cancelled before IO would have run it.
+        val cancelOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                call.cancel()
+            }
         }
-
-        val body = response.body ?: return@withContext false
-
-        body.byteStream().use { input ->
-            FileOutputStream(outputFile).use { output ->
-                val buffer = ByteArray(8192)
-                var bytesRead: Int
-                while (input.read(buffer).also { bytesRead = it } != -1) {
-                    ensureActive()
-                    output.write(buffer, 0, bytesRead)
-                    onBytesRead(bytesRead.toLong())
+        try {
+            call.execute().use { response ->
+                val body = response.body
+                if (!response.isSuccessful || body == null) return@withContext false
+                body.byteStream().use { input ->
+                    FileOutputStream(outputFile).use { output ->
+                        val buffer = ByteArray(8192)
+                        var bytesRead: Int
+                        while (input.read(buffer).also { bytesRead = it } != -1) {
+                            ensureActive()
+                            output.write(buffer, 0, bytesRead)
+                            onBytesRead(bytesRead.toLong())
+                        }
+                    }
                 }
             }
+        } catch (e: IOException) {
+            // A read the cancel broke ends as the cancellation it is, not as a failed download.
+            ensureActive()
+            throw e
+        } finally {
+            cancelOnCancel.cancel()
         }
 
         true

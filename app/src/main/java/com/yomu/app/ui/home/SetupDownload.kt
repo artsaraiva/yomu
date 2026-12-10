@@ -5,6 +5,7 @@ import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 /**
@@ -16,7 +17,7 @@ internal class SetupDownload(
     private val slotSelection: ModelSlotSelection,
     private val state: MutableStateFlow<HomeUiState>
 ) {
-    /** True once every chosen model is downloaded and picked; false when one failed, or is too big and nothing more was fetched. */
+    /** True once every chosen model is downloaded and picked, with the models read back; false when one failed, or is too big and nothing more was fetched. */
     suspend fun run(): Boolean {
         state.update {
             it.copy(setupStarted = true, setupError = false, setupFailedId = null, setupDownloadsReady = false, onMeteredNetwork = modelManager.isOnMeteredNetwork())
@@ -46,6 +47,9 @@ internal class SetupDownload(
                 }
                 slotSelection.pick(type, id, ModelStatus.READY, state.value.fitBudget.totalMemBytes)
             }
+            // Read here rather than awaited from the collector, so the kit shows downloaded the moment it stops running.
+            val models = modelManager.getAllModels().first()
+            state.update { it.copy(models = models, setupDownloadsReady = true) }
             return true
         } catch (cancelled: CancellationException) {
             throw cancelled
