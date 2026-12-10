@@ -46,7 +46,8 @@ internal fun KitStep(
     onChangeTranslator: () -> Unit,
     onChooseTranslator: (String?) -> Unit,
     onPickEntry: (PickerGroup, TranslatorPickerEntry) -> Unit,
-    onMeteredNetwork: (Boolean) -> Unit
+    onMeteredNetwork: (Boolean) -> Unit,
+    onContinueOnMeteredData: () -> Unit
 ) {
     // Kept current while the step is up: Wi-Fi can drop or come back without the app pausing (#637).
     WatchMeteredNetwork(onMeteredNetwork)
@@ -56,6 +57,12 @@ internal fun KitStep(
         KitProgress(kit)
         when (val stage = state.kitStage()) {
             KitStage.Downloading -> Unit
+            // Not the accent: spending the data is the reader's choice, not the step's next move, and Wi-Fi resumes it anyway.
+            KitStage.Paused -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StepWarning(DATA_LIMIT_WARNING)
+                Text("Paused. It carries on by itself on Wi-Fi.", style = MaterialTheme.typography.bodyMedium)
+                PaperButton("Continue download", onContinueOnMeteredData, Modifier.fillMaxWidth())
+            }
             KitStage.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StepError("Couldn't download. Check your connection and storage.")
                 // Wi-Fi dropping is a common cause, and Try again would then fetch the rest over mobile data.

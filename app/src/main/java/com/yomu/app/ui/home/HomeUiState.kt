@@ -34,6 +34,8 @@ data class HomeUiState(
     val setupStarted: Boolean = false,
     val setupDownloadsReady: Boolean = false,
     val setupError: Boolean = false,
+    /** Whether the kit download is paused because the connection may have a data limit, waiting on Wi-Fi or the reader (#658). */
+    val setupPaused: Boolean = false,
     /** The model setup is downloading now and how far it is, or null between downloads. */
     val setupDownload: ModelManager.DownloadProgress? = null,
     /** The chosen model whose setup download failed, or null. */

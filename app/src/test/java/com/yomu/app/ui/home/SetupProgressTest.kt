@@ -171,6 +171,7 @@ class SetupProgressTest {
         assertEquals(early.setupKit().announcement(), late.setupKit().announcement())
         assertEquals("Reading kit, downloaded", done.setupKit().announcement())
         assertEquals("Reading kit, download failed", fresh.copy(setupStarted = true, setupError = true).setupKit().announcement())
+        assertEquals("Reading kit, download paused", fresh.copy(setupStarted = true, setupPaused = true).setupKit().announcement())
     }
 
     @Test

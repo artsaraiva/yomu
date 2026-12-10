@@ -2,6 +2,7 @@ package com.yomu.app.ui.home
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
 import android.provider.Settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -59,11 +60,16 @@ class HomeViewModel @Inject constructor(
     val uiState = _uiState.asStateFlow()
     private var historyJob: Job? = null
     private var countJob: Job? = null
-    private var setupJob: Job? = null
     private val setupDownload = SetupDownload(modelManager, slotSelection, _uiState)
+    private val kitNetwork: MeteredNetworkWatch = MeteredNetworkWatch(context.getSystemService(ConnectivityManager::class.java)) { kitDownload.networkChanged(it) }
+    private val kitDownload: KitDownloadControl = KitDownloadControl(viewModelScope, _uiState, { if (it) kitNetwork.start() else kitNetwork.stop() }) {
+        if (!setupDownload.run()) return@KitDownloadControl
+        // Read here rather than awaited from the collector, so the kit shows downloaded the moment it stops running.
+        val models = modelManager.getAllModels().first()
+        _uiState.update { it.copy(models = models, setupDownloadsReady = true).withSlots() }
+    }
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
-
     private val serviceStateReceiver = ServiceStateReceiver(_uiState)
 
     init {
@@ -112,7 +118,8 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Setup's kit step reports the network's data limit while it is on screen, since it can change without a pause (#637). */
-    fun setMeteredNetwork(metered: Boolean) = _uiState.update { it.copy(onMeteredNetwork = metered) }
+    fun setMeteredNetwork(metered: Boolean) = kitDownload.networkChanged(metered)
+    fun continueKitOnMeteredData() = kitDownload.continueOnMeteredData()
 
     /** Re-reads the picks, and readiness with them, which Settings changes while Home is off screen. */
     fun refreshSlots() = _uiState.update { it.withSlots() }
@@ -262,15 +269,7 @@ class HomeViewModel @Inject constructor(
         )
     }
 
-    fun prepareSetup() {
-        if (setupJob?.isActive == true) return
-        setupJob = viewModelScope.launch {
-            if (!setupDownload.run()) return@launch
-            // Read here rather than awaited from the collector, so the kit shows downloaded the moment it stops running.
-            val models = modelManager.getAllModels().first()
-            _uiState.update { it.copy(models = models, setupDownloadsReady = true).withSlots() }
-        }
-    }
+    fun prepareSetup() = kitDownload.start()
 
     /** Closes setup for good once every step is done; false while one is left. */
     fun completeSetup(): Boolean {
@@ -294,6 +293,7 @@ class HomeViewModel @Inject constructor(
 
     override fun onCleared() {
         context.unregisterReceiver(serviceStateReceiver)
+        kitNetwork.stop()
         super.onCleared()
     }
 }
