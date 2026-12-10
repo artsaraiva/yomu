@@ -1,5 +1,6 @@
 package com.yomu.app.ui.theme
 
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -33,6 +34,9 @@ val YomuShapes = Shapes(
 @Composable
 fun YomuTheme(colors: YomuColors = DayPaper, content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalYomuColors provides colors) {
-        MaterialTheme(colorScheme = colors.colorScheme(), typography = YomuTypography, shapes = YomuShapes, content = content)
+        MaterialTheme(colorScheme = colors.colorScheme(), typography = YomuTypography, shapes = YomuShapes) {
+            // Material selects text in the accent; Yomu selects it in ink, in fields and selectable text alike (#648).
+            CompositionLocalProvider(LocalTextSelectionColors provides paperSelectionColors(colors), content = content)
+        }
     }
 }
