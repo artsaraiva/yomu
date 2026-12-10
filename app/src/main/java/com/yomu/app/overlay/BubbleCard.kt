@@ -8,6 +8,7 @@ import android.graphics.Typeface
 import android.os.Build
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Button
 import android.widget.FrameLayout
@@ -44,11 +45,25 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
     return ScrollView(context).apply {
         background = context.overlayControlPaper()
         setPadding(2 * margin, margin, margin, 2 * margin)
+        var docksTop = atTop
+        // The part of the page the keyboard covers. Android 17 fits the window above the keyboard yet still lays its views
+        // out full height (#642), so a card docked at the bottom is lifted by it; where the views shrink with the window it is 0.
+        var keyboard = 0
         fun dock(top: Boolean) = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.CENTER_HORIZONTAL or if (top) Gravity.TOP else Gravity.BOTTOM
-        ).apply { setMargins(margin, margin, margin, margin) }
+        ).apply { setMargins(margin, margin, margin, margin + if (top) 0 else keyboard) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            setOnApplyWindowInsetsListener { view, insets ->
+                val covered = insets.getInsets(WindowInsets.Type.ime()).bottom
+                if (covered != keyboard) {
+                    keyboard = covered
+                    layoutParams = dock(docksTop)
+                }
+                view.onApplyWindowInsets(insets)
+            }
+        }
         lateinit var texts: View
         fun show(content: View, typing: Boolean) {
             // Before the swap, so the keyboard can be put away while the field it serves is still on the card.
@@ -56,7 +71,8 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
             removeAllViews()
             addView(content)
             // Before Android 11 an overlay window cannot be fitted above the keyboard, so the fields go to the top, clear of it.
-            layoutParams = dock(atTop || typing && Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+            docksTop = atTop || typing && Build.VERSION.SDK_INT < Build.VERSION_CODES.R
+            layoutParams = dock(docksTop)
             if (typing) content.requestFocus()
         }
         texts = bubbleTexts(context, bubble, language.promptName, host.close) {
