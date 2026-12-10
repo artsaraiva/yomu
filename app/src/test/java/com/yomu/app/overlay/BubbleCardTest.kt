@@ -1,11 +1,13 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.graphics.Insets
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
@@ -101,6 +103,26 @@ class BubbleCardTest {
         assertEquals(Gravity.BOTTOM, gravity())
     }
 
+    /**
+     * Some Android versions fit the window above the keyboard but leave its views laid out full height, so the
+     * keyboard still covers the bottom of the page (#642). The card makes room for whatever part of it overlaps.
+     */
+    @Test
+    @Config(sdk = [34])
+    fun `a card docked at the bottom sits above the keyboard covering the page`() {
+        val card = card()
+        fun bottomMargin() = (card.layoutParams as FrameLayout.LayoutParams).bottomMargin
+        val resting = bottomMargin()
+
+        labelled(card, "Add a name from this bubble").performClick()
+        card.dispatchApplyWindowInsets(keyboard(900))
+        assertEquals(Gravity.BOTTOM, (card.layoutParams as FrameLayout.LayoutParams).gravity and Gravity.VERTICAL_GRAVITY_MASK)
+        assertEquals(resting + 900, bottomMargin())
+
+        card.dispatchApplyWindowInsets(keyboard(0))
+        assertEquals(resting, bottomMargin())
+    }
+
     @Test
     fun `a blank name cannot be saved`() {
         val card = card()
@@ -147,6 +169,10 @@ class BubbleCardTest {
         )
         return (bubbleCard(activity.get(), bubble, atTop = false, language, host) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
     }
+
+    /** The insets of a keyboard covering [height] pixels of the page's bottom. */
+    private fun keyboard(height: Int): WindowInsets =
+        WindowInsets.Builder().setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, height)).build()
 
     private fun views(view: View): List<View> =
         listOf(view) + if (view is ViewGroup) (0 until view.childCount).flatMap { views(view.getChildAt(it)) } else emptyList()
