@@ -2,13 +2,17 @@ package com.yomu.app.overlay
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import androidx.core.widget.doAfterTextChanged
 import com.yomu.app.ui.theme.paperButtonBackground
+import com.yomu.app.ui.theme.YomuColors
 import com.yomu.app.ui.theme.paperColors
 
 /**
@@ -27,7 +31,7 @@ internal fun bubbleNameFields(context: Context, japanese: String, save: (term: S
         setSingleLine()
         minHeight = dp(48)
         setTextColor(colors.ink)
-        backgroundTintList = ColorStateList.valueOf(colors.inkMuted)
+        inkFocus(colors, dp(2))
     }
     fun button(label: String, action: () -> Unit): Button = Button(context).apply {
         text = label
@@ -66,3 +70,25 @@ internal fun bubbleNameFields(context: Context, japanese: String, save: (term: S
         })
     }
 }
+
+/**
+ * Focus, cursor, selection and its handles in ink (#648): the theme's activated colour drew them otherwise, an accent spot
+ * on the card. The underline turns from `ink-muted` to ink when the field has focus, so focus stays plain to see.
+ */
+private fun EditText.inkFocus(colors: YomuColors, cursorWidth: Int) {
+    backgroundTintList = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
+        intArrayOf(colors.ink, colors.inkMuted)
+    )
+    highlightColor = Color.argb(SELECTION_ALPHA, Color.red(colors.ink), Color.green(colors.ink), Color.blue(colors.ink))
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        textCursorDrawable = GradientDrawable().apply {
+            setColor(colors.ink)
+            setSize(cursorWidth, 0)
+        }
+        listOfNotNull(textSelectHandle, textSelectHandleLeft, textSelectHandleRight).forEach { it.mutate().setTint(colors.ink) }
+    }
+}
+
+/** The same quarter-ink highlight as the app's own fields: ink text on it keeps more than 4.5:1, day and night. */
+private const val SELECTION_ALPHA = 64

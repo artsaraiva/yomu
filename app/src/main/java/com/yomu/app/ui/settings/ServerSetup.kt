@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperRadio
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.PaperTextField
 import com.yomu.ml.ConnectFailure
 
 internal const val KEY_NOT_SAVED_MESSAGE =
@@ -64,20 +65,16 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
     val focus = LocalFocusManager.current
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedTextField(
-                state.address, onAddress, Modifier.fillMaxWidth(),
-                label = { Text("Server address") },
-                placeholder = { Text("http://192.168.1.20:11434") },
-                supportingText = { Text("Plain http:// reaches only your own network. Anything else needs https://.") },
-                singleLine = true,
+            PaperTextField(
+                state.address, onAddress, "Server address", Modifier.fillMaxWidth(),
+                placeholder = "http://192.168.1.20:11434",
+                supportingText = "Plain http:// reaches only your own network. Anything else needs https://.",
                 // A short screen with the keyboard up has room for about one field (#644): the keyboard moves on to the key.
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
             )
-            OutlinedTextField(
-                state.apiKey, onKey, Modifier.fillMaxWidth(),
-                label = { Text("API key (optional)") },
-                supportingText = { Text("Saved and sent to this address only when you tap Connect.") },
-                singleLine = true,
+            PaperTextField(
+                state.apiKey, onKey, "API key (optional)", Modifier.fillMaxWidth(),
+                supportingText = "Saved and sent to this address only when you tap Connect.",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 // and connects from there, as Connect would, so it stays in reach under the keyboard. The keyboard goes, so
@@ -117,10 +114,8 @@ private fun ModelPanel(models: List<String>?, model: String, onPick: (String) ->
                     "This server doesn't list its models. Type the name of the one to use."
                 }
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
-                    model, onType, Modifier.fillMaxWidth(),
-                    label = { Text("Model name") },
-                    singleLine = true,
+                PaperTextField(
+                    model, onType, "Model name", Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
                 )
             } else {

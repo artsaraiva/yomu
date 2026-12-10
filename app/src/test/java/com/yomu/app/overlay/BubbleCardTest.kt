@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -89,6 +90,23 @@ class BubbleCardTest {
         assertEquals(listOf(true, false), typing)
         assertTrue(fields(card).isEmpty())
         assertTrue("Luffy is coming" in texts(card))
+    }
+
+    /** The theme's activated colour drew the cursor, handles and highlight; focus now changes the underline to ink (#648). */
+    @Test
+    @Config(sdk = [34])
+    fun `a focused name field is drawn in ink, not the accent`() {
+        val card = card()
+        labelled(card, "Add a name from this bubble").performClick()
+
+        fields(card).forEach { field ->
+            val underline = checkNotNull(field.backgroundTintList)
+            assertEquals(DayPaper.ink, underline.getColorForState(intArrayOf(android.R.attr.state_focused), 0))
+            assertEquals(DayPaper.inkMuted, underline.defaultColor)
+            assertEquals(DayPaper.ink, (field.textCursorDrawable as GradientDrawable).color?.defaultColor)
+            assertEquals(DayPaper.ink and 0xFFFFFF, field.highlightColor and 0xFFFFFF)
+            assertTrue(Color.alpha(field.highlightColor) < 255)
+        }
     }
 
     @Test
