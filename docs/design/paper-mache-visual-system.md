@@ -178,7 +178,7 @@ Cheap, short, paper-physical.
 
 The real reading happens in the overlay, not the chrome, so the chrome is shallow management UI that gets out of the way.
 
-- **No navigation bar.** **Home** is the root and the app's one hub; **Settings** (with its sub-screens) and **Recent** open from it and return with Back, so the stack is never deeper than Home → Settings → a settings page. The graph is `ui/navigation/AppNavigation.kt`.
+- **No navigation bar.** **Home** is the root and the app's one hub; **Settings** (with its sub-screens) and **Recent** open from it and return with Back; a settings page can open further screens of its own (a translator's setup, say). The graph is `ui/navigation/AppNavigation.kt`.
 - **Home is dominated by one large "start" affordance** that gets the user into capture fast. It is the screen's one primary action, so it alone takes the hero `accent`; there is no active-tab state to colour.
 - **Settings and Recent share one pinned header, `PaperScreen`** (`ui/theme/PaperScreen.kt`): Back, the title and an optional action stay in reach while the body scrolls under them. The header has no surface of its own and takes no accent.
 - Screen transitions are the quick horizontal slide in § Motion; with `reduce-motion` they are a fade.
