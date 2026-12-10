@@ -45,6 +45,18 @@ class PaperTextFieldTest {
         }
     }
 
+    /** Material's unfocused outline is `outline`, which is `edge`: 1.4–1.6:1 on paper, short of WCAG's 3:1 (#667). */
+    @Test
+    fun `an unfocused field is outlined in muted ink, by day and by night`() {
+        show()
+        listOf(DayPaper, NightPaper).forEach { colors ->
+            theme = colors
+            val pixels = compose.drawn(FIELD, around = 4).pixels()
+            assertTrue("${colors.name} unfocused field has a muted-ink outline", pixels.count { near(colors.inkMuted, it, TOLERANCE) } > OUTLINE_PIXELS)
+            assertFalse("${colors.name} unfocused outline is not ink", pixels.count { near(colors.ink, it, TOLERANCE) } > OUTLINE_PIXELS)
+        }
+    }
+
     @Test
     fun `a field in error still draws the error colour`() {
         error = true
