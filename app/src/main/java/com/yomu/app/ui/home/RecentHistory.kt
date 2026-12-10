@@ -32,17 +32,21 @@ internal class RecentHistory(
     /** Shows a busy card in the error card's place while it runs, so Try again visibly does something even when it fails again (#656). */
     suspend fun clear() {
         state.update { it.copy(clearing = true, clearError = false) }
-        try {
+        val failed = try {
             historyDao.clearHistory()
-            // No confirmation card: the emptied list already says it, and the card would follow the reader back to Home.
-            state.update { it.copy(clearing = false) }
+            false
         } catch (cancelled: CancellationException) {
             state.update { it.copy(clearing = false) }
             throw cancelled
         } catch (_: Exception) {
+            true
+        }
+        try {
             // A failure comes back at once; without the wait the busy card would never be drawn or read out.
-            delay(CLEAR_BUSY_MS)
-            state.update { it.copy(clearing = false, clearError = true) }
+            if (failed) delay(CLEAR_BUSY_MS)
+        } finally {
+            // No confirmation card on success: the emptied list already says it, and the card would follow the reader back to Home.
+            state.update { it.copy(clearing = false, clearError = failed) }
         }
     }
 

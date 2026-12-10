@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -91,10 +92,27 @@ class RecentHistoryTest {
     }
 
     @Test
-    fun `a clear that works is not left busy`() = runTest {
+    fun `a retry that works shows it is clearing, then takes the error away`() = runTest {
+        history(flowOf(emptyList()), clearFails = true).clear()
+        val busy = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.collect { busy += it.clearing } }
+
         history(flowOf(emptyList())).clear()
 
+        assertTrue(true in busy)
         assertFalse(state.value.clearing)
         assertFalse(state.value.clearError)
+    }
+
+    @Test
+    fun `a clear cancelled while it holds the busy card is not left busy`() = runTest {
+        val clearing = launch { history(flowOf(emptyList()), clearFails = true).clear() }
+        runCurrent()
+        assertTrue(state.value.clearing)
+
+        clearing.cancel()
+        clearing.join()
+
+        assertFalse(state.value.clearing)
     }
 }
