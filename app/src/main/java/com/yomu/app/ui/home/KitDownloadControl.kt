@@ -2,17 +2,26 @@ package com.yomu.app.ui.home
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
+/** Why setup's kit download is paused (#658). */
+enum class KitPause {
+    /** The connection may have a data limit: waits for Wi-Fi, or for the reader to Continue. */
+    DataLimit,
+
+    /** There is no connection: waits for one, without asking. */
+    Offline
+}
+
 /**
- * Runs setup's kit [download] and holds it off a connection that may have a data limit until the reader agrees (#658).
- * Losing Wi-Fi mid-download pauses it; Continue resumes it and holds for the rest of the download, so a flapping
- * connection doesn't ask again; Wi-Fi coming back resumes it without asking. [watchNetwork] is told to start watching
- * when a download starts and to stop when it ends, so a paused download still hears Wi-Fi come back while Yomu is behind
- * another app.
+ * Runs setup's kit [download], which returns whether every model came in, and pauses it on a connection that may have a
+ * data limit until the reader agrees, or on none until one returns (#658). Continue holds for the rest of the download,
+ * so a flapping connection doesn't ask again; Wi-Fi coming back resumes without asking. [watchNetwork] is told to start
+ * watching when a download starts and to stop once it ends, so a paused download still hears a connection come back
+ * while Yomu is behind another app.
  *
  * A resume starts the model it stopped in over, since model downloads don't pick up a partial file.
  */
@@ -20,10 +29,14 @@ internal class KitDownloadControl(
     private val scope: CoroutineScope,
     private val state: MutableStateFlow<HomeUiState>,
     private val watchNetwork: (Boolean) -> Unit,
-    private val download: suspend () -> Unit
+    private val download: suspend () -> Boolean
 ) {
     private var job: Job? = null
     private var agreed = false
+    private var connection: Connection? = null
+
+    /** Runs out after a failure the network may yet explain; until then a pausing report turns the failure into a pause. */
+    private var failureGrace: Job? = null
 
     /** Download or Try again. Tapped under the data-limit warning, it already agrees to spend this connection's data. */
     fun start() {
@@ -32,40 +45,66 @@ internal class KitDownloadControl(
         resume()
     }
 
-    /** Whether the network may have a data limit now: pauses a download the reader hasn't agreed to, resumes on Wi-Fi. */
-    fun networkChanged(metered: Boolean) {
-        state.update { it.copy(onMeteredNetwork = metered) }
+    /** The connection now: pauses a download it should, and resumes a paused one it no longer should. */
+    fun networkChanged(now: Connection) {
+        connection = now
+        state.update { it.copy(onMeteredNetwork = now == Connection.Metered) }
+        val pause = pauseFor(now)
         when {
-            metered && !agreed && job?.isActive == true -> {
-                // Before the cancel, so the download ending sees it paused and keeps watching for Wi-Fi.
-                state.update { it.copy(setupPaused = true) }
+            pause == null -> if (state.value.setupPause != null) resume()
+            job?.isActive == true -> {
+                // Before the cancel, so the download ending sees it paused.
+                hold(pause)
                 job?.cancel()
             }
-            !metered && state.value.setupPaused -> resume()
+            // The socket on a lost network can fail before the callback reaches the main thread.
+            state.value.setupPause != null || failureGrace?.isActive == true -> hold(pause)
         }
     }
 
-    /** The paused card's Continue: spend this connection's data for the rest of the download. */
+    /** The data-limit pause's Continue: spend this connection's data for the rest of the download. */
     fun continueOnMeteredData() {
-        if (!state.value.setupPaused) return
+        if (state.value.setupPause != KitPause.DataLimit) return
         agreed = true
         resume()
     }
 
+    private fun pauseFor(now: Connection?): KitPause? = when (now) {
+        Connection.Offline -> KitPause.Offline
+        Connection.Metered -> if (agreed) null else KitPause.DataLimit
+        Connection.Unmetered, null -> null
+    }
+
+    /** Pauses for [pause], clearing a failure the lost network caused, and keeps watching for a connection to resume on. */
+    private fun hold(pause: KitPause) {
+        failureGrace?.cancel()
+        state.update { it.copy(setupPause = pause, setupError = false, setupFailedId = null) }
+    }
+
     private fun resume() {
-        state.update { it.copy(setupPaused = false) }
+        failureGrace?.cancel()
+        state.update { it.copy(setupPause = null) }
         val previous = job
         job = scope.launch {
             // A cancelled model download deletes its partial files, which must not race the one starting over.
             previous?.join()
-            try {
-                download()
-            } finally {
-                // A paused download ends after the next one starts, so only the latest may stop the watch.
-                if (job === coroutineContext.job && !state.value.setupPaused) watchNetwork(false)
+            val done = download()
+            val pause = pauseFor(connection)
+            when {
+                done -> watchNetwork(false)
+                pause != null -> hold(pause)
+                else -> failureGrace = scope.launch {
+                    delay(FAILURE_GRACE_MS)
+                    watchNetwork(false)
+                }
             }
         }
         // After the launch: the watch's first report then finds the download running, and pauses it if it should.
         watchNetwork(true)
+    }
+
+    private companion object {
+        /** How long after a failure a report that the network was lost still explains it. */
+        const val FAILURE_GRACE_MS = 10_000L
     }
 }

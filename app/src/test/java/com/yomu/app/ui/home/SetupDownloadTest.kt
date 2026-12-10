@@ -1,5 +1,6 @@
 package com.yomu.app.ui.home
 
+import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
@@ -17,6 +18,7 @@ import com.yomu.pipeline.translation.TranslationEngine
 import com.yomu.pipeline.typesetting.Typesetter
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -27,7 +29,11 @@ import org.mockito.Mockito
 class SetupDownloadTest {
     private val prefs = MapSharedPreferences()
     private val models = Mockito.mock(ModelManager::class.java) { invocation ->
-        if (invocation.method.name == "downloadModel") true else Mockito.RETURNS_DEFAULTS.answer(invocation)
+        when (invocation.method.name) {
+            "downloadModel" -> true
+            "getAllModels" -> flowOf(emptyList<ModelEntity>())
+            else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+        }
     }
     private val translation = TranslationModelSelection(Mockito.mock(LlamaTranslationBridge::class.java), prefs, File("models"))
     private val slots = ModelSlotSelection(
@@ -63,5 +69,6 @@ class SetupDownloadTest {
         assertTrue(SetupDownload(models, slots, state).run())
 
         assertEquals(ModelType.entries.map(ModelManager.SLOT_DEFAULTS::getValue), downloaded())
+        assertTrue(state.value.setupDownloadsReady)
     }
 }

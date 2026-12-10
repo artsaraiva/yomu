@@ -171,7 +171,14 @@ class SetupProgressTest {
         assertEquals(early.setupKit().announcement(), late.setupKit().announcement())
         assertEquals("Reading kit, downloaded", done.setupKit().announcement())
         assertEquals("Reading kit, download failed", fresh.copy(setupStarted = true, setupError = true).setupKit().announcement())
-        assertEquals("Reading kit, download paused", fresh.copy(setupStarted = true, setupPaused = true).setupKit().announcement())
+        assertEquals("Reading kit, download paused", fresh.copy(setupStarted = true, setupPause = KitPause.DataLimit).setupKit().announcement())
+    }
+
+    @Test
+    fun `the kit asks to keep Yomu open while it downloads, not while it is paused`() {
+        assertFalse(fresh.setupKit().asksToKeepOpen)
+        assertTrue(fresh.copy(setupStarted = true).setupKit().asksToKeepOpen)
+        assertFalse(fresh.copy(setupStarted = true, setupPause = KitPause.Offline).setupKit().asksToKeepOpen)
     }
 
     @Test

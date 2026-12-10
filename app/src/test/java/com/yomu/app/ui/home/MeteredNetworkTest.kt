@@ -19,7 +19,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowNetwork
 import org.robolectric.shadows.ShadowNetworkCapabilities
 
-/** Setup's data-limit warning follows the network while the kit step is on screen (#637). */
+/** Setup's data-limit warning follows the network while the kit step is on screen (#637), offline told apart (#658). */
 @RunWith(RobolectricTestRunner::class)
 class MeteredNetworkTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
@@ -34,7 +34,7 @@ class MeteredNetworkTest {
 
     @Test
     fun `starting reports whether the network is metered now, then each change of the default network`() {
-        val reports = mutableListOf<Boolean>()
+        val reports = mutableListOf<Connection>()
         val watch = MeteredNetworkWatch(connectivity) { reports += it }
 
         watch.start()
@@ -42,18 +42,30 @@ class MeteredNetworkTest {
         callbacks.single().onCapabilitiesChanged(network, capabilities(unmetered = false))
         callbacks.single().onCapabilitiesChanged(network, capabilities(unmetered = true))
 
-        assertEquals(listOf(connectivity.isActiveNetworkMetered, true, false), reports)
+        val now = if (connectivity.isActiveNetworkMetered) Connection.Metered else Connection.Unmetered
+        assertEquals(listOf(now, Connection.Metered, Connection.Unmetered), reports)
     }
 
     @Test
-    fun `losing the default network with none to take over counts as metered, as Android has it`() {
-        val reports = mutableListOf<Boolean>()
+    fun `starting with no network reports offline`() {
+        shadowOf(connectivity).setDefaultNetworkActive(false)
+        shadowOf(connectivity).setActiveNetworkInfo(null)
+        val reports = mutableListOf<Connection>()
+
+        MeteredNetworkWatch(connectivity) { reports += it }.start()
+
+        assertEquals(listOf(Connection.Offline), reports)
+    }
+
+    @Test
+    fun `losing the default network with none to take over reports offline`() {
+        val reports = mutableListOf<Connection>()
         val watch = MeteredNetworkWatch(connectivity) { reports += it }
         watch.start()
 
         callbacks.single().onLost(ShadowNetwork.newInstance(1))
 
-        assertEquals(true, reports.last())
+        assertEquals(Connection.Offline, reports.last())
     }
 
     @Test

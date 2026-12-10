@@ -46,22 +46,26 @@ internal fun KitStep(
     onChangeTranslator: () -> Unit,
     onChooseTranslator: (String?) -> Unit,
     onPickEntry: (PickerGroup, TranslatorPickerEntry) -> Unit,
-    onMeteredNetwork: (Boolean) -> Unit,
+    onConnection: (Connection) -> Unit,
     onContinueOnMeteredData: () -> Unit
 ) {
     // Kept current while the step is up: Wi-Fi can drop or come back without the app pausing (#637).
-    WatchMeteredNetwork(onMeteredNetwork)
+    WatchMeteredNetwork(onConnection)
     val kit = state.setupKit()
     var contentsOpen by rememberSaveable { mutableStateOf(false) }
     ActiveStep(2, KIT_TITLE, KIT_CAPTION) {
         KitProgress(kit)
         when (val stage = state.kitStage()) {
             KitStage.Downloading -> Unit
-            // Not the accent: spending the data is the reader's choice, not the step's next move, and Wi-Fi resumes it anyway.
-            KitStage.Paused -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StepWarning(DATA_LIMIT_WARNING)
-                Text("Paused. It carries on by itself on Wi-Fi.", style = MaterialTheme.typography.bodyMedium)
-                PaperButton("Continue download", onContinueOnMeteredData, Modifier.fillMaxWidth())
+            is KitStage.Paused -> when (stage.pause) {
+                // Not the accent: spending the data is the reader's choice, not the step's next move, and Wi-Fi resumes it anyway.
+                KitPause.DataLimit -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    StepWarning(DATA_LIMIT_WARNING)
+                    Text("Paused. It carries on by itself on Wi-Fi.", style = MaterialTheme.typography.bodyMedium)
+                    PaperButton("Continue download", onContinueOnMeteredData, Modifier.fillMaxWidth())
+                }
+                KitPause.Offline ->
+                    Text("No connection. The download carries on by itself once one is back.", style = MaterialTheme.typography.bodyMedium)
             }
             KitStage.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 StepError("Couldn't download. Check your connection and storage.")
@@ -111,7 +115,7 @@ private fun KitProgress(kit: SetupKit) {
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(kit.progressText(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            if (kit.running) Text("Keep Yomu open", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (kit.asksToKeepOpen) Text("Keep Yomu open", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

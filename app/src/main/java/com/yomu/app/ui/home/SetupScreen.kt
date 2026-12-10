@@ -77,7 +77,7 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             SetupPhase.Active -> KitStep(
                 state, viewModel::prepareSetup, { changingTranslator = true }, viewModel::setupWith,
                 { group, entry -> viewModel.pickTranslatorEntry(group, entry)?.let(onOpenDestination) },
-                viewModel::setMeteredNetwork, viewModel::continueKitOnMeteredData
+                viewModel::setConnection, viewModel::continueKitOnMeteredData
             )
             SetupPhase.Later -> LaterStep(2, KIT_TITLE, KIT_CAPTION)
         }

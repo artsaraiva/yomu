@@ -64,6 +64,9 @@ data class SetupKit(val rows: List<SetupModelRow>, val running: Boolean, val fai
 
     val fraction: Float get() = if (totalBytes > 0) downloadedBytes.toFloat() / totalBytes else 0f
 
+    /** Only while bytes are arriving: a paused download waits on the network, not on Yomu staying open. */
+    val asksToKeepOpen: Boolean get() = running && !paused
+
     val downloaded: Boolean get() = rows.isNotEmpty() && rows.all { it.state == SetupModelState.Done }
 
     /** The chosen model setup refuses to download, or null. */
@@ -94,8 +97,8 @@ sealed interface KitStage {
     /** The download is running: nothing to do but wait, so no action. */
     data object Downloading : KitStage
 
-    /** The download is paused on a connection that may have a data limit: Continue, or wait for Wi-Fi (#658). */
-    data object Paused : KitStage
+    /** The download is paused (#658): on a data limit, Continue or wait for Wi-Fi; with no connection, wait for one. */
+    data class Paused(val pause: KitPause) : KitStage
 
     /** The download failed: Try again. */
     data object Failed : KitStage
@@ -117,14 +120,14 @@ fun HomeUiState.kitStage(): KitStage {
     val waitingOn = setupTranslatorGroup()?.takeIf { phoneTranslates && kit.downloaded }
     return when {
         setupError -> KitStage.Failed
-        setupPaused -> KitStage.Paused
+        setupPause != null -> KitStage.Paused(setupPause)
         kit.running -> KitStage.Downloading
         waitingOn != null -> KitStage.SetUpTranslator(waitingOn)
         else -> kit.tooBig?.let(KitStage::TooBig) ?: KitStage.Ready(kit.downloaded)
     }
 }
 
-fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError, setupPaused)
+fun HomeUiState.setupKit(): SetupKit = SetupKit(setupRows(), setupRunning, setupError, setupPause != null)
 
 /** True from tapping Download until every model is in, or one fails. */
 val HomeUiState.setupRunning: Boolean get() = setupStarted && !setupError && !setupDownloadsReady

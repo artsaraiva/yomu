@@ -28,7 +28,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -63,10 +62,7 @@ class HomeViewModel @Inject constructor(
     private val setupDownload = SetupDownload(modelManager, slotSelection, _uiState)
     private val kitNetwork: MeteredNetworkWatch = MeteredNetworkWatch(context.getSystemService(ConnectivityManager::class.java)) { kitDownload.networkChanged(it) }
     private val kitDownload: KitDownloadControl = KitDownloadControl(viewModelScope, _uiState, { if (it) kitNetwork.start() else kitNetwork.stop() }) {
-        if (!setupDownload.run()) return@KitDownloadControl
-        // Read here rather than awaited from the collector, so the kit shows downloaded the moment it stops running.
-        val models = modelManager.getAllModels().first()
-        _uiState.update { it.copy(models = models, setupDownloadsReady = true).withSlots() }
+        setupDownload.run().also { done -> if (done) refreshSlots() }
     }
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
@@ -118,7 +114,9 @@ class HomeViewModel @Inject constructor(
     }
 
     /** Setup's kit step reports the network's data limit while it is on screen, since it can change without a pause (#637). */
-    fun setMeteredNetwork(metered: Boolean) = kitDownload.networkChanged(metered)
+    fun setConnection(connection: Connection) = kitDownload.networkChanged(connection)
+
+    /** The kit download's data-limit pause: Continue spends this connection's data for the rest of the download (#658). */
     fun continueKitOnMeteredData() = kitDownload.continueOnMeteredData()
 
     /** Re-reads the picks, and readiness with them, which Settings changes while Home is off screen. */

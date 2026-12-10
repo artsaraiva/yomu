@@ -81,12 +81,21 @@ class KitStepDataWarningTest {
     @Test
     fun `a download paused on a metered network warns and offers to continue`() {
         var continued = false
-        show(fresh.copy(setupStarted = true, setupPaused = true, onMeteredNetwork = true)) { continued = true }
+        show(fresh.copy(setupStarted = true, setupPause = KitPause.DataLimit, onMeteredNetwork = true)) { continued = true }
 
         compose.onNodeWithText(warning).assertIsDisplayed()
         compose.onNodeWithText("Paused. It carries on by itself on Wi-Fi.").assertIsDisplayed()
         compose.onNodeWithText("Continue download").performClick()
 
         assertTrue(continued)
+    }
+
+    @Test
+    fun `a download paused with no connection waits without a data-limit warning or Continue`() {
+        show(fresh.copy(setupStarted = true, setupPause = KitPause.Offline))
+
+        compose.onNodeWithText("No connection. The download carries on by itself once one is back.").assertIsDisplayed()
+        assertEquals(0, warningCount())
+        assertEquals(0, compose.onAllNodes(hasText("Continue download")).fetchSemanticsNodes().size)
     }
 }
