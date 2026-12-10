@@ -71,6 +71,8 @@ data class HomeUiState(
     val historyLoading: Boolean = true,
     val historyError: Boolean = false,
     val clearError: Boolean = false,
+    /** Whether Recent is being cleared; it takes the error card's place, so a retry that fails again is seen and read (#656). */
+    val clearing: Boolean = false,
     val serviceError: Boolean = false
 ) {
     val readingStatus: ReadingStatus

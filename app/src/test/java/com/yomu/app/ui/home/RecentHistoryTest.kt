@@ -7,6 +7,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -67,5 +71,48 @@ class RecentHistoryTest {
 
         history(flowOf(emptyList())).clear()
         assertFalse(state.value.clearError)
+    }
+
+    @Test
+    fun `a retry that fails again shows it is clearing, then the error again`() = runTest {
+        val failing = history(flowOf(emptyList()), clearFails = true)
+        failing.clear()
+
+        val retry = launch { failing.clear() }
+        runCurrent()
+        assertTrue(state.value.clearing)
+        assertFalse(state.value.clearError)
+        // A failure comes back at once, so the busy card stays long enough to be seen and read out.
+        advanceTimeBy(RecentHistory.CLEAR_BUSY_MS - 1)
+        assertTrue(state.value.clearing)
+
+        retry.join()
+        assertFalse(state.value.clearing)
+        assertTrue(state.value.clearError)
+    }
+
+    @Test
+    fun `a retry that works shows it is clearing, then takes the error away`() = runTest {
+        history(flowOf(emptyList()), clearFails = true).clear()
+        val busy = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { state.collect { busy += it.clearing } }
+
+        history(flowOf(emptyList())).clear()
+
+        assertTrue(true in busy)
+        assertFalse(state.value.clearing)
+        assertFalse(state.value.clearError)
+    }
+
+    @Test
+    fun `a clear cancelled while it holds the busy card is not left busy`() = runTest {
+        val clearing = launch { history(flowOf(emptyList()), clearFails = true).clear() }
+        runCurrent()
+        assertTrue(state.value.clearing)
+
+        clearing.cancel()
+        clearing.join()
+
+        assertFalse(state.value.clearing)
     }
 }
