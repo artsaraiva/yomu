@@ -13,6 +13,7 @@ import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.app.ui.theme.PaperTextField
 import com.yomu.core.GlossaryEntry
 
 @Composable
@@ -77,8 +78,8 @@ private fun GlossaryEntryDialog(entry: GlossaryEntry, onSave: (String, String) -
         dismiss = listOfNotNull(onDelete?.let { DialogAction("Delete", onClick = it) }, DialogAction("Cancel", onClick = onDismiss))
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(term, { term = it }, label = { Text("Japanese") }, singleLine = true)
-            OutlinedTextField(rendering, { rendering = it }, label = { Text("Always translate as") }, singleLine = true)
+            PaperTextField(term, { term = it }, "Japanese")
+            PaperTextField(rendering, { rendering = it }, "Always translate as")
         }
     }
 }
