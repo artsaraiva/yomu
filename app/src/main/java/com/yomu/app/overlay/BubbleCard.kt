@@ -46,8 +46,8 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
         background = context.overlayControlPaper()
         setPadding(2 * margin, margin, margin, 2 * margin)
         var docksTop = atTop
-        // The part of the page the keyboard covers. Android 17 fits the window above the keyboard yet still lays its views
-        // out full height (#642), so a card docked at the bottom is lifted by it; where the views shrink with the window it is 0.
+        // The part of the page the keyboard covers. Android 17 fits the window above the keyboard yet lays its views out
+        // full height (#642), so a card docked at the bottom is lifted by it; where the views shrink with the window it is 0.
         var keyboard = 0
         fun dock(top: Boolean) = FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
