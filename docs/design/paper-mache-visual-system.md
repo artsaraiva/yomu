@@ -8,7 +8,7 @@ A reading-focused visual and interaction language for Yomu, inspired by Paper Ma
 
 The visual system governs two things and deliberately excludes a third:
 
-- **Governs — [Chrome](../../CONTEXT.md):** the Compose-rendered Home, History, and Settings screens.
+- **Governs — [Chrome](../../CONTEXT.md):** the Compose-rendered Home, Settings (with its sub-screens), and Recent screens.
 - **Governs — [Overlay controls](../../CONTEXT.md):** the floating button, reading panel and status toast drawn over live manga. The paper language applies, but legibility over arbitrary artwork is a hard constraint that outranks any cosmetic choice.
 - **Excludes — [Typeset bubble](../../CONTEXT.md):** the translated text laid into a bubble over the page. Its appearance answers only to readability against the artwork underneath (today dark ink on a light fill). The paper aesthetic never touches it, and this redesign does not change translation correctness or bubble legibility.
 
@@ -71,7 +71,7 @@ Legibility where text is dense; personality where it is cheap.
 | `display` | Home hero | display |
 | `title` | screen + section titles | display |
 | `body` | primary content | system |
-| `label` | buttons, tabs, controls | system |
+| `label` | buttons, controls | system |
 | `caption` | secondary / metadata | system |
 
 ## Surface and shape
@@ -178,9 +178,10 @@ Cheap, short, paper-physical.
 
 The real reading happens in the overlay, not the chrome, so the chrome is shallow management UI that gets out of the way.
 
-- **Bottom paper-tab navigation**, three destinations: **Home**, **History**, **Settings** — the current structure, no IA change.
-- **Home is dominated by one large "start" affordance** that gets the user into capture fast.
-- The **active tab uses the hero `accent`.**
+- **No navigation bar.** **Home** is the root and the app's one hub; **Settings** (with its sub-screens) and **Recent** open from it and return with Back, so the stack is never deeper than Home → Settings → a settings page. The graph is `ui/navigation/AppNavigation.kt`.
+- **Home is dominated by one large "start" affordance** that gets the user into capture fast. It is the screen's one primary action, so it alone takes the hero `accent`; there is no active-tab state to colour.
+- **Settings and Recent share one pinned header, `PaperScreen`** (`ui/theme/PaperScreen.kt`): Back, the title and an optional action stay in reach while the body scrolls under them. The header has no surface of its own and takes no accent.
+- Screen transitions are the quick horizontal slide in § Motion; with `reduce-motion` they are a fade.
 - Immersion / edge-to-edge behaviour of the *overlay itself* is out of scope here — it is not chrome.
 
 ## Supported screen sizes
