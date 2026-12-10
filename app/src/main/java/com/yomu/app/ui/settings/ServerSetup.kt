@@ -3,12 +3,16 @@ package com.yomu.app.ui.settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -54,6 +58,10 @@ internal fun ServerSetup(state: ProvidersUiState, viewModel: ProvidersViewModel,
 private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, onKey: (String) -> Unit, onConnect: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val error = MaterialTheme.colorScheme.error
+    val connecting = state.connection == ServerConnection.Connecting
+    val canConnect = state.address.isNotBlank() && !connecting
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
@@ -62,7 +70,8 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
                 placeholder = { Text("http://192.168.1.20:11434") },
                 supportingText = { Text("Plain http:// reaches only your own network. Anything else needs https://.") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri)
+                // A short screen with the keyboard up has room for about one field (#644): the keyboard moves on to the key.
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next)
             )
             OutlinedTextField(
                 state.apiKey, onKey, Modifier.fillMaxWidth(),
@@ -70,10 +79,18 @@ private fun ServerPanel(state: ProvidersUiState, onAddress: (String) -> Unit, on
                 supportingText = { Text("Saved and sent to this address only when you tap Connect.") },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
+                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
+                // and connects from there, as Connect would, so it stays in reach under the keyboard. The keyboard goes, so
+                // what Connect says and the server's models show.
+                keyboardActions = KeyboardActions(onGo = {
+                    if (canConnect) {
+                        keyboard?.hide()
+                        focus.clearFocus()
+                        onConnect()
+                    }
+                })
             )
-            val connecting = state.connection == ServerConnection.Connecting
-            PaperButton(if (connecting) "Connecting…" else "Connect", onConnect, enabled = state.address.isNotBlank() && !connecting)
+            PaperButton(if (connecting) "Connecting…" else "Connect", onConnect, enabled = canConnect)
             when (val connection = state.connection) {
                 ServerConnection.NotConnected ->
                     Text("Connect checks the address and lists the server's models.", style = MaterialTheme.typography.bodySmall, color = muted)
