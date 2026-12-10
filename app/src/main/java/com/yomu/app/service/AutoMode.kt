@@ -15,6 +15,11 @@ import kotlinx.coroutines.launch
  * read too: [underDrawnPage] is the frame in front without the drawn bubbles, or null while no finished page is all
  * that covers the screen, and [clearDrawnPage] takes the page off once that frame is a new page. Clearing it redraws
  * the screen, which then settles bare and is translated.
+ *
+ * Back passed through to the app leaves the old bubbles over the page before just the same with auto mode off (#651),
+ * so the check runs then too, though a bare screen is never read. Off, nothing translates what follows, so the drawn
+ * page is not cleared but set aside by [setAsideDrawnPage] while the frame under it differs, and put back once it
+ * settles on that page again: the notification shade pulled over a page covers it only for a while.
  */
 class AutoMode(
     private val scope: CoroutineScope,
@@ -22,7 +27,8 @@ class AutoMode(
     private val fingerprint: () -> PageFingerprint?,
     private val translate: () -> Unit,
     private val underDrawnPage: () -> PageFingerprint? = { null },
-    private val clearDrawnPage: () -> Unit = {}
+    private val clearDrawnPage: () -> Unit = {},
+    private val setAsideDrawnPage: (Boolean) -> Unit = {}
 ) {
     var on = false
         set(value) {
@@ -34,18 +40,25 @@ class AutoMode(
     // A tap starts its page off the main thread.
     @Volatile private var lastStarted: PageFingerprint? = null
 
-    /** Reports a frame the screen just drew; the wait for it to settle starts over. */
+    /**
+     * Reports a frame the screen just drew; the wait for it to settle starts over, unless auto mode is off and the
+     * screen is bare.
+     */
     fun onFrame() {
         pending?.cancel()
-        if (!on) return
+        if (!on && screenIsBare()) return
         pending = scope.launch {
             delay(QUIET_MS)
             if (!screenIsBare()) {
                 val under = underDrawnPage() ?: return@launch
                 // With no cell left to compare, as under a kept box that is all bubble, nothing says the page changed.
-                if (lastStarted?.let { under.comparableWith(it) && under.changedShare(it) >= NEW_PAGE_SHARE } == true) clearDrawnPage()
+                val started = lastStarted?.takeIf { under.comparableWith(it) } ?: return@launch
+                val changed = under.changedShare(started) >= NEW_PAGE_SHARE
+                // A page set aside before auto mode went on comes back over its own page all the same.
+                if (on && changed) clearDrawnPage() else setAsideDrawnPage(changed)
                 return@launch
             }
+            if (!on) return@launch
             val page = fingerprint() ?: return@launch
             if (lastStarted?.let { page.changedShare(it) < NEW_PAGE_SHARE } == true) return@launch
             started(page)
