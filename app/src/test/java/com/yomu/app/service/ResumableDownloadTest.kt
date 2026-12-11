@@ -167,10 +167,82 @@ class ResumableDownloadTest {
         assertEquals(10_000L, partial.length())
     }
 
+    @Test
+    fun `a 206 that starts somewhere else drops the partial so the next try starts clean`() = runBlocking {
+        partial.writeBytes(content.copyOf(10_000))
+        ResumableDownload.validatorOf(file).writeText("\"v1\"")
+        server.enqueue(rest(20_000))
+
+        assertFalse(download.fetch(url, file, checksum) {})
+
+        assertTrue(ResumableDownload.leftovers(file).none { it.exists() })
+    }
+
+    @Test
+    fun `a 206 with no Content-Range drops the partial`() = runBlocking {
+        partial.writeBytes(content.copyOf(10_000))
+        server.enqueue(MockResponse().setResponseCode(206).setBody(Buffer().write(content.copyOfRange(10_000, content.size))))
+
+        assertFalse(download.fetch(url, file, checksum) {})
+
+        assertTrue(ResumableDownload.leftovers(file).none { it.exists() })
+    }
+
+    @Test
+    fun `a weak ETag is never sent as If-Range`() = runBlocking {
+        server.enqueue(
+            MockResponse().setBody(Buffer().write(content)).setHeader("ETag", "W/\"v1\"")
+                .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
+        )
+        runCatching { download.fetch(url, file, checksum) {} }
+        server.enqueue(rest(partial.length().toInt()))
+
+        assertTrue(download.fetch(url, file, checksum) {})
+
+        server.takeRequest()
+        assertNull(server.takeRequest().getHeader("If-Range"))
+    }
+
+    @Test
+    fun `a validator no header can carry is dropped and the resume goes without If-Range`() = runBlocking {
+        partial.writeBytes(content.copyOf(10_000))
+        ResumableDownload.validatorOf(file).writeText("\"ünïcode\"")
+        server.enqueue(rest(10_000))
+
+        assertTrue(download.fetch(url, file, checksum) {})
+
+        val resumed = server.takeRequest()
+        assertEquals("bytes=10000-", resumed.getHeader("Range"))
+        assertNull(resumed.getHeader("If-Range"))
+    }
+
+    @Test
+    fun `a whole-file answer empties the old partial before it records the new validator`() = runBlocking {
+        partial.writeBytes(content.copyOf(10_000))
+        // A validator that can't be written stands in for a kill between the two steps.
+        File(ResumableDownload.validatorOf(file), "blocker").apply { parentFile?.mkdirs() }.writeText("")
+        server.enqueue(MockResponse().setBody(Buffer().write(content)).setHeader("ETag", "\"v2\""))
+
+        runCatching { download.fetch(url, file, checksum) {} }
+
+        assertEquals(0L, partial.length())
+    }
+
+    @Test
+    fun `a finished file drops a validator left beside it`() = runBlocking {
+        file.writeBytes(content)
+        ResumableDownload.validatorOf(file).writeText("\"v1\"")
+
+        assertTrue(download.fetch(url, file, checksum) {})
+
+        assertFalse(ResumableDownload.validatorOf(file).exists())
+    }
+
     /** The bytes of [content] from [from] on, as a 206. */
     private fun rest(from: Int) = MockResponse().setResponseCode(206)
         .setHeader("Content-Range", "bytes $from-${content.size - 1}/${content.size}")
         .setBody(Buffer().write(content.copyOfRange(from, content.size)))
 
     private fun sha256(bytes: ByteArray): String =
-        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }}
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+}

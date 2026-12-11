@@ -39,6 +39,7 @@ internal class ResumableDownload(
         withContext(Dispatchers.IO) {
             if (file.exists()) {
                 if (matches(file, checksum)) {
+                    validatorOf(file).delete()
                     onDisk(file.length())
                     return@withContext true
                 }
@@ -78,7 +79,9 @@ internal class ResumableDownload(
             val request = Request.Builder().url(url).apply {
                 if (offset > 0) {
                     header("Range", "bytes=$offset-")
-                    validator.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }?.let { header("If-Range", it) }
+                    val saved = runCatching { validator.readText() }.getOrNull()?.takeIf { it.isNotBlank() }
+                    // A validator no header can carry would fail every retry; without it the checksum still guards.
+                    if (saved != null && runCatching { header("If-Range", saved) }.isFailure) validator.delete()
                 }
             }.build()
             val call = client.newCall(request)
@@ -108,8 +111,11 @@ internal class ResumableDownload(
                     }
                     if (!append) {
                         // A whole file, either first or because If-Range no longer matched: it replaces the partial.
-                        val newValidator = validatorFrom(response)
-                        if (newValidator != null) validator.writeText(newValidator) else validator.delete()
+                        // The old validator goes and the partial empties before the new one is written, so a kill in
+                        // between never pairs old bytes with the new file's validator.
+                        validator.delete()
+                        FileOutputStream(partial).close()
+                        validatorFrom(response)?.let(validator::writeText)
                     }
                     write(response, partial, append, if (append) offset else 0L, onDisk)
                 }
@@ -137,6 +143,8 @@ internal class ResumableDownload(
                         written += bytesRead
                         onDisk(written)
                     }
+                    // On disk before the rename can make it the finished file, or a power cut could leave it short.
+                    output.fd.sync()
                 }
             }
         }
