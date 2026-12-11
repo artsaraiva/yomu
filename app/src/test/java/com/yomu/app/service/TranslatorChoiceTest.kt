@@ -10,7 +10,9 @@ import com.yomu.app.translation.ServerSettingsStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.Translator
+import com.yomu.app.translation.PageActionOutcome
 import com.yomu.app.translation.TranslatorHomeAction
+import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.translation.TranslatorSettingsRow
@@ -139,6 +141,26 @@ class TranslatorChoiceTest {
 
         offered = false
         assertEquals(TranslatorHomeAction("Later", AppDestination("settings/later")), choice.homeAction())
+    }
+
+    @Test
+    fun `the reading panel offers no page action until a translator does, then the first offered, in the picker's order`() {
+        assertNull("neither the phone nor the server offers one", choice.pageAction())
+
+        var offered = true
+        val first = TranslatorPageAction("First", caption = "Under it") { PageActionOutcome.Say("Done") }
+        val later = TranslatorPageAction("Later", caption = null) { PageActionOutcome.Open(AppDestination("settings/later")) }
+        val translators = setOf(
+            Translator.onDevice(llama),
+            Translator("first", "First", { true }, lazyOf(Mockito.mock(TranslationSlot::class.java)), pageAction = { first.takeIf { offered } }),
+            Translator("later", "Later", { true }, lazyOf(Mockito.mock(TranslationSlot::class.java)), pageAction = { later })
+        )
+        val choice = TranslatorChoice(TranslationModelSelection(llama, prefs, File("models"), translators = translators), store, slots)
+
+        assertEquals(first, choice.pageAction())
+
+        offered = false
+        assertEquals(later, choice.pageAction())
     }
 
     @Test

@@ -12,6 +12,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.doOnNextLayout
+import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.Constants
@@ -43,7 +44,10 @@ class ReadingPanel(
     private val onOpenAppRequested: () -> Unit,
     private val onStopRequested: () -> Unit,
     private val blockTouchesBelow: (onRelease: () -> Unit) -> Unit,
-    private val unblockTouchesBelow: () -> Unit
+    private val unblockTouchesBelow: () -> Unit,
+    /** The action a translator offers for the page on screen, or null for none (#670); read each time the panel opens. */
+    private val pageAction: () -> TranslatorPageAction? = { null },
+    private val onPageActionRequested: (TranslatorPageAction) -> Unit = {}
 ) {
     private var panelView: LinearLayout? = null
     private var params: WindowManager.LayoutParams? = null
@@ -179,6 +183,7 @@ class ReadingPanel(
             addView(lastPageButton("Translate again", onTranslateAgainRequested))
             addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = views.dp(8) })
         })
+        pageAction()?.let { addPageAction(it) }
         val tuning = views.column().apply {
             addView(textSizeRow())
             addView(bubblesFoundChoice.createView())
@@ -247,6 +252,14 @@ class ReadingPanel(
     /** A button of the region row; each is as tall as its neighbour, whose label may wrap. */
     private fun regionButton(label: String, action: () -> Unit): Button = views.shapedButton(label) { remove(); action() }.apply {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+    }
+
+    /** A translator's action on the page on screen (#670): it needs a page, and waits while one translates. */
+    private fun LinearLayout.addPageAction(action: TranslatorPageAction) {
+        addView(views.row(topMargin = 8).apply {
+            addView(lastPageButton(action.label) { onPageActionRequested(action) }.apply { enabledWhen[this] = { hasLastPage() && !isTranslating() } })
+        })
+        action.caption?.let { addView(views.caption(it)) }
     }
 
     private fun lastPageButton(label: String, action: () -> Unit): Button = views.shapedButton(label) { remove(); action() }.apply {

@@ -50,7 +50,9 @@ import com.yomu.app.translation.NameGlossaryStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.AppDestination
+import com.yomu.app.translation.PageActionOutcome
 import com.yomu.app.translation.ReaderAction
+import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.translation.Translator
 import com.yomu.core.Constants
 import com.yomu.core.TargetLanguage
@@ -60,6 +62,7 @@ import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.untranslatedNotice
 import com.yomu.pipeline.typesetting.TypesetBubble
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -527,7 +530,9 @@ class OverlayService : Service() {
             unblockTouchesBelow = {
                 floatingButtonOverlay.unblockTouchesBelow()
                 keptBoxMarker.offersRemove = true
-            }
+            },
+            pageAction = translatorChoice::pageAction,
+            onPageActionRequested = ::runPageAction
         ).also { readingPanel = it }
         // The app can change any of these while the service runs, so re-read them on every long-press.
         panel.updateFontSizeScale(
@@ -566,6 +571,39 @@ class OverlayService : Service() {
         {
             statusOverlay.remove()
             openApp(destination = it.destination)
+        }
+    }
+
+    /**
+     * Runs a translator's [action] on the page on screen (#670): the status line shows its label while it runs, then
+     * what it says, for [FAILURE_NOTICE_MS] since it may be a sentence, or the app opens where it points.
+     */
+    private fun runPageAction(action: TranslatorPageAction) {
+        dismissHint()
+        val record = lastPage ?: return
+        scope.launch {
+            withContext(Dispatchers.Main) { statusOverlay.showOrUpdate("${action.label}…") }
+            val outcome = try {
+                action.run(onScreenPage(record.page))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Page action failed ${e.javaClass.simpleName}")
+                PageActionOutcome.Say("Could not finish ${action.label}")
+            }
+            withContext(Dispatchers.Main) {
+                when (outcome) {
+                    is PageActionOutcome.Say -> {
+                        statusOverlay.showOrUpdate(statusLine(outcome), tapAction(outcome.action))
+                        delay(FAILURE_NOTICE_MS)
+                        statusOverlay.remove()
+                    }
+                    is PageActionOutcome.Open -> {
+                        statusOverlay.remove()
+                        openApp(destination = outcome.destination)
+                    }
+                }
+            }
         }
     }
 

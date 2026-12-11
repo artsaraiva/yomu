@@ -1,5 +1,7 @@
 package com.yomu.app.translation
 
+import com.yomu.core.TranslatablePage
+
 /**
  * A screen a translator's entry opens, named by its navigation route (#534). The translator's module brings the screen
  * itself as a `TranslatorScreen`, and the app opens it wherever the destination is named.
@@ -15,6 +17,21 @@ data class ReaderAction(val label: String, val destination: AppDestination)
 
 /** An action a translator puts on Home while it needs the reader, such as a server to set up; tapping [label] opens [destination]. */
 data class TranslatorHomeAction(val label: String, val destination: AppDestination)
+
+/**
+ * An action a translator offers on the reading panel for the page on screen (#670): a button showing [label], with
+ * [caption] under it when given. [run] gets that page's text and says what happened.
+ */
+class TranslatorPageAction(val label: String, val caption: String?, val run: suspend (TranslatablePage) -> PageActionOutcome)
+
+/** How a [TranslatorPageAction] ended. */
+sealed interface PageActionOutcome {
+    /** The status line shows [line]; tapping it does [action], as a reader message's does, when given. */
+    data class Say(val line: String, val action: ReaderAction? = null) : PageActionOutcome
+
+    /** The app opens [destination]. */
+    data class Open(val destination: AppDestination) : PageActionOutcome
+}
 
 /** A row a translator adds to Settings; [summary] is read each time Settings opens, so it can say how things stand. */
 class TranslatorSettingsRow(val title: String, val summary: () -> String, val destination: AppDestination)
