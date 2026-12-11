@@ -152,7 +152,20 @@ data class ModelProfile(
     val repackWeights: Boolean = true,
     /** Whether the deliverable writes every [TargetLanguage]; an English-only one refuses any other (#337). */
     val multilingual: Boolean = false
-)
+) {
+    /**
+     * Renders [systemMessage] for a page's [source] and [target] languages, replacing [SOURCE_PLACEHOLDER]
+     * and [TARGET_PLACEHOLDER] so changing languages never reloads weights.
+     */
+    fun systemMessageFor(source: SourceLanguage, target: TargetLanguage): String =
+        if (systemMessage.isEmpty()) ""
+        else systemMessage.replace(SOURCE_PLACEHOLDER, source.promptName).replace(TARGET_PLACEHOLDER, target.promptName)
+
+    companion object {
+        const val SOURCE_PLACEHOLDER = "{source}"
+        const val TARGET_PLACEHOLDER = "{target}"
+    }
+}
 
 /** How much of the device the loaded model may use (#79). Changing either means reloading the model. */
 data class RuntimeLimits(

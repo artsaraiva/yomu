@@ -4,6 +4,7 @@ import com.yomu.core.ERROR_ENGLISH_ONLY
 import com.yomu.core.GenerationParams
 import com.yomu.core.ModelProfile
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
@@ -589,6 +590,86 @@ class LlamaTranslationBridgeTest {
         model.delete()
     }
 
+    @Test
+    fun translatePage_koreanBatchPromptNamesKoreanAsTheSource() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("[1] Hello\n", 1L) }
+        val slot = LlamaTranslationBridge(native, profile(model, idKeyedBatch = true, multilingual = true))
+
+        slot.translatePage(page(1 to "안녕하세요", source = SourceLanguage.KOREAN))
+
+        assertEquals(
+            "Translate each Korean line to English. Keep the [id] tag before each line. " +
+                "Panels are separated by ---.\n[1] 안녕하세요\n",
+            native.prompts.single()
+        )
+        model.delete()
+    }
+
+    @Test
+    fun translatePage_koreanTranslationOnlyPromptNamesKoreanAsTheSource() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("Olá", 1L) }
+        val slot = LlamaTranslationBridge(native, profile(model, TranslationPromptMode.TRANSLATION_ONLY, multilingual = true))
+
+        slot.translatePage(page(1 to "안녕하세요", language = TargetLanguage.BRAZILIAN_PORTUGUESE, source = SourceLanguage.KOREAN))
+
+        assertEquals(
+            "Translate the target Korean comic text into natural Brazilian Portuguese. Return only the translation.\n" +
+                "No introductions, explanations, labels, or added quotes. Preserve meaning and tone.\n" +
+                "Target text (translate this only):\n안녕하세요",
+            native.prompts.single()
+        )
+        model.delete()
+    }
+
+    @Test
+    fun translatePage_hyMt2PromptStaysSourceAgnosticForKorean() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("Hello", 1L) }
+        val slot = LlamaTranslationBridge(native, profile(model, TranslationPromptMode.HY_MT2, multilingual = true))
+
+        slot.translatePage(page(1 to "안녕하세요", source = SourceLanguage.KOREAN))
+
+        assertEquals(
+            "Translate the following text into English. Note that you should only output the " +
+                "translated result without any additional explanation:\n\n안녕하세요",
+            native.prompts.single()
+        )
+        model.delete()
+    }
+
+    @Test
+    fun translatePage_parameterizesSystemMessageBySourceAndTargetLanguage() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("[1] Olá\n", 1L) }
+        val template = "You are a manga translator. You translate ${ModelProfile.SOURCE_PLACEHOLDER} into natural ${ModelProfile.TARGET_PLACEHOLDER}."
+        val batchSlot = LlamaTranslationBridge(
+            native,
+            profile(model, TranslationPromptMode.TRANSLATION_ONLY, idKeyedBatch = true, multilingual = true)
+                .copy(systemMessage = template)
+        )
+        val perLineSlot = LlamaTranslationBridge(
+            native,
+            profile(model, TranslationPromptMode.TRANSLATION_ONLY, idKeyedBatch = false, multilingual = true)
+                .copy(systemMessage = template)
+        )
+
+        batchSlot.translatePage(page(1 to "こんにちは"))
+        batchSlot.translatePage(page(1 to "안녕하세요", language = TargetLanguage.BRAZILIAN_PORTUGUESE, source = SourceLanguage.KOREAN))
+        perLineSlot.translatePage(page(1 to "안녕하세요", source = SourceLanguage.KOREAN))
+
+        assertEquals(
+            listOf(
+                "You are a manga translator. You translate Japanese into natural English.",
+                "You are a manga translator. You translate Korean into natural Brazilian Portuguese.",
+                "You are a manga translator. You translate Korean into natural English."
+            ),
+            native.systemMessages
+        )
+        model.delete()
+    }
+
     private fun profile(
         model: File,
         promptMode: TranslationPromptMode = TranslationPromptMode.MODEL_CARD,
@@ -596,6 +677,10 @@ class LlamaTranslationBridgeTest {
         multilingual: Boolean = false
     ): ModelProfile = ModelProfile(model.absolutePath, idKeyedBatch, promptMode, multilingual = multilingual)
 
-    private fun page(vararg bubbles: Pair<Int, String>, language: TargetLanguage = TargetLanguage.ENGLISH): TranslatablePage =
-        TranslatablePage(listOf(bubbles.map { (id, source) -> TranslatableBubble(id, source) }), language)
+    private fun page(
+        vararg bubbles: Pair<Int, String>,
+        language: TargetLanguage = TargetLanguage.ENGLISH,
+        source: SourceLanguage = SourceLanguage.JAPANESE
+    ): TranslatablePage =
+        TranslatablePage(listOf(bubbles.map { (id, sourceText) -> TranslatableBubble(id, sourceText) }), language, source)
 }

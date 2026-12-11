@@ -16,7 +16,7 @@ internal fun isIdKeyedLine(line: String): Boolean = ID_KEYED_LINE.matches(line)
  */
 internal fun idKeyedPagePrompt(page: TranslatablePage): String = buildString {
     appendLine(
-        "Translate each Japanese line to ${page.targetLanguage.promptName}. Keep the [id] tag before each line. " +
+        "Translate each ${page.sourceLanguage.promptName} line to ${page.targetLanguage.promptName}. Keep the [id] tag before each line. " +
             "Panels are separated by ---."
     )
     page.panels.forEachIndexed { index, panel ->
