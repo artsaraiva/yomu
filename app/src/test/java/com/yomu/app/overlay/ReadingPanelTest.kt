@@ -147,11 +147,10 @@ class ReadingPanelTest {
     fun theLanguageChipOpensTheLanguagesAndChoosingOneSwitchesToIt() {
         val content = shownContent()
         val spanish = checkNotNull(content.withText("Spanish"))
-        val languages = spanish.parent as View
-        assertEquals(View.GONE, languages.visibility)
+        assertFalse(spanish.visibleWithin(content))
 
         checkNotNull(content.withText("Japanese → English")).performClick()
-        assertEquals(View.VISIBLE, languages.visibility)
+        assertTrue(spanish.visibleWithin(content))
         spanish.performClick()
 
         assertEquals(listOf(TargetLanguage.SPANISH), chosen)
