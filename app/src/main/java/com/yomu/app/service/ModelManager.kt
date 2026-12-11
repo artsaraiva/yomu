@@ -469,16 +469,12 @@ class ModelManager internal constructor(
         onProgress: (DownloadProgress) -> Unit = {}
     ): Boolean = withContext(Dispatchers.IO) {
         val model = modelDao.getModelById(modelId) ?: return@withContext false
-        // One partial per slot: switching to another model drops what the previous one left.
-        sweepPartials(model.type, setOf(modelId))
         val additionalFiles = additionalFiles(model.id)
         val totalRequiredBytes = model.fileSize + additionalFiles.sumOf { it.size }
 
         if (!hasEnoughSpace(totalRequiredBytes)) {
             return@withContext false
         }
-
-        modelDao.updateModelStatus(modelId, ModelStatus.DOWNLOADING)
 
         val outputDir = getModelDir(model.type)
         outputDir.mkdirs()
@@ -512,7 +508,11 @@ class ModelManager internal constructor(
         onProgress: (DownloadProgress) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
         locks.computeIfAbsent(modelId) { Mutex() }.withLock {
+            // A download this one waited on may have finished the model, whose files it has just verified.
+            if (modelDao.getModelById(modelId)?.status == ModelStatus.READY) return@withContext true
             try {
+                // Only once this download holds the lock: one it waited on writes AVAILABLE when it is cancelled.
+                modelDao.updateModelStatus(modelId, ModelStatus.DOWNLOADING)
                 val totalBytes = tasks.sumOf { it.size }
                 var finished = 0L
                 for ((index, task) in tasks.withIndex()) {

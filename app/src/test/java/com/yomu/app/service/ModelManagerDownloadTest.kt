@@ -147,6 +147,46 @@ class ModelManagerDownloadTest {
     }
 
     @Test
+    fun `a download waiting on a cancelled one marks the model downloading once it runs`() = runBlocking {
+        val file = File(tmp.root, "model.onnx")
+        val tasks = listOf(ModelManager.DownloadTask(file, "https://example.com/model.onnx", "", 1_000L))
+        val firstStarted = CompletableDeferred<Unit>()
+        val secondStarted = CompletableDeferred<Unit>()
+        val first = launch(Dispatchers.IO) { manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) firstStarted.complete(Unit) } }
+        withTimeout(5_000) { firstStarted.await() }
+        val second = launch(Dispatchers.IO) {
+            manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 1_000) secondStarted.complete(Unit) }
+        }
+
+        withTimeout(5_000) { first.cancelAndJoin() }
+        withTimeout(5_000) { secondStarted.await() }
+
+        assertEquals(ModelStatus.DOWNLOADING, dao.statuses["model"])
+        withTimeout(5_000) { second.cancelAndJoin() }
+    }
+
+    @Test
+    fun `a download waiting on one that finished the model returns without checking its files again`() = runBlocking {
+        val server = MockWebServer().apply {
+            enqueue(MockResponse().setBody("weights").throttleBody(1, 100, TimeUnit.MILLISECONDS))
+            start()
+        }
+        var checks = 0
+        val counting = ModelManager(context, dao, ResumableDownload(OkHttpClient(), checksumOf = { checks++; ResumableDownload.sha256(it) }))
+        val file = File(tmp.root, "model.onnx")
+        val tasks = listOf(ModelManager.DownloadTask(file, server.url("/model.onnx").toString(), WEIGHTS_SHA256, 7L))
+        val started = CompletableDeferred<Unit>()
+        val first = async(Dispatchers.IO) { counting.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) started.complete(Unit) } }
+        withTimeout(5_000) { started.await() }
+
+        assertTrue(withTimeout(5_000) { counting.downloadTasks("model", tasks) {} })
+
+        assertTrue(withTimeout(5_000) { first.await() })
+        assertEquals(1, checks)
+        server.shutdown()
+    }
+
+    @Test
     fun `cancelling a download stalled on the network stops it without waiting for the read timeout`() = runBlocking<Unit> {
         // A lost network leaves the read blocked: one byte arrives, then nothing for longer than the test allows.
         val server = MockWebServer().apply {
@@ -199,7 +239,9 @@ class ModelManagerDownloadTest {
         val progress = mutableMapOf<String, Int>()
 
         override fun getAllModels(): Flow<List<ModelEntity>> = flowOf(emptyList())
-        override suspend fun getModelById(id: String): ModelEntity? = null
+        /** A row for each model a download has given a status, so a waiting download can see one turn READY. */
+        override suspend fun getModelById(id: String): ModelEntity? =
+            statuses[id]?.let { ModelManager.REGISTRY.first().copy(id = id, status = it) }
         override suspend fun getModelsByType(type: String): List<ModelEntity> = emptyList()
         override suspend fun getModelsByStatus(status: ModelStatus): List<ModelEntity> = emptyList()
         override suspend fun insertModel(model: ModelEntity) = Unit

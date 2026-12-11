@@ -90,15 +90,32 @@ class ModelManagerPartialsTest {
     }
 
     @Test
-    fun `downloading another model for the slot deletes the partial the previous one left`() = runTest {
-        val (previous, next) = llms
-        rows[previous.id] = previous
-        rows[next.id] = next
-        val partials = leavePartials(previous)
+    fun `starting another model for the slot and cancelling it keeps the partial the first one left`() = runTest {
+        val (paused, other) = llms
+        rows[paused.id] = paused
+        rows[other.id] = other
+        val partials = leavePartials(paused)
+        // A server that never ends the file, so the other download runs until it is cancelled, off the network.
+        val running = ModelManager(context, dao, ResumableDownload(ModelManagerDownloadTest.endlessClient()), roomFor = { true })
+        val otherPartial = ResumableDownload.partialOf(manager.modelFiles(other).single())
 
-        manager.downloadModel(next.id)
+        val download = launch(Dispatchers.IO) { running.downloadModel(other.id) }
+        while (!otherPartial.exists()) yield()
+        download.cancelAndJoin()
 
-        assertTrue(partials.none { it.exists() })
+        assertTrue(partials.all { it.exists() })
+    }
+
+    @Test
+    fun `another model refused for lack of space keeps the partial the first one left`() = runTest {
+        val (paused, other) = llms
+        rows[paused.id] = paused
+        rows[other.id] = other
+        val partials = leavePartials(paused)
+
+        manager.downloadModel(other.id)
+
+        assertTrue(partials.all { it.exists() })
     }
 
     @Test
