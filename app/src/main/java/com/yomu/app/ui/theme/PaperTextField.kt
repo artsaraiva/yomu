@@ -14,7 +14,8 @@ import androidx.compose.ui.text.input.VisualTransformation
 /**
  * Yomu's one text field: Material's outlined field with focus in ink. Material gives a focused field's label, outline
  * and cursor `primary`, the accent, which made small accent text on paper and a second accent spot on screen (#648).
- * The error colours stay Material's, which are already the theme's `error`.
+ * The unfocused outline is muted ink, not Material's `outline` (`edge`), which is under 3:1 on paper (#667); focus still
+ * stands out as full ink at twice the width. The error colours stay Material's, which are already the theme's `error`.
  */
 @Composable
 fun PaperTextField(
@@ -48,6 +49,7 @@ private fun paperTextFieldColors() = LocalYomuColors.current.let { colors ->
     val ink = Color(colors.ink)
     OutlinedTextFieldDefaults.colors(
         focusedBorderColor = ink,
+        unfocusedBorderColor = Color(colors.inkMuted),
         focusedLabelColor = ink,
         cursorColor = ink,
         selectionColors = paperSelectionColors(colors)
