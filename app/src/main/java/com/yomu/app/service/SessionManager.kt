@@ -62,9 +62,13 @@ class SessionManager @Inject constructor(
             bubbleCount = bubbleCount,
             translationTimeMs = translationTimeMs
         )
-        // Translating again re-reads the page just saved, so only that one, in this session and language, is replaced.
+        // Translating again re-reads the page just saved, so only that one, in this session and language pair, is replaced.
         val reread = historyDao.getLatestTranslation(sessionId)
-            ?.takeIf { it.targetLanguage == targetLanguage && rereads(translatedText, it.translatedText) }
+            ?.takeIf {
+                it.sourceLanguage == sourceLanguage &&
+                    it.targetLanguage == targetLanguage &&
+                    rereads(translatedText, it.translatedText)
+            }
         historyDao.replaceTranslation(reread, entity)
         sessionDao.updateSessionTimestamp(sessionId, System.currentTimeMillis())
         sessionDao.incrementBubbleCount(sessionId, bubbleCount)

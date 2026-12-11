@@ -25,7 +25,7 @@ private class ReportedBubble(
     val ocrConfidence: Float?,
     /** OCR was too unsure of the read to send it for translation (#366). */
     val skipped: Boolean,
-    /** OCR read [ocrText] but found no Japanese in it, so it was never translated or drawn. */
+    /** OCR read [ocrText] but found no characters of the source language in it, so it was never translated or drawn. */
     val ocrDropped: Boolean,
     val translation: String?,
     val answered: Boolean,
@@ -81,7 +81,7 @@ private val gson = GsonBuilder().serializeNulls().disableHtmlEscaping().setPrett
 /**
  * The files of a page report by name, in zip order: the capture, the page as JSON and the model's raw
  * reply. Every detected bubble is listed, so one OCR never read shows up as a detection with no text, one
- * read with no Japanese in it keeps its text, marked dropped, and one it was unsure of shows its read as skipped.
+ * read with no characters of the source language in it keeps its text, marked dropped, and one it was unsure of shows its read as skipped.
  * A recalled page is described by the translation it recalled. The reader's [boxes] are listed in the order drawn,
  * and each bubble found in one names it; the capture is always the full frame, so every box and bubble shares its space.
  * The reply of each box joined to the page follows the page's own under a `--- box N ---` line (#579).

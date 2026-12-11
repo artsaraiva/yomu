@@ -6,6 +6,7 @@ import com.google.gson.JsonParser
 import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
@@ -134,7 +135,17 @@ class PageReportTest {
         assertEquals(2048, recorded.getAsJsonObject("runtime")["contextTokens"].asInt)
         assertEquals(0.25f, recorded["detectionThreshold"].asFloat)
         assertEquals(1.2f, recorded["fontScale"].asFloat)
+        assertEquals("JAPANESE", recorded["sourceLanguage"].asString)
         assertEquals("SPANISH", recorded["targetLanguage"].asString)
+    }
+
+    @Test
+    fun `a page records the source language it was read from`() {
+        val recorded = json(
+            pageReportFiles(capture, twoBubblePage, settings.copy(sourceLanguage = SourceLanguage.KOREAN), false, origin)
+        ).getAsJsonObject("settings")
+
+        assertEquals("KOREAN", recorded["sourceLanguage"].asString)
     }
 
     @Test
@@ -165,7 +176,7 @@ class PageReportTest {
         assertEquals(
             setOf(
                 "translator", "serverModel", "translationModel", "detectionModel", "ocrModel", "generation", "runtime",
-                "detectionThreshold", "fontScale", "targetLanguage", "glossary"
+                "detectionThreshold", "fontScale", "sourceLanguage", "targetLanguage", "glossary"
             ),
             recorded.keySet()
         )

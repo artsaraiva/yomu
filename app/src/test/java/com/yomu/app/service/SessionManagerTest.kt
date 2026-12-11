@@ -118,6 +118,24 @@ class SessionManagerTest {
     }
 
     @Test
+    fun `a Korean page stores its source language code and rereads replace it`() = runTest {
+        finishPage("[0] 안녕 → Hi", bubbles = 1, source = "ko")
+        assertEquals("ko", recent.rows.single().sourceLanguage)
+
+        finishPage("[0] 안녕 → Hello", bubbles = 1, source = "ko")
+        assertEquals(listOf("[0] 안녕 → Hello"), recent.rows.map { it.translatedText })
+        assertEquals(listOf("ko"), recent.rows.map { it.sourceLanguage })
+    }
+
+    @Test
+    fun `the same text read under another source language is kept beside the first`() = runTest {
+        finishPage("[0] ?! → Huh?", bubbles = 1, source = "ja")
+        finishPage("[0] ?! → What?", bubbles = 1, source = "ko")
+
+        assertEquals(listOf("ja", "ko"), recent.rows.map { it.sourceLanguage })
+    }
+
+    @Test
     fun `an interjection read again after another page keeps its first page`() = runTest {
         finishPage("[0] えっ!? → Huh!?", bubbles = 1)
         finishPage("[0] こんにちは → Hello", bubbles = 1)
@@ -137,11 +155,16 @@ class SessionManagerTest {
         assertEquals(saved, recent.rows)
     }
 
-    private suspend fun finishPage(text: String, bubbles: Int, language: String = "en") = manager.savePage(
+    private suspend fun finishPage(
+        text: String,
+        bubbles: Int,
+        language: String = "en",
+        source: String = "ja"
+    ) = manager.savePage(
         sourceApp = "manual",
         sourceImagePath = "",
         translatedText = text,
-        sourceLanguage = "ja",
+        sourceLanguage = source,
         targetLanguage = language,
         bubbleCount = bubbles,
         translationTimeMs = 900

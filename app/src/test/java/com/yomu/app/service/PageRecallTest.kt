@@ -5,6 +5,7 @@ import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
@@ -151,12 +152,25 @@ class PageRecallTest {
             settings.copy(runtime = RuntimeLimits(threads = 4, contextTokens = 4096)),
             settings.copy(detectionThreshold = 0.3f),
             settings.copy(fontScale = 1.2f),
+            settings.copy(sourceLanguage = SourceLanguage.KOREAN),
             settings.copy(targetLanguage = TargetLanguage.BRAZILIAN_PORTUGUESE),
             settings.copy(glossary = listOf(GlossaryEntry("ルフィ", "Luffy")))
         )
 
         for (setting in changed) assertNull("$setting", recall.recall(fingerprint(page(0)), setting))
         assertEquals(result("page 0"), recall.recall(fingerprint(page(0)), settings))
+    }
+
+    @Test
+    fun `a page read under one source language is not recalled under another`() {
+        val recall = PageRecall()
+        val korean = settings.copy(sourceLanguage = SourceLanguage.KOREAN)
+        recall.remember(fingerprint(page(0)), settings, result("japanese page"))
+        recall.remember(fingerprint(page(1)), korean, result("korean page"))
+
+        assertNull("japanese page, now korean", recall.recall(fingerprint(page(0)), korean))
+        assertNull("korean page, now japanese", recall.recall(fingerprint(page(1)), settings))
+        assertEquals(result("korean page"), recall.recall(fingerprint(page(1)), korean))
     }
 
     @Test

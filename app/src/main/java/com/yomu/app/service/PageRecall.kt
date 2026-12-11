@@ -4,6 +4,7 @@ import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.pipeline.PipelineResult
@@ -25,6 +26,7 @@ data class PageSettings(
     val runtime: RuntimeLimits,
     val detectionThreshold: Float,
     val fontScale: Float,
+    val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     val targetLanguage: TargetLanguage,
     val glossary: List<GlossaryEntry>
 )
