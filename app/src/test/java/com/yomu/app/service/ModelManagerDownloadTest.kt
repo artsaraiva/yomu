@@ -6,6 +6,7 @@ import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.Flow
@@ -123,19 +124,26 @@ class ModelManagerDownloadTest {
     }
 
     @Test
-    fun `a second download of a model already downloading is refused and leaves the first one running`() = runBlocking {
+    fun `a second download of a model already downloading waits for it and then finds the file finished`() = runBlocking {
+        // Seven bytes, one every 100 ms: the first download is still running when the second one asks.
+        val server = MockWebServer().apply {
+            enqueue(MockResponse().setBody("weights").throttleBody(1, 100, TimeUnit.MILLISECONDS))
+            start()
+        }
+        val resumable = ModelManager(context, dao, ResumableDownload(OkHttpClient()))
         val file = File(tmp.root, "model.onnx")
-        val tasks = listOf(ModelManager.DownloadTask(file, "https://example.com/model.onnx", "", 1_000L))
+        val tasks = listOf(ModelManager.DownloadTask(file, server.url("/model.onnx").toString(), WEIGHTS_SHA256, 7L))
         val started = CompletableDeferred<Unit>()
-        val first = launch(Dispatchers.IO) { manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) started.complete(Unit) } }
+        val first = async(Dispatchers.IO) { resumable.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) started.complete(Unit) } }
         withTimeout(5_000) { started.await() }
 
-        assertFalse(manager.downloadTasks("model", tasks) {})
-        // The refused call must not release the guard the running download holds.
-        assertFalse(manager.downloadTasks("model", tasks) {})
+        val second = withTimeout(5_000) { resumable.downloadTasks("model", tasks) {} }
 
-        assertTrue(first.isActive)
-        withTimeout(5_000) { first.cancelAndJoin() }
+        assertTrue(withTimeout(5_000) { first.await() })
+        assertTrue(second)
+        assertEquals(1, server.requestCount)
+        assertEquals("weights", file.readText())
+        server.shutdown()
     }
 
     @Test

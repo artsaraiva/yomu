@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import java.io.File
@@ -35,8 +37,11 @@ class ModelManager internal constructor(
     constructor(@ApplicationContext context: Context, modelDao: ModelDao, okHttpClient: OkHttpClient) :
         this(context, modelDao, ResumableDownload(okHttpClient, log = { Log.i(TAG, it) }))
 
-    /** Models downloading now, whose partial files a download for another model in the slot must leave alone. */
-    private val active = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * One lock per model: two writers on one partial file would splice it, so a second download of a model waits for
+     * the first and then carries on from what it left. A held lock also tells a sweep the model is downloading.
+     */
+    private val locks = ConcurrentHashMap<String, Mutex>()
 
     data class DownloadProgress(
         val modelId: String,
@@ -387,10 +392,10 @@ class ModelManager internal constructor(
     }
 
     /**
-     * Brings the rows in line with [REGISTRY]. With [keep], it also deletes the partial downloads of each slot's models
-     * that [keep] leaves out (#664).
+     * Brings the rows in line with [REGISTRY]. A model's partial downloads go with its row, or with its old pin; a
+     * curated model's survive, since a failure or a restart leaves them for the next try to resume (#664).
      */
-    suspend fun refreshModelList(keep: (suspend (ModelType) -> Set<String>)? = null) = withContext(Dispatchers.IO) {
+    suspend fun refreshModelList() = withContext(Dispatchers.IO) {
         val registryIds = REGISTRY.map { it.id }.toSet()
         for (stale in modelDao.getAllModels().first().filterNot { it.id in registryIds }) {
             deleteFiles(withLeftovers(modelFiles(stale)) + RETIRED_FILES[stale.id].orEmpty().map { File(getModelDir(stale.type), it) })
@@ -429,16 +434,15 @@ class ModelManager internal constructor(
                 )
             }
         }
-        if (keep != null) for (type in ModelType.entries) sweepPartials(type, keep(type))
     }
 
     /**
      * Deletes the partial downloads of [type]'s models outside [keep], except one downloading now. A download still
-     * unwinding from a cancel is spared only this once: the next sweep finds it gone from [active].
+     * unwinding from a cancel is spared only by the sweep that finds it running.
      */
     suspend fun sweepPartials(type: ModelType, keep: Set<String>) = withContext(Dispatchers.IO) {
         for (model in modelDao.getModelsByType(type.name)) {
-            if (model.id !in keep && model.id !in active) deleteFiles(modelFiles(model).flatMap(ResumableDownload::leftovers))
+            if (model.id !in keep && locks[model.id]?.isLocked != true) deleteFiles(modelFiles(model).flatMap(ResumableDownload::leftovers))
         }
     }
     private fun getModelDir(type: ModelType): File = when (type) {
@@ -507,41 +511,39 @@ class ModelManager internal constructor(
         tasks: List<DownloadTask>,
         onProgress: (DownloadProgress) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        // Two writers on one partial file would splice it; the second download is refused instead.
-        if (!active.add(modelId)) return@withContext false
-        try {
-            val totalBytes = tasks.sumOf { it.size }
-            var finished = 0L
-            for ((index, task) in tasks.withIndex()) {
-                // Files further on may already hold bytes too; counting them keeps the bar from dipping on a resume.
-                val later = tasks.drop(index + 1).sumOf { ResumableDownload.bytesOnDisk(it.file) }
-                val success = download.fetch(task.url, task.file, task.checksum) { onDisk ->
-                    if (totalBytes > 0) {
-                        val bytes = finished + onDisk + later
-                        val progress = ((bytes * 100) / totalBytes).toInt()
-                        modelDao.updateDownloadProgress(modelId, progress)
-                        onProgress(DownloadProgress(modelId, bytes, totalBytes, progress))
+        locks.computeIfAbsent(modelId) { Mutex() }.withLock {
+            try {
+                val totalBytes = tasks.sumOf { it.size }
+                var finished = 0L
+                for ((index, task) in tasks.withIndex()) {
+                    // Files further on may already hold bytes too; counting them keeps the bar from dipping on a resume.
+                    val later = tasks.drop(index + 1).sumOf { ResumableDownload.bytesOnDisk(it.file) }
+                    val success = download.fetch(task.url, task.file, task.checksum) { onDisk ->
+                        if (totalBytes > 0) {
+                            val bytes = finished + onDisk + later
+                            val progress = ((bytes * 100) / totalBytes).toInt()
+                            modelDao.updateDownloadProgress(modelId, progress)
+                            onProgress(DownloadProgress(modelId, bytes, totalBytes, progress))
+                        }
                     }
+                    if (!success) {
+                        modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
+                        return@withContext false
+                    }
+                    finished += task.size
                 }
-                if (!success) {
-                    modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
-                    return@withContext false
+                modelDao.updateModelStatus(modelId, ModelStatus.READY)
+                true
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    modelDao.updateModelStatus(modelId, ModelStatus.AVAILABLE)
+                    modelDao.updateDownloadProgress(modelId, 0)
                 }
-                finished += task.size
+                throw e
+            } catch (e: Exception) {
+                modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
+                false
             }
-            modelDao.updateModelStatus(modelId, ModelStatus.READY)
-            true
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                modelDao.updateModelStatus(modelId, ModelStatus.AVAILABLE)
-                modelDao.updateDownloadProgress(modelId, 0)
-            }
-            throw e
-        } catch (e: Exception) {
-            modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
-            false
-        } finally {
-            active -= modelId
         }
     }
 

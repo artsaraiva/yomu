@@ -61,11 +61,17 @@ internal class ResumableDownload(
     private fun finish(file: File, checksum: String): Boolean {
         val partial = partialOf(file)
         // No cancellation check between the checksum and the rename: a verified file is kept whatever comes after it.
-        if (!partial.exists() || !matches(partial, checksum) || !partial.renameTo(file)) {
+        if (!partial.exists() || !matches(partial, checksum) || !synced(partial) || !partial.renameTo(file)) {
             leftovers(file).forEach(File::delete)
             return false
         }
         validatorOf(file).delete()
+        return true
+    }
+
+    /** Flushes [partial] to disk before a rename makes it the finished file, or a power cut could leave it short. */
+    private fun synced(partial: File): Boolean {
+        FileOutputStream(partial, true).use { it.fd.sync() }
         return true
     }
 
@@ -143,8 +149,6 @@ internal class ResumableDownload(
                         written += bytesRead
                         onDisk(written)
                     }
-                    // On disk before the rename can make it the finished file, or a power cut could leave it short.
-                    output.fd.sync()
                 }
             }
         }

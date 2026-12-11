@@ -61,6 +61,18 @@ class ModelManagerPartialsTest {
     }
     private val llms = ModelManager.REGISTRY.filter { it.type == ModelType.LLM }
 
+    private val prefs = MapSharedPreferences()
+
+    /** A slot selection over [models], on this test's preferences, as a fresh app process builds it. */
+    private fun newSlots(models: ModelManager): ModelSlotSelection {
+        val translation = TranslationModelSelection(mock(LlamaTranslationBridge::class.java), prefs, File(tmp.root, "llm"))
+        val pipeline = TranslationPipeline(
+            mock(BubbleDetector::class.java), mock(OcrEngine::class.java), ContextAssembler(),
+            TranslationEngine(translation::current, translation::close), mock(Typesetter::class.java)
+        )
+        return ModelSlotSelection(translation, ReadingModelSelection(prefs), pipeline, models, TargetLanguageStore(prefs))
+    }
+
     /** The partial and validator of each of [model]'s files, written as a paused download leaves them. */
     private fun leavePartials(model: ModelEntity): List<File> = manager.modelFiles(model)
         .flatMap(ResumableDownload::leftovers)
@@ -129,40 +141,36 @@ class ModelManagerPartialsTest {
         rows[bigModel.id] = bigModel
         rows[downloaded.id] = downloaded.copy(status = ModelStatus.READY)
         val partials = leavePartials(bigModel)
-        val prefs = MapSharedPreferences()
-        val translation = TranslationModelSelection(mock(LlamaTranslationBridge::class.java), prefs, tmp.newFolder())
-        val pipeline = TranslationPipeline(
-            mock(BubbleDetector::class.java), mock(OcrEngine::class.java), ContextAssembler(),
-            TranslationEngine(translation::current, translation::close), mock(Typesetter::class.java)
-        )
-        val slots = ModelSlotSelection(translation, ReadingModelSelection(prefs), pipeline, manager, TargetLanguageStore(prefs))
 
-        slots.pick(ModelType.LLM, downloaded.id, ModelStatus.READY, 64L shl 30)
+        newSlots(manager).pick(ModelType.LLM, downloaded.id, ModelStatus.READY, 64L shl 30)
 
         assertTrue(partials.none { it.exists() })
     }
 
     @Test
-    fun `refresh deletes the partials of the slot's models it is not told to keep`() = runTest {
-        val (kept, dropped) = llms
-        rows[kept.id] = kept
-        rows[dropped.id] = dropped
-        val keptPartials = leavePartials(kept)
-        val droppedPartials = leavePartials(dropped)
+    fun `a failed download's partial survives the next refresh`() = runTest {
+        val picked = llms.first { it.id != LlmModelCatalog.DEFAULT.id }
+        rows[picked.id] = picked
+        val partials = leavePartials(picked)
+        val slots = newSlots(manager)
+        slots.pick(ModelType.LLM, picked.id, ModelStatus.AVAILABLE, 64L shl 30)
 
-        manager.refreshModelList { type -> if (type == ModelType.LLM) setOf(kept.id) else emptySet() }
+        // No room fails the download, which drops the pick waiting on it.
+        slots.download(picked.id)
+        manager.refreshModelList()
 
-        assertTrue(keptPartials.all { it.exists() })
-        assertTrue(droppedPartials.none { it.exists() })
+        assertTrue(partials.all { it.exists() })
     }
 
     @Test
-    fun `refresh without a keep list deletes no partials of current models`() = runTest {
-        val model = llms.first()
-        rows[model.id] = model
-        val partials = leavePartials(model)
+    fun `a restart keeps a partial through the refresh`() = runTest {
+        val picked = llms.first { it.id != LlmModelCatalog.DEFAULT.id }
+        rows[picked.id] = picked
+        val partials = leavePartials(picked)
+        val restarted = ModelManager(context, dao, ResumableDownload(OkHttpClient()), roomFor = { false })
 
-        manager.refreshModelList()
+        newSlots(restarted)
+        restarted.refreshModelList()
 
         assertTrue(partials.all { it.exists() })
     }

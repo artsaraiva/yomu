@@ -75,7 +75,7 @@ class SettingsViewModel @Inject constructor(
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
 
         viewModelScope.launch {
-            slotSelection.refreshModels()
+            modelManager.refreshModelList()
         }
 
         viewModelScope.launch {
