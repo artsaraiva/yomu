@@ -57,7 +57,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
     SettingsPage("Settings", onBack = onBack) {
         SettingsGroup("Reading") {
-            SettingsEntry("Language", languageLabel(state.targetLanguage), onClick = { languageOpen = true })
+            SettingsEntry("Language", languageLabel(state.sourceLanguage, state.targetLanguage), onClick = { languageOpen = true })
             GroupDivider()
             TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
             GroupDivider()
@@ -85,10 +85,22 @@ fun SettingsScreen(
         }
     }
     if (languageOpen) {
-        LanguageSheet(state.targetLanguage, state::languageUnavailable, viewModel::setTargetLanguage) { languageOpen = false }
+        LanguageSheet(
+            source = state.sourceLanguage,
+            target = state.targetLanguage,
+            sourceUnavailable = state::sourceLanguageUnavailable,
+            targetUnavailable = state::languageUnavailable,
+            onChooseSource = viewModel::setSourceLanguage,
+            onChooseTarget = viewModel::setTargetLanguage,
+            onDismiss = { languageOpen = false },
+            offerOpen = state.languageOffer != null || state.sourceLanguageOffer != null
+        )
     }
     state.languageOffer?.let {
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
+    }
+    state.sourceLanguageOffer?.let {
+        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer)
     }
     if (aboutOpen) AboutSheet { aboutOpen = false }
 }

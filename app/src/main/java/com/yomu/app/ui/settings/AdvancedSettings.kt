@@ -34,7 +34,7 @@ fun AdvancedSettings(viewModel: SettingsViewModel, onBack: () -> Unit) {
                 }
                 Divider(Modifier.padding(horizontal = 16.dp))
                 section(AdvancedSection.TextReading, null) {
-                    ModelSlot(state, viewModel, ModelType.OCR, "Reading model", "Reads the Japanese inside each bubble.")
+                    ModelSlot(state, viewModel, ModelType.OCR, "Reading model", "Reads the text inside each bubble.")
                 }
                 Divider(Modifier.padding(horizontal = 16.dp))
                 section(AdvancedSection.Generation, viewModel::resetGeneration) {

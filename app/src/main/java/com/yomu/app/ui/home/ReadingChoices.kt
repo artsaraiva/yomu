@@ -26,6 +26,7 @@ import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSheetRow
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.SectionLabel
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
 
@@ -43,6 +44,7 @@ internal fun ReadingChoices(
     onPickTranslationModel: (String) -> Unit,
     onPickTranslatorEntry: (PickerGroup, TranslatorPickerEntry) -> Unit,
     onOpenSettings: (SettingsSection) -> Unit,
+    onChooseSourceLanguage: (SourceLanguage) -> Unit,
     onChooseLanguage: (TargetLanguage) -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf<Choice?>(null) }
@@ -50,13 +52,22 @@ internal fun ReadingChoices(
     val close = { open = null }
     PaperSurface(Modifier.fillMaxWidth()) {
         Column {
-            ChoiceRow(Globe, "Language", languageLabel(state.targetLanguage)) { open = Choice.Language }
+            ChoiceRow(Globe, "Language", languageLabel(state.sourceLanguage, state.targetLanguage)) { open = Choice.Language }
             Divider(Modifier.padding(horizontal = 16.dp))
             ChoiceRow(PhoneOutline, "Translator", state.translatorRowLabel()) { open = Choice.Translator }
         }
     }
     when (open) {
-        Choice.Language -> LanguageSheet(state.targetLanguage, state::languageUnavailable, onChooseLanguage, close)
+        Choice.Language -> LanguageSheet(
+            source = state.sourceLanguage,
+            target = state.targetLanguage,
+            sourceUnavailable = state::sourceLanguageUnavailable,
+            targetUnavailable = state::languageUnavailable,
+            onChooseSource = onChooseSourceLanguage,
+            onChooseTarget = onChooseLanguage,
+            onDismiss = close,
+            offerOpen = state.languageOffer != null || state.sourceLanguageOffer != null
+        )
         Choice.Translator -> PaperSheet("Translator", close) {
             TranslatorRows(
                 state,

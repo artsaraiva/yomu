@@ -66,6 +66,7 @@ fun HomeScreen(
                 viewModel::pickTranslationModel,
                 { group, entry -> viewModel.pickTranslatorEntry(group, entry)?.let(onOpenDestination) },
                 onOpenSection,
+                viewModel::chooseSourceLanguage,
                 viewModel::chooseLanguage
             )
         }

@@ -35,6 +35,7 @@ import com.yomu.app.ui.settings.LanguageOfferDialog
 import com.yomu.app.ui.settings.NameGlossarySettings
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SettingsViewModel
+import com.yomu.app.ui.settings.SourceLanguageOfferDialog
 import com.yomu.app.ui.settings.TranslatorSettings
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
@@ -71,6 +72,9 @@ fun AppNavigation(
     }
     state.languageOffer?.let {
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
+    }
+    state.sourceLanguageOffer?.let {
+        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer)
     }
     // Held here, above setup and Home, so the crash question setup's Start reading asks outlives setup closing (#594).
     val startReading = rememberStartReading(state.crashOffer, viewModel::answerCrashOffer, onRequestScreenCapture)
