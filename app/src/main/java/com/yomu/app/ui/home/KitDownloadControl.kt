@@ -23,7 +23,7 @@ enum class KitPause {
  * watching when a download starts and to stop once it ends, so a paused download still hears a connection come back
  * while Yomu is behind another app.
  *
- * A resume starts the model it stopped in over, since model downloads don't pick up a partial file.
+ * A resume carries on from the partial file the model it stopped in left behind (#664).
  */
 internal class KitDownloadControl(
     private val scope: CoroutineScope,
@@ -85,7 +85,7 @@ internal class KitDownloadControl(
         state.update { it.copy(setupPause = null) }
         val previous = job
         job = scope.launch {
-            // A cancelled model download deletes its partial files, which must not race the one starting over.
+            // The cancelled download must let go of its partial file before the resume writes to it.
             previous?.join()
             val done = download()
             val pause = pauseFor(connection)

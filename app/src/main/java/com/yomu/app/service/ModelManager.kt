@@ -3,6 +3,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.StatFs
+import android.util.Log
 import com.yomu.app.db.ModelDao
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
@@ -11,30 +12,37 @@ import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.core.Constants
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
-class ModelManager @Inject constructor(
-    @ApplicationContext private val context: Context,
+class ModelManager internal constructor(
+    private val context: Context,
     private val modelDao: ModelDao,
-    private val okHttpClient: OkHttpClient
+    private val download: ResumableDownload,
+    /** Whether a download of this many bytes fits; null asks the filesystem. */
+    private val roomFor: ((Long) -> Boolean)? = null
 ) {
+    @Inject
+    constructor(@ApplicationContext context: Context, modelDao: ModelDao, okHttpClient: OkHttpClient) :
+        this(context, modelDao, ResumableDownload(okHttpClient, log = { Log.i(TAG, it) }))
+
+    /**
+     * One lock per model: two writers on one partial file would splice it, so a second download of a model waits for
+     * the first and then carries on from what it left. A held lock also tells a sweep the model is downloading.
+     */
+    private val locks = ConcurrentHashMap<String, Mutex>()
+
     data class DownloadProgress(
         val modelId: String,
         val bytesDownloaded: Long,
@@ -63,6 +71,8 @@ class ModelManager @Inject constructor(
     suspend fun getModelsByType(type: ModelType): List<ModelEntity> = modelDao.getModelsByType(type.name)
 
     companion object {
+        private const val TAG = "ModelManager"
+
         // Yomu's own export of Hayai's smallest ONNX set, at its pinned revision; all four files come from it (#519).
         private const val HAYAI_FILES_URL =
             "https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc"
@@ -106,7 +116,7 @@ class ModelManager @Inject constructor(
                 isRequired = false
             ),
             // URL, exact size, and SHA-256 are the pinned Q4_K_M revisions (checksum is the HuggingFace
-            // LFS oid, which is the sha256 of the file content — the same digest computeChecksum verifies).
+            // LFS oid, which is the sha256 of the file content — the same digest ResumableDownload verifies).
             ModelEntity(
                 id = Constants.CAT_TRANSLATION_14B_MODEL_ID,
                 name = "CAT-Translate 1.4B (Q4_K_M)",
@@ -381,10 +391,14 @@ class ModelManager @Inject constructor(
         )
     }
 
+    /**
+     * Brings the rows in line with [REGISTRY]. A model's partial downloads go with its row, or with its old pin; a
+     * curated model's survive, since a failure or a restart leaves them for the next try to resume (#664).
+     */
     suspend fun refreshModelList() = withContext(Dispatchers.IO) {
         val registryIds = REGISTRY.map { it.id }.toSet()
         for (stale in modelDao.getAllModels().first().filterNot { it.id in registryIds }) {
-            deleteFiles(modelFiles(stale) + RETIRED_FILES[stale.id].orEmpty().map { File(getModelDir(stale.type), it) })
+            deleteFiles(withLeftovers(modelFiles(stale)) + RETIRED_FILES[stale.id].orEmpty().map { File(getModelDir(stale.type), it) })
             modelDao.deleteModel(stale)
         }
         for (model in REGISTRY) {
@@ -399,9 +413,10 @@ class ModelManager @Inject constructor(
                     modelFiles(model).any { !it.exists() }
                 // A model's files share one pinned revision, so a new pin changes the main file's URL.
                 // The files on disk are the old pin's and must not be mixed with the new ones (#393).
-                val repinned = existing.status == ModelStatus.READY &&
-                    (existing.downloadUrl != model.downloadUrl || existing.checksum != model.checksum)
-                if (repinned) deleteFiles(modelFiles(model))
+                val newPin = existing.downloadUrl != model.downloadUrl || existing.checksum != model.checksum
+                val repinned = existing.status == ModelStatus.READY && newPin
+                // A partial file of the old pin can't be resumed into the new one, whatever the row's status.
+                if (newPin) deleteFiles(withLeftovers(modelFiles(model)))
                 val outdated = lostItsFiles || repinned
                 modelDao.insertModel(
                     existing.copy(
@@ -420,6 +435,16 @@ class ModelManager @Inject constructor(
             }
         }
     }
+
+    /**
+     * Deletes the partial downloads of [type]'s models outside [keep], except one downloading now. A download still
+     * unwinding from a cancel is spared only by the sweep that finds it running.
+     */
+    suspend fun sweepPartials(type: ModelType, keep: Set<String>) = withContext(Dispatchers.IO) {
+        for (model in modelDao.getModelsByType(type.name)) {
+            if (model.id !in keep && locks[model.id]?.isLocked != true) deleteFiles(modelFiles(model).flatMap(ResumableDownload::leftovers))
+        }
+    }
     private fun getModelDir(type: ModelType): File = when (type) {
         ModelType.DETECTION, ModelType.OCR -> File(context.filesDir, "${Constants.MODELS_DIR}/${Constants.VISION_MODELS_DIR}")
         ModelType.LLM -> File(context.filesDir, "${Constants.MODELS_DIR}/${Constants.LLM_MODELS_DIR}")
@@ -433,6 +458,7 @@ class ModelManager @Inject constructor(
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
     private fun hasEnoughSpace(requiredBytes: Long): Boolean {
+        roomFor?.let { return it(requiredBytes) }
         val dir = File(context.filesDir, Constants.MODELS_DIR)
         dir.mkdirs()
         val stat = StatFs(dir.absolutePath)
@@ -449,8 +475,6 @@ class ModelManager @Inject constructor(
         if (!hasEnoughSpace(totalRequiredBytes)) {
             return@withContext false
         }
-
-        modelDao.updateModelStatus(modelId, ModelStatus.DOWNLOADING)
 
         val outputDir = getModelDir(model.type)
         outputDir.mkdirs()
@@ -474,120 +498,62 @@ class ModelManager @Inject constructor(
         downloadTasks(modelId, tasks, onProgress)
     }
 
+    /**
+     * Downloads [tasks] in turn, each resumed from what an earlier try left (#664), and reports progress over all of them
+     * from the bytes already on disk. A cancel keeps every file, partial or verified, for the next try.
+     */
     internal suspend fun downloadTasks(
         modelId: String,
         tasks: List<DownloadTask>,
         onProgress: (DownloadProgress) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val totalBytes = tasks.sumOf { it.size }
-            var bytesDownloaded = 0L
-
-            for (task in tasks) {
-                val success = downloadFile(task.url, task.file) { bytesRead ->
-                    bytesDownloaded += bytesRead
-                    if (totalBytes > 0) {
-                        val progress = ((bytesDownloaded * 100) / totalBytes).toInt()
-                        modelDao.updateDownloadProgress(modelId, progress)
-                        onProgress(
-                            DownloadProgress(
-                                modelId = modelId,
-                                bytesDownloaded = bytesDownloaded,
-                                totalBytes = totalBytes,
-                                percentage = progress
-                            )
-                        )
+        locks.computeIfAbsent(modelId) { Mutex() }.withLock {
+            // A download this one waited on may have finished the model, whose files it has just verified.
+            if (modelDao.getModelById(modelId)?.status == ModelStatus.READY) return@withContext true
+            try {
+                // Only once this download holds the lock: one it waited on writes AVAILABLE when it is cancelled.
+                modelDao.updateModelStatus(modelId, ModelStatus.DOWNLOADING)
+                val totalBytes = tasks.sumOf { it.size }
+                var finished = 0L
+                for ((index, task) in tasks.withIndex()) {
+                    // Files further on may already hold bytes too; counting them keeps the bar from dipping on a resume.
+                    val later = tasks.drop(index + 1).sumOf { ResumableDownload.bytesOnDisk(it.file) }
+                    val success = download.fetch(task.url, task.file, task.checksum) { onDisk ->
+                        if (totalBytes > 0) {
+                            val bytes = finished + onDisk + later
+                            val progress = ((bytes * 100) / totalBytes).toInt()
+                            modelDao.updateDownloadProgress(modelId, progress)
+                            onProgress(DownloadProgress(modelId, bytes, totalBytes, progress))
+                        }
                     }
-                }
-
-                if (!success) {
-                    deleteFiles(tasks.map { it.file })
-                    modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
-                    return@withContext false
-                }
-
-                if (task.checksum.isNotEmpty()) {
-                    val fileChecksum = computeChecksum(task.file)
-                    if (fileChecksum != task.checksum) {
-                        deleteFiles(tasks.map { it.file })
+                    if (!success) {
                         modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
                         return@withContext false
                     }
+                    finished += task.size
                 }
-            }
-
-            modelDao.updateModelStatus(modelId, ModelStatus.READY)
-            true
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) {
-                deleteFiles(tasks.map { it.file })
-                modelDao.updateModelStatus(modelId, ModelStatus.AVAILABLE)
-                modelDao.updateDownloadProgress(modelId, 0)
-            }
-            throw e
-        } catch (e: Exception) {
-            modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
-            false
-        }
-    }
-
-    private suspend fun downloadFile(
-        url: String,
-        outputFile: File,
-        onBytesRead: suspend (Long) -> Unit
-    ): Boolean = withContext(Dispatchers.IO) {
-        val request = Request.Builder()
-            .url(url)
-            .build()
-
-        val call = okHttpClient.newCall(request)
-        // execute() and read() block past cancellation; cancelling the call unblocks them instead of the read timeout.
-        // Undispatched, so its finally is in place even if the job is cancelled before IO would have run it.
-        val cancelOnCancel = launch(start = CoroutineStart.UNDISPATCHED) {
-            try {
-                awaitCancellation()
-            } finally {
-                call.cancel()
-            }
-        }
-        try {
-            call.execute().use { response ->
-                val body = response.body
-                if (!response.isSuccessful || body == null) return@withContext false
-                body.byteStream().use { input ->
-                    FileOutputStream(outputFile).use { output ->
-                        val buffer = ByteArray(8192)
-                        var bytesRead: Int
-                        while (input.read(buffer).also { bytesRead = it } != -1) {
-                            ensureActive()
-                            output.write(buffer, 0, bytesRead)
-                            onBytesRead(bytesRead.toLong())
-                        }
-                    }
+                modelDao.updateModelStatus(modelId, ModelStatus.READY)
+                true
+            } catch (e: CancellationException) {
+                withContext(NonCancellable) {
+                    modelDao.updateModelStatus(modelId, ModelStatus.AVAILABLE)
+                    modelDao.updateDownloadProgress(modelId, 0)
                 }
-            }
-        } catch (e: IOException) {
-            // A read the cancel broke ends as the cancellation it is, not as a failed download.
-            ensureActive()
-            throw e
-        } finally {
-            cancelOnCancel.cancel()
-        }
-
-        true
-    }
-
-    private fun computeChecksum(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(8192)
-            var bytesRead: Int
-            while (input.read(buffer).also { bytesRead = it } != -1) {
-                digest.update(buffer, 0, bytesRead)
+                throw e
+            } catch (e: Exception) {
+                modelDao.updateModelStatus(modelId, ModelStatus.ERROR)
+                false
             }
         }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
+
+    /** The bytes of [modelId]'s files on disk, finished or partial, which a download resumes from. */
+    suspend fun bytesOnDisk(modelId: String): Long = withContext(Dispatchers.IO) {
+        val model = modelDao.getModelById(modelId) ?: return@withContext 0L
+        modelFiles(model).sumOf(ResumableDownload::bytesOnDisk)
+    }
+
+    private fun withLeftovers(files: List<File>): List<File> = files + files.flatMap(ResumableDownload::leftovers)
 
     private fun deleteFiles(files: List<File>) {
         for (file in files) {
@@ -600,7 +566,7 @@ class ModelManager @Inject constructor(
     suspend fun deleteModel(modelId: String): Boolean = withContext(Dispatchers.IO) {
         val model = modelDao.getModelById(modelId) ?: return@withContext false
 
-        deleteFiles(modelFiles(model))
+        deleteFiles(withLeftovers(modelFiles(model)))
 
         modelDao.updateModelStatus(modelId, ModelStatus.AVAILABLE)
         modelDao.updateDownloadProgress(modelId, 0)

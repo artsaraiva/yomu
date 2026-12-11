@@ -17,6 +17,7 @@ import com.yomu.pipeline.ocr.OcrEngine
 import com.yomu.pipeline.translation.TranslationEngine
 import com.yomu.pipeline.typesetting.Typesetter
 import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -28,9 +29,12 @@ import org.mockito.Mockito
 /** Setup's Download button fetches the phone model only while the phone will take the pages (#536). */
 class SetupDownloadTest {
     private val prefs = MapSharedPreferences()
+    private var onDownload: () -> Boolean = { true }
+    private var onDisk = 0L
     private val models = Mockito.mock(ModelManager::class.java) { invocation ->
         when (invocation.method.name) {
-            "downloadModel" -> true
+            "downloadModel" -> onDownload()
+            "bytesOnDisk" -> onDisk
             "getAllModels" -> flowOf(emptyList<ModelEntity>())
             else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
         }
@@ -70,5 +74,28 @@ class SetupDownloadTest {
 
         assertEquals(ModelType.entries.map(ModelManager.SLOT_DEFAULTS::getValue), downloaded())
         assertTrue(state.value.setupDownloadsReady)
+    }
+
+    @Test
+    fun `a resumed download starts its row from the bytes already on disk`() = runTest {
+        val state = MutableStateFlow(HomeUiState(setupTranslatorId = Translator.NETWORK_ID))
+        val atStart = mutableListOf<Long?>()
+        onDisk = 3_000_000L
+        onDownload = { atStart += state.value.setupDownload?.bytesDownloaded; true }
+
+        SetupDownload(models, slots, state).run()
+
+        assertEquals(listOf(3_000_000L, 3_000_000L), atStart)
+    }
+
+    @Test
+    fun `a paused download keeps its row's progress until it resumes`() = runTest {
+        val state = MutableStateFlow(HomeUiState(setupTranslatorId = Translator.NETWORK_ID))
+        onDisk = 3_000_000L
+        onDownload = { throw CancellationException("paused") }
+
+        runCatching { SetupDownload(models, slots, state).run() }
+
+        assertEquals(3_000_000L, state.value.setupDownload?.bytesDownloaded)
     }
 }

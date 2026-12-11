@@ -248,6 +248,7 @@ class ModelSlotSelection @Inject constructor(
         } else {
             ModelManager.REGISTRY.firstOrNull { it.id == id }?.let(reading::select)
         }
+        models.sweepPartials(type, partialsToKeep(type, models))
     }
 
     companion object {
