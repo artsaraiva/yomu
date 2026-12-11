@@ -23,7 +23,9 @@ import java.security.MessageDigest
  */
 internal class ResumableDownload(
     private val client: OkHttpClient,
-    private val checksumOf: (File) -> String = ::sha256
+    private val checksumOf: (File) -> String = ::sha256,
+    /** Hears each resumed request and how the server answered it. */
+    private val log: (String) -> Unit = {}
 ) {
     private enum class Outcome { Written, RangeNotSatisfiable, Failed }
 
@@ -91,6 +93,7 @@ internal class ResumableDownload(
             }
             try {
                 call.execute().use { response ->
+                    if (offset > 0) log("${file.name}: Range bytes=$offset- answered ${response.code}")
                     val append = when (response.code) {
                         HTTP_OK -> false
                         HTTP_PARTIAL -> response.header("Content-Range")?.startsWith("bytes $offset-") == true

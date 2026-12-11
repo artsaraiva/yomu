@@ -90,10 +90,10 @@ class ModelManagerDownloadTest {
         val second = File(tmp.root, "decoder.onnx")
         lateinit var download: Job
         // The checksum blocks; the cancel takes effect at the next suspending call after it, as a pause does.
-        val checking = ModelManager(context, dao, ResumableDownload(OkHttpClient()) { file ->
+        val checking = ModelManager(context, dao, ResumableDownload(OkHttpClient(), checksumOf = { file ->
             download.cancel()
             ResumableDownload.sha256(file)
-        })
+        }))
         val tasks = listOf(
             ModelManager.DownloadTask(first, server.url("/model.onnx").toString(), WEIGHTS_SHA256, 7L),
             ModelManager.DownloadTask(second, server.url("/decoder.onnx").toString(), WEIGHTS_SHA256, 7L)
@@ -124,7 +124,7 @@ class ModelManagerDownloadTest {
         )
         val reported = mutableListOf<Long>()
 
-        assertTrue(ModelManager(context, dao, OkHttpClient()).downloadTasks("model", tasks) { reported += it.bytesDownloaded })
+        assertTrue(ModelManager(context, dao, ResumableDownload(OkHttpClient())).downloadTasks("model", tasks) { reported += it.bytesDownloaded })
 
         assertEquals(12L, reported.first())
         assertEquals(15L, reported.last())

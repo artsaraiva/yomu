@@ -3,6 +3,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
 import android.os.StatFs
+import android.util.Log
 import com.yomu.app.db.ModelDao
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
@@ -30,7 +31,7 @@ class ModelManager internal constructor(
 ) {
     @Inject
     constructor(@ApplicationContext context: Context, modelDao: ModelDao, okHttpClient: OkHttpClient) :
-        this(context, modelDao, ResumableDownload(okHttpClient))
+        this(context, modelDao, ResumableDownload(okHttpClient, log = { Log.i(TAG, it) }))
 
     /** Models downloading now, whose partial files a download for another model in the slot must leave alone. */
     private val active = ConcurrentHashMap.newKeySet<String>()
@@ -63,6 +64,8 @@ class ModelManager internal constructor(
     suspend fun getModelsByType(type: ModelType): List<ModelEntity> = modelDao.getModelsByType(type.name)
 
     companion object {
+        private const val TAG = "ModelManager"
+
         // Yomu's own export of Hayai's smallest ONNX set, at its pinned revision; all four files come from it (#519).
         private const val HAYAI_FILES_URL =
             "https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc"
