@@ -56,6 +56,7 @@ import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.translation.Translator
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.ModelPaths
 import com.yomu.pipeline.PipelineResult
@@ -443,7 +444,10 @@ class OverlayService : Service() {
             context = this,
             targetLanguage = slotSelection::targetLanguage,
             unavailable = { slotSelection.languageUnavailable(it, modelManager.deviceTotalMemBytes()) },
-            onChosen = ::chooseLanguage
+            onChosen = ::chooseLanguage,
+            sourceLanguage = sourceLanguageStore::load,
+            sourceUnavailable = { slotSelection.sourceLanguageUnavailable(it, modelManager.deviceTotalMemBytes()) },
+            onSourceChosen = ::chooseSourceLanguage
         )
     }
 
@@ -552,20 +556,43 @@ class OverlayService : Service() {
         scope.launch(Dispatchers.Main) {
             if (slotSelection.switchLanguage(language) is LanguageSwitch.Offer) {
                 removeReadingPanel()
-                openApp(language)
+                openApp(language = language)
             } else {
+                clearDrawnPage()
                 languageSwitch.update()
             }
         }
     }
 
-    private fun openApp(language: TargetLanguage? = null, destination: AppDestination? = null) {
-        startActivity(
-            Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .apply { language?.let { putExtra(MainActivity.EXTRA_TARGET_LANGUAGE, it.code) } }
-                .apply { destination?.let { putExtra(MainActivity.EXTRA_ROUTE, it.route) } }
-        )
+    /** Sets [source], or opens the app to offer a compatible model when the one in use cannot read [source] (#679). */
+    private fun chooseSourceLanguage(source: SourceLanguage) {
+        // On the main thread, like the app's screens, since the slot selection's pending picks are not shared across threads.
+        scope.launch(Dispatchers.Main) {
+            applySourceChoice(
+                source = source,
+                switchSource = slotSelection::switchSourceLanguage,
+                saveSource = sourceLanguageStore::save,
+                clearDrawnPage = ::clearDrawnPage,
+                updateSwitch = languageSwitch::update,
+                openOffer = {
+                    removeReadingPanel()
+                    openApp(sourceLanguage = it)
+                }
+            )
+        }
+    }
+
+    private fun clearDrawnPage() {
+        translationRenderOverlay.dismissPage()
+        pageAside.hidden = false
+    }
+
+    private fun openApp(
+        language: TargetLanguage? = null,
+        sourceLanguage: SourceLanguage? = null,
+        destination: AppDestination? = null
+    ) {
+        startActivity(openAppIntent(this, language, sourceLanguage, destination))
     }
 
     /** Tapping a status line with [action] opens its screen in the app. */
@@ -918,7 +945,11 @@ class OverlayService : Service() {
             /** Logs pipeline progress and shows the stage beside the floating button while the translation job is active. */
             override fun onStageProgress(stage: TranslationPipeline.Stage, progress: Float) {
                 Log.i(TAG, "Pipeline progress stage=$stage progress=$progress")
-                val message = stageMessage(stage, onServer = settings.translator == Translator.NETWORK_ID)
+                val message = stageMessage(
+                    stage,
+                    onServer = settings.translator == Translator.NETWORK_ID,
+                    sourceLanguage = settings.sourceLanguage
+                )
                 mainScope.launch {
                     if (job.isActive) floatingButtonOverlay.showProgress(message, stageStep(stage))
                 }
@@ -1061,7 +1092,13 @@ class OverlayService : Service() {
         if (page.typesetBubbles.isEmpty()) {
             translationRenderOverlay.remove()
         } else {
-            translationRenderOverlay.show(page.typesetBubbles, page.pageWidth, page.pageHeight, page.translationResult.targetLanguage)
+            translationRenderOverlay.show(
+                page.typesetBubbles,
+                page.pageWidth,
+                page.pageHeight,
+                page.translationResult.targetLanguage,
+                page.translationResult.sourceLanguage
+            )
             // The page's window takes touches and was added above the button, which must still get its gestures (#609).
             // A kept box's "×" stays below it, so a tap on a bubble or a card is the page's wherever it lands (#627).
             floatingButtonOverlay.bringToFront()
@@ -1177,4 +1214,34 @@ class OverlayService : Service() {
         )
     }
 
+}
+
+/** Builds the intent [OverlayService] uses to bring [MainActivity] to the front for a language offer or route (#338, #679). */
+internal fun openAppIntent(
+    context: Context,
+    language: TargetLanguage? = null,
+    sourceLanguage: SourceLanguage? = null,
+    destination: AppDestination? = null
+): Intent = Intent(context, MainActivity::class.java)
+    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+    .apply { language?.let { putExtra(MainActivity.EXTRA_TARGET_LANGUAGE, it.code) } }
+    .apply { sourceLanguage?.let { putExtra(Constants.PREF_SOURCE_LANGUAGE, it.code) } }
+    .apply { destination?.let { putExtra(MainActivity.EXTRA_ROUTE, it.route) } }
+
+/** Applies a source-language choice from the reading panel: either deep-links an offer or saves, clears drawn bubbles, and updates the chip (#679). */
+internal suspend fun applySourceChoice(
+    source: SourceLanguage,
+    switchSource: suspend (SourceLanguage) -> LanguageSwitch,
+    saveSource: (SourceLanguage) -> Unit,
+    clearDrawnPage: () -> Unit,
+    updateSwitch: () -> Unit,
+    openOffer: (SourceLanguage) -> Unit
+) {
+    if (switchSource(source) is LanguageSwitch.SourceOffer) {
+        openOffer(source)
+    } else {
+        saveSource(source)
+        clearDrawnPage()
+        updateSwitch()
+    }
 }
