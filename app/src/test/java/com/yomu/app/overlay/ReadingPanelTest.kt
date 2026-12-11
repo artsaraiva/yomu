@@ -257,20 +257,20 @@ class ReadingPanelTest {
     /** A translator's action on the page on screen sits below the last page's actions and follows their rule (#670). */
     @Test
     fun `a translator's page action shows its label and caption below the last page's actions, and runs only with a page`() {
-        assertEquals("none offered", null, shownContent().withText("Suggest"))
+        assertEquals("none offered", null, shownContent().withText("Look up"))
         panel.remove()
 
-        val action = TranslatorPageAction("Suggest", caption = "Sends this page") { PageActionOutcome.Say("Done") }
+        val action = TranslatorPageAction("Look up", caption = "Uses this page") { PageActionOutcome.Say("Done") }
         pageAction = action
         panel.show(0)
         val views = ArgumentCaptor.forClass(View::class.java)
         verify(windowManager, times(2)).addView(views.capture(), any(WindowManager.LayoutParams::class.java))
         val content = views.value
-        val button = checkNotNull(content.withText("Suggest"))
+        val button = checkNotNull(content.withText("Look up"))
         val rows = (checkNotNull(content.withText("Translate again")).parent as View).parent as ViewGroup
         val lastPageRow = rows.indexOfChild(checkNotNull(content.withText("Translate again")).parent as View)
         assertEquals(lastPageRow + 1, rows.indexOfChild(button.rowIn(rows)))
-        assertEquals(lastPageRow + 2, rows.indexOfChild(checkNotNull(content.withText("Sends this page")).rowIn(rows)))
+        assertEquals(lastPageRow + 2, rows.indexOfChild(checkNotNull(content.withText("Uses this page")).rowIn(rows)))
         assertFalse("no last page", button.isEnabled)
 
         hasLastPage = true
