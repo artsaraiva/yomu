@@ -15,6 +15,8 @@ import android.widget.Switch
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.yomu.app.detection.BubblesFound
+import com.yomu.app.translation.PageActionOutcome
+import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.shadow
 import com.yomu.core.TargetLanguage
@@ -53,6 +55,8 @@ class ReadingPanelTest {
     private var letGoRequests = 0
     private var adjustRequests = 0
     private var stopRequests = 0
+    private var pageAction: TranslatorPageAction? = null
+    private val pageActionRequests = mutableListOf<TranslatorPageAction>()
     private val fontSizes = mutableListOf<Float>()
     private val thresholds = mutableListOf<Float>()
     private val bubblesFoundChoice = OverlayBubblesFoundChoice(RuntimeEnvironment.getApplication()) { thresholds += it }
@@ -81,7 +85,9 @@ class ReadingPanelTest {
         onOpenAppRequested = {},
         onStopRequested = { stopRequests++ },
         blockTouchesBelow = { releaseOutside = it },
-        unblockTouchesBelow = { unblocks++ }
+        unblockTouchesBelow = { unblocks++ },
+        pageAction = { pageAction },
+        onPageActionRequested = { pageActionRequests += it }
     )
 
     /** An outside tap must close the panel through the touch layer, not by watching it pass through to the app (#352). */
@@ -246,6 +252,38 @@ class ReadingPanelTest {
         translateAgain.performClick()
         assertEquals(1, translateAgainRequests)
         assertEquals(1, unblocks)
+    }
+
+    /** A translator's action on the page on screen sits below the last page's actions and follows their rule (#670). */
+    @Test
+    fun `a translator's page action shows its label and caption below the last page's actions, and runs only with a page`() {
+        assertEquals("none offered", null, shownContent().withText("Look up"))
+        panel.remove()
+
+        val action = TranslatorPageAction("Look up", caption = "Uses this page") { PageActionOutcome.Say("Done") }
+        pageAction = action
+        panel.show(0)
+        val views = ArgumentCaptor.forClass(View::class.java)
+        verify(windowManager, times(2)).addView(views.capture(), any(WindowManager.LayoutParams::class.java))
+        val content = views.value
+        val button = checkNotNull(content.withText("Look up"))
+        val rows = (checkNotNull(content.withText("Translate again")).parent as View).parent as ViewGroup
+        val lastPageRow = rows.indexOfChild(checkNotNull(content.withText("Translate again")).parent as View)
+        assertEquals(lastPageRow + 1, rows.indexOfChild(button.rowIn(rows)))
+        assertEquals(lastPageRow + 2, rows.indexOfChild(checkNotNull(content.withText("Uses this page")).rowIn(rows)))
+        assertFalse("no last page", button.isEnabled)
+
+        hasLastPage = true
+        translating = true
+        panel.refreshAvailability()
+        assertFalse("a page translating", button.isEnabled)
+
+        translating = false
+        panel.refreshAvailability()
+        assertTrue(button.isEnabled)
+        button.performClick()
+        assertEquals(listOf(action), pageActionRequests)
+        assertFalse(panel.isShowing)
     }
 
     private fun View.rowIn(rows: ViewGroup): View = if (parent === rows) this else (parent as View).rowIn(rows)
