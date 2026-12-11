@@ -1,6 +1,9 @@
 package com.yomu.ml
 
 import com.yomu.core.GenerationParams
+import com.yomu.core.SourceLanguage
+import com.yomu.core.TargetLanguage
+import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
 import com.yomu.core.TranslationOutcome
 import com.yomu.core.TranslationStatus
@@ -74,6 +77,25 @@ class NetworkTranslationSlotTest {
         assertEquals(
             "Translate each Japanese line to English. Keep the [id] tag before each line. Panels are separated by ---.\n" +
                 "[1] こんにちは\n[2] さようなら\n",
+            message["content"].asString
+        )
+    }
+
+    @Test
+    fun translatePage_koreanPagePromptNamesKoreanAsTheSource() = runTest {
+        server.enqueue(chatStream("[1] Hello\n"))
+        val koreanPage = TranslatablePage(
+            listOf(listOf(TranslatableBubble(1, "안녕하세요"))),
+            TargetLanguage.ENGLISH,
+            SourceLanguage.KOREAN
+        )
+
+        networkSlot(server.base()).translatePage(koreanPage)
+
+        val message = server.takeRequest().json().getAsJsonArray("messages").single().asJsonObject
+        assertEquals(
+            "Translate each Korean line to English. Keep the [id] tag before each line. Panels are separated by ---.\n" +
+                "[1] 안녕하세요\n",
             message["content"].asString
         )
     }

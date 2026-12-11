@@ -5,6 +5,7 @@ import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.ModelProfile
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationPromptMode
 import java.io.File
@@ -79,7 +80,12 @@ data class LlmModelOption(
     /** The attribution a maker's NOTICE asks for, shown beside [licence] wherever the app lists it (ADR-0017). */
     val credit: String = "",
     /** Replaces the size-derived speed label where a measurement contradicts it (ADR-0017); null keeps the size rule. */
-    val speed: DeliverableSpeed? = null
+    val speed: DeliverableSpeed? = null,
+    /**
+     * Source languages this deliverable is eligible to read (ADR-0027), under the same maker-named-list
+     * rule as [multilingual]: only entries whose maker explicitly names a language may read it.
+     */
+    val sourceLanguages: Set<SourceLanguage> = setOf(SourceLanguage.JAPANESE)
 ) {
     /** The licence as the picker lists it, with any [credit] beside it. */
     val licenceWithCredit: String get() = if (credit.isEmpty()) licence else "$licence ($credit)"
@@ -121,6 +127,8 @@ object LlmModelCatalog {
     /** Google's recommended sampling for Gemma 4, shared by E2B and E4B (model card). */
     private val GEMMA4_SAMPLING = GenerationParams(temperature = 1.0f, topK = 64, topP = 0.95f)
 
+    private val ALL_SOURCES: Set<SourceLanguage> = SourceLanguage.entries.toSet()
+
     /** ADR-0010: phone-confirmed default. Picking nothing keeps this; it is never gated out (part D). */
     val DEFAULT: LlmModelOption = LlmModelOption(
         id = Constants.QWEN25_15B_MODEL_ID,
@@ -132,16 +140,20 @@ object LlmModelCatalog {
         idKeyedBatch = true,
         promptMode = TranslationPromptMode.TRANSLATION_ONLY,
         kvCacheBytesPerToken = 28L * 2 * 2 * 128 * 2,
-        generationDefaults = GenerationParams()
+        generationDefaults = GenerationParams(),
+        sourceLanguages = ALL_SOURCES
     )
 
     /**
      * Ministral's replacement for the Le Chat default: the role, and nothing about the reply's shape.
      * What to translate and how to lay the answer out stays in the user turn, which is the one the
      * batch grammar and the per-line prompts are written against (ADR-0013).
+     *
+     * Placeholders are rendered per page by [ModelProfile.systemMessageFor] so switching languages
+     * never reloads the weights.
      */
     private const val MINISTRAL_SYSTEM_MESSAGE =
-        "You are a manga translator. You translate Japanese into natural English."
+        "You are a manga translator. You translate ${ModelProfile.SOURCE_PLACEHOLDER} into natural ${ModelProfile.TARGET_PLACEHOLDER}."
 
     /**
      * PrismML's ternary Qwen3-4B and Qwen3-8B (#301, spike #299): 2.25 bits a weight, so a bigger model
@@ -220,7 +232,8 @@ object LlmModelCatalog {
             promptMode = TranslationPromptMode.TRANSLATION_ONLY,
             // 6 of its 24 layers hold a KV cache; the 18 DeltaNet layers keep a fixed ~19 MiB state instead.
             kvCacheBytesPerToken = 6L * 2 * 2 * 256 * 2,
-            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f)
+            generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f),
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.QWEN35_2B_MODEL_ID,
@@ -238,7 +251,8 @@ object LlmModelCatalog {
             // The first entry whose sampling differs from the shipped floor, which is what ADR-0017
             // reversed #139 for.
             generationDefaults = GenerationParams(temperature = 1.0f, topK = 20, topP = 1.0f, penaltyPresent = 2.0f),
-            experimental = true
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.QWEN35_4B_MODEL_ID,
@@ -253,7 +267,8 @@ object LlmModelCatalog {
             kvCacheBytesPerToken = 8L * 2 * 4 * 256 * 2,
             // The card's "Instruct (or non-thinking) mode for general tasks" values, shared with the 9B.
             generationDefaults = GenerationParams(temperature = 0.7f, topK = 20, topP = 0.8f, penaltyPresent = 1.5f),
-            experimental = true
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.QWEN35_9B_MODEL_ID,
@@ -268,7 +283,8 @@ object LlmModelCatalog {
             // At 6.2 GiB it is the first entry the fit gate keeps off an 8 GB phone (ADR-0017's ~9B ceiling).
             kvCacheBytesPerToken = 8L * 2 * 4 * 256 * 2,
             generationDefaults = GenerationParams(temperature = 0.7f, topK = 20, topP = 0.8f, penaltyPresent = 1.5f),
-            experimental = true
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.QWEN3_4B_2507_MODEL_ID,
@@ -283,7 +299,8 @@ object LlmModelCatalog {
             kvCacheBytesPerToken = 36L * 2 * 8 * 128 * 2,
             // Card and generation_config.json agree. It is non-thinking only, so no presence penalty is asked for.
             generationDefaults = GenerationParams(temperature = 0.7f, topK = 20, topP = 0.8f),
-            experimental = true
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
         ),
         // Ministral 3 Instruct 2512, first-party Q4_K_M (research addendum pins, checked 2026-09-18).
         // Both carry the same template up to the model name inside its default system prompt, so both
@@ -304,7 +321,8 @@ object LlmModelCatalog {
             // stays on the shipped floor.
             generationDefaults = GenerationParams(temperature = 0.05f),
             experimental = true,
-            systemMessage = MINISTRAL_SYSTEM_MESSAGE
+            systemMessage = MINISTRAL_SYSTEM_MESSAGE,
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.MINISTRAL3_8B_MODEL_ID,
@@ -321,7 +339,8 @@ object LlmModelCatalog {
             kvCacheBytesPerToken = 34L * 2 * 8 * 160 * 2,
             generationDefaults = GenerationParams(temperature = 0.05f),
             experimental = true,
-            systemMessage = MINISTRAL_SYSTEM_MESSAGE
+            systemMessage = MINISTRAL_SYSTEM_MESSAGE,
+            sourceLanguages = ALL_SOURCES
         ),
         LlmModelOption(
             id = Constants.GEMMA4_E2B_MODEL_ID,
@@ -376,7 +395,8 @@ object LlmModelCatalog {
             // The card's values for the 1.8B and 7B. Its generation_config.json and the GGUF header
             // both say top_p 0.8; the card wins, because the card is also where the prompt comes from.
             generationDefaults = GenerationParams(temperature = 0.7f, topK = 20, topP = 0.6f, penaltyRepeat = 1.05f),
-            experimental = true
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
         ),
         ternaryBonsai(Constants.TERNARY_BONSAI_4B_MODEL_ID, "Ternary-Bonsai 4B", Constants.TERNARY_BONSAI_4B_MODEL, Constants.TERNARY_BONSAI_4B_SIZE),
         ternaryBonsai(Constants.TERNARY_BONSAI_8B_MODEL_ID, "Ternary-Bonsai 8B", Constants.TERNARY_BONSAI_8B_MODEL, Constants.TERNARY_BONSAI_8B_SIZE)
@@ -410,15 +430,23 @@ object LlmModelCatalog {
     val LADDER: List<String> = listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID)
 
     /**
-     * The recommended model for a phone with [totalMemBytes] translating into [language] (ADR-0026): the highest rung
-     * of [ladder] that writes the language and grades Comfortable at default Performance, whatever the reader has set,
-     * else the lowest such rung that fits. A rung the phone can't hold is never offered, so with none left, as on a
-     * phone whose memory can't be read (#298), it is the default.
+     * The recommended model for a phone with [totalMemBytes] translating from [source] into [language] (ADR-0026,
+     * ADR-0027): the highest rung of [ladder] that reads [source], writes [language], and grades Comfortable at default
+     * Performance, whatever the reader has set, else the lowest such rung that fits. A rung the phone can't hold is
+     * never offered, so with none left, as on a phone whose memory can't be read (#298), it is the default.
      */
-    fun recommended(totalMemBytes: Long, language: TargetLanguage, ladder: List<String> = LADDER): LlmModelOption {
+    fun recommended(
+        totalMemBytes: Long,
+        language: TargetLanguage,
+        source: SourceLanguage = SourceLanguage.JAPANESE,
+        ladder: List<String> = LADDER
+    ): LlmModelOption {
         val budget = FitBudget(totalMemBytes, DEFAULT_FIT_BUDGET_PERCENT, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
-        val rungs = ladder.mapNotNull(::fromId)
-            .filter { (it.multilingual || language == TargetLanguage.ENGLISH) && fitGrade(it, budget) != FitGrade.WONT_FIT }
+        val rungs = ladder.mapNotNull(::fromId).filter {
+            source in it.sourceLanguages &&
+                (it.multilingual || language == TargetLanguage.ENGLISH) &&
+                fitGrade(it, budget) != FitGrade.WONT_FIT
+        }
         return rungs.lastOrNull { fitGrade(it, budget) == FitGrade.COMFORTABLE } ?: rungs.firstOrNull() ?: DEFAULT
     }
 

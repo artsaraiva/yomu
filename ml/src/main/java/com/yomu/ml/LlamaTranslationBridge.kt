@@ -5,6 +5,7 @@ import com.yomu.core.ERROR_ENGLISH_ONLY
 import com.yomu.core.ERROR_MODEL_MISSING
 import com.yomu.core.ModelProfile
 import com.yomu.core.PageTranslation
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslatablePage
 import com.yomu.core.TranslationOutcome
@@ -131,14 +132,16 @@ class LlamaTranslationBridge(
         page: TranslatablePage,
         onBubble: (bubbleId: Int, text: String) -> Unit
     ): PageTranslation {
+        val systemMessage = profile.systemMessageFor(page.sourceLanguage, page.targetLanguage)
         val bubbles = page.panels.flatten()
         val generated = bubbles.map { bubble ->
             val prompt = when (profile.promptMode) {
                 TranslationPromptMode.MODEL_CARD -> modelCardPrompt(bubble.sourceText)
-                TranslationPromptMode.TRANSLATION_ONLY -> translationOnlyPrompt(bubble.sourceText, page.targetLanguage)
+                TranslationPromptMode.TRANSLATION_ONLY ->
+                    translationOnlyPrompt(bubble.sourceText, page.sourceLanguage, page.targetLanguage)
                 TranslationPromptMode.HY_MT2 -> hyMt2Prompt(bubble.sourceText, page.targetLanguage)
             }
-            val output = generate(prompt, profile.generation.maxTokens, TIMEOUT_MS)
+            val output = generate(prompt, profile.generation.maxTokens, TIMEOUT_MS, systemMessage = systemMessage)
             if (output.outcome == TranslationOutcome.SUCCESS) onBubble(bubble.bubbleId, output.text)
             bubble to output
         }
@@ -178,6 +181,7 @@ class LlamaTranslationBridge(
             MAX_BATCH_OUTPUT,
             PAGE_TIMEOUT_MS,
             batchReplyGrammar(page, profile.generation.lineExcludesIdBracket),
+            profile.systemMessageFor(page.sourceLanguage, page.targetLanguage),
             reply::feed
         )
         if (output.endedByModel) reply.finish()
@@ -206,8 +210,9 @@ class LlamaTranslationBridge(
     private fun modelCardPrompt(target: String): String =
         "Translate the following Japanese text into English.\n\n$target"
 
-    private fun translationOnlyPrompt(target: String, language: TargetLanguage): String = buildString {
-        appendLine("Translate the target Japanese manga text into natural ${language.promptName}. Return only the translation.")
+    private fun translationOnlyPrompt(target: String, source: SourceLanguage, language: TargetLanguage): String = buildString {
+        val medium = if (source == SourceLanguage.JAPANESE) "manga" else "comic"
+        appendLine("Translate the target ${source.promptName} $medium text into natural ${language.promptName}. Return only the translation.")
         appendLine("No introductions, explanations, labels, or added quotes. Preserve meaning and tone.")
         appendLine("Target text (translate this only):")
         append(target)
@@ -229,6 +234,7 @@ class LlamaTranslationBridge(
         maxTokens: Int,
         timeoutMs: Int,
         grammar: String = "",
+        systemMessage: String = "",
         onPartial: ((ByteArray) -> Unit)? = null
     ): GeneratedText = readinessMutex.withLock {
         // Cancelling the page cannot interrupt the blocking JNI call, so it raises the native abort
@@ -247,7 +253,7 @@ class LlamaTranslationBridge(
                 maxTokens,
                 timeoutMs,
                 grammar,
-                profile.systemMessage,
+                systemMessage,
                 onPartial
             )
         } finally {

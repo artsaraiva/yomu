@@ -35,4 +35,32 @@ class SourceLanguageTest {
         assertEquals(SourceLanguage.JAPANESE, defaultPage.sourceLanguage)
         assertEquals(SourceLanguage.KOREAN, koreanPage.sourceLanguage)
     }
+
+    @Test
+    fun `ModelProfile renders system message placeholders for source and target languages`() {
+        val template = "You are a manga translator. You translate ${ModelProfile.SOURCE_PLACEHOLDER} into natural ${ModelProfile.TARGET_PLACEHOLDER}."
+        val profile = ModelProfile("/m.gguf", idKeyedBatch = true, TranslationPromptMode.TRANSLATION_ONLY, systemMessage = template)
+
+        assertEquals(
+            "You are a manga translator. You translate Japanese into natural English.",
+            profile.systemMessageFor(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH)
+        )
+        assertEquals(
+            "You are a manga translator. You translate Korean into natural English.",
+            profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.ENGLISH)
+        )
+        assertEquals(
+            "You are a manga translator. You translate Korean into natural Brazilian Portuguese.",
+            profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE)
+        )
+    }
+
+    @Test
+    fun `ModelProfile keeps empty or literal system messages unchanged`() {
+        val empty = ModelProfile("/m.gguf", idKeyedBatch = true, TranslationPromptMode.TRANSLATION_ONLY)
+        val literal = empty.copy(systemMessage = "You are a manga translator.")
+
+        assertEquals("", empty.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.SPANISH))
+        assertEquals("You are a manga translator.", literal.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.SPANISH))
+    }
 }
