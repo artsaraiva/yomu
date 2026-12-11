@@ -67,7 +67,11 @@ private fun RecentRow(translation: TranslationEntity, time: String, onClick: () 
                     remember(translation.translatedText) { recentPreview(translation.translatedText) },
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium
                 )
-                Text(recentDetail(time, translation.bubbleCount, translation.targetLanguage), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(
+                    recentDetail(time, translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
             }
             Icon(Icons.Default.KeyboardArrowRight, contentDescription = null, tint = muted)
         }
@@ -80,7 +84,11 @@ private fun RecentTextSheet(translation: TranslationEntity, onDismiss: () -> Uni
     PaperSheet("Translation", onDismiss) {
         SelectionContainer {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(recentDetail(savedAt(translation), translation.bubbleCount, translation.targetLanguage), style = MaterialTheme.typography.bodySmall, color = muted)
+                Text(
+                    recentDetail(savedAt(translation), translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
                 remember(translation.translatedText) { recentBubbles(translation.translatedText) }.forEach { bubble ->
                     Column {
                         Text(bubble.translated, style = MaterialTheme.typography.bodyLarge)

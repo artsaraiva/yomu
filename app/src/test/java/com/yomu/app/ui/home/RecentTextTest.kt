@@ -77,14 +77,16 @@ class RecentTextTest {
     }
 
     @Test
-    fun `the row's detail line gives the time, the bubble count and the language`() {
-        assertEquals("14:32 · 9 bubbles · English", recentDetail("14:32", 9, "en"))
-        assertEquals("14:30 · 1 bubble · Spanish", recentDetail("14:30", 1, "es"))
+    fun `the row's detail line gives the time, the bubble count and the language pair`() {
+        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail("14:32", 9, "ja", "en"))
+        assertEquals("14:30 · 1 bubble · Korean → English", recentDetail("14:30", 1, "ko", "en"))
+        assertEquals("14:30 · 1 bubble · Japanese → Spanish", recentDetail("14:30", 1, "ja", "es"))
     }
 
     @Test
-    fun `a language Yomu no longer knows is left off the detail line`() {
-        assertEquals("14:32 · 9 bubbles", recentDetail("14:32", 9, "xx"))
+    fun `an unknown source code defaults to Japanese while an unknown target language is left off`() {
+        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail("14:32", 9, "xx", "en"))
+        assertEquals("14:32 · 9 bubbles", recentDetail("14:32", 9, "ja", "xx"))
     }
 
     @Test
