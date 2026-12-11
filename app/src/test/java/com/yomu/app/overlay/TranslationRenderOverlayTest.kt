@@ -14,6 +14,7 @@ import android.widget.EditText
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.BalloonShape
 import com.yomu.pipeline.typesetting.TypesetBubble
@@ -107,6 +108,18 @@ class TranslationRenderOverlayTest {
         tap(page, 60f, 40f)
 
         assertTrue("Spanish" in texts(page))
+        assertTrue("Japanese" in texts(page))
+    }
+
+    @Test
+    fun `a tapped Korean bubble's card names Korean and the target language`() {
+        val page = finishedPage(mock(WindowManager::class.java), SourceLanguage.KOREAN)
+
+        tap(page, 60f, 40f)
+
+        assertTrue("Korean" in texts(page))
+        assertTrue("Spanish" in texts(page))
+        assertFalse("Japanese" in texts(page))
     }
 
     @Test
@@ -279,11 +292,15 @@ class TranslationRenderOverlayTest {
         assertEquals(null, overlay.finishedPagePaint)
     }
 
-    private fun finishedPage(windowManager: WindowManager): ViewGroup {
+    private fun finishedPage(windowManager: WindowManager, sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE): ViewGroup {
         val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }) { null }
         drawn = overlay
         overlay.show(
-            listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH
+            listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))),
+            120,
+            80,
+            TargetLanguage.SPANISH,
+            sourceLanguage
         )
         val viewCaptor = ArgumentCaptor.forClass(View::class.java)
         verify(windowManager).addView(viewCaptor.capture(), any(WindowManager.LayoutParams::class.java))

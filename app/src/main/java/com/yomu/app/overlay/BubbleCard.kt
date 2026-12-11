@@ -23,6 +23,7 @@ import com.yomu.app.R
 import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.app.ui.theme.paperColors
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 
@@ -37,9 +38,17 @@ internal class BubbleCardHost(
 
 /**
  * The card a tapped bubble opens (#553): both texts with a copy each, and the way to add a name from the
- * bubble without leaving the manga. [language] is the one the page was translated into.
+ * bubble without leaving the manga. [language] and [sourceLanguage] are the languages the page was translated into
+ * and read from.
  */
-internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean, language: TargetLanguage, host: BubbleCardHost): View {
+internal fun bubbleCard(
+    context: Context,
+    bubble: TypesetBubble,
+    atTop: Boolean,
+    language: TargetLanguage,
+    host: BubbleCardHost,
+    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+): View {
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()
     return ScrollView(context).apply {
@@ -75,15 +84,23 @@ internal fun bubbleCard(context: Context, bubble: TypesetBubble, atTop: Boolean,
             layoutParams = dock(docksTop)
             if (typing) content.requestFocus()
         }
-        texts = bubbleTexts(context, bubble, language.promptName, host.close) {
-            show(bubbleNameFields(context, bubble.originalText, host.saveName) { show(texts, typing = false) }, typing = true)
+        val source = sourceLanguage.promptName
+        texts = bubbleTexts(context, bubble, source, language.promptName, host.close) {
+            show(bubbleNameFields(context, bubble.originalText, source, host.saveName) { show(texts, typing = false) }, typing = true)
         }
         addView(texts)
         layoutParams = dock(atTop)
     }
 }
 
-private fun bubbleTexts(context: Context, bubble: TypesetBubble, language: String, onClose: () -> Unit, onAddName: () -> Unit): View {
+private fun bubbleTexts(
+    context: Context,
+    bubble: TypesetBubble,
+    sourceLanguage: String,
+    language: String,
+    onClose: () -> Unit,
+    onAddName: () -> Unit
+): View {
     val colors = context.paperColors()
     val density = context.resources.displayMetrics.density
     fun dp(value: Int): Int = (value * density).toInt()
@@ -99,10 +116,10 @@ private fun bubbleTexts(context: Context, bubble: TypesetBubble, language: Strin
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         addView(cardRow(context).apply {
-            addView(cardLabel(context, "Japanese").apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            addView(cardLabel(context, sourceLanguage).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
             addView(iconButton(context, R.drawable.ic_close, "Close", onClose))
         })
-        addView(textRow("Japanese", bubble.originalText, 20f))
+        addView(textRow(sourceLanguage, bubble.originalText, 20f))
         addView(View(context).apply {
             setBackgroundColor(colors.edge)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(8), dp(8), dp(12)) }
