@@ -3,6 +3,7 @@ package com.yomu.pipeline.context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.RectF
+import com.yomu.core.ReadingDirection
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.ocr.OcrResult
 import org.junit.Assert.assertEquals
@@ -195,6 +196,70 @@ class ContextAssemblerReadingOrderTest {
             listOf(listOf(6, 4, 9), listOf(13, 11), listOf(2, 15, 8, 3), listOf(10, 12), listOf(1, 5), listOf(14, 7)),
             result.blocks.map { block -> block.bubbles.map { it.id } }
         )
+    }
+
+    @Test
+    fun panelsSortedLeftToRightWhenDirectionIsLeftToRight() {
+        val leftPanelBubble = bubble(1, left = 0f, top = 0f, right = 100f, bottom = 100f)
+        val rightPanelBubble = bubble(2, left = 200f, top = 0f, right = 300f, bottom = 100f)
+
+        val result = assembler.assemble(
+            bubbles = listOf(rightPanelBubble, leftPanelBubble),
+            ocrResults = emptyMap(),
+            page = twoPanelsSideBySide,
+            direction = ReadingDirection.LEFT_TO_RIGHT
+        )
+
+        assertEquals(listOf(listOf(1), listOf(2)), result.blocks.map { block -> block.bubbles.map { it.id } })
+        assertEquals(listOf(1, 2), result.orderedBubbleIds())
+    }
+
+    @Test
+    fun bubblesSideBySideReadLeftToRightBeforeTheRowBelow() {
+        val upperLeft = bubble(1, left = 0f, top = 0f, right = 40f, bottom = 40f)
+        val upperRight = bubble(2, left = 60f, top = 10f, right = 100f, bottom = 50f)
+        val lowerRight = bubble(3, left = 60f, top = 100f, right = 100f, bottom = 140f)
+
+        val result = assembler.assemble(
+            bubbles = listOf(lowerRight, upperRight, upperLeft),
+            ocrResults = emptyMap(),
+            page = onePanel,
+            direction = ReadingDirection.LEFT_TO_RIGHT
+        )
+
+        assertEquals(listOf(1, 2, 3), result.orderedBubbleIds())
+    }
+
+    @Test
+    fun multiTierPanelsReadLeftToRightPerTier() {
+        val grid = page(
+            1000,
+            1000,
+            Rect(0, 0, 480, 480) to art,
+            Rect(520, 0, 1000, 480) to art,
+            Rect(0, 520, 480, 1000) to art,
+            Rect(520, 520, 1000, 1000) to art
+        )
+        val topLeft = bubble(1, left = 50f, top = 50f, right = 150f, bottom = 150f)
+        val topRight = bubble(2, left = 600f, top = 50f, right = 700f, bottom = 150f)
+        val bottomLeft = bubble(3, left = 50f, top = 600f, right = 150f, bottom = 700f)
+        val bottomRight = bubble(4, left = 600f, top = 600f, right = 700f, bottom = 700f)
+
+        val leftToRight = assembler.assemble(
+            bubbles = listOf(bottomRight, topRight, bottomLeft, topLeft),
+            ocrResults = emptyMap(),
+            page = grid,
+            direction = ReadingDirection.LEFT_TO_RIGHT
+        )
+        val rightToLeft = assembler.assemble(
+            bubbles = listOf(bottomRight, topRight, bottomLeft, topLeft),
+            ocrResults = emptyMap(),
+            page = grid,
+            direction = ReadingDirection.RIGHT_TO_LEFT
+        )
+
+        assertEquals(listOf(1, 2, 3, 4), leftToRight.orderedBubbleIds())
+        assertEquals(listOf(2, 1, 4, 3), rightToLeft.orderedBubbleIds())
     }
 
     private fun page(width: Int, height: Int, vararg fills: Pair<Rect, Int>): Bitmap {

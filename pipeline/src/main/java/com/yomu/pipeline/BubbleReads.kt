@@ -2,26 +2,29 @@ package com.yomu.pipeline
 
 import android.graphics.Bitmap
 import android.util.Log
+import com.yomu.core.SourceLanguage
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.ocr.OcrEngine
 import com.yomu.pipeline.ocr.OcrResult
-import com.yomu.pipeline.translation.readsAsJapanese
+import com.yomu.pipeline.translation.readsAs
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * What OCR made of a page's bubbles, by bubble id: [all] holds every read with kana or kanji in it, [translatable]
- * those of them OCR is sure enough of to translate, and [dropped] the text of reads with no Japanese in it.
+ * What OCR made of a page's bubbles, by bubble id: [all] holds every read in the page's source script, [translatable]
+ * those of them OCR is sure enough of to translate, and [dropped] the text of reads outside that script.
  */
 internal class BubbleReads(val all: Map<Int, OcrResult>, val translatable: Map<Int, OcrResult>, val dropped: Map<Int, String>)
 
 /**
- * Reads each of [bubbles] from its glyph box in [page], in order, calling [onRead] for each read worth translating and
- * [onProgress] with the share of bubbles read so far. Propagates cancellation between bubbles.
+ * Reads each of [bubbles] from its glyph box in [page], in order, keeping reads that match [sourceLanguage], calling
+ * [onRead] for each read worth translating and [onProgress] with the share of bubbles read so far. Propagates
+ * cancellation between bubbles.
  */
 internal suspend fun OcrEngine.readBubbles(
     page: Bitmap,
     bubbles: List<Bubble>,
+    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     onRead: (Bubble, OcrResult) -> Unit,
     onProgress: (Float) -> Unit
 ): BubbleReads {
@@ -39,7 +42,7 @@ internal suspend fun OcrEngine.readBubbles(
         )
         val result = extractText(Bitmap.createBitmap(page, crop.x, crop.y, crop.width, crop.height))
         coroutineContext.ensureActive()
-        if (result != null && result.text.readsAsJapanese()) {
+        if (result != null && result.text.readsAs(sourceLanguage)) {
             all[bubble.id] = result
             // A garbled read comes back as confident wrong English, so its bubble keeps its art (#366).
             if (result.unsure) {

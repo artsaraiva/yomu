@@ -3,6 +3,7 @@ package com.yomu.pipeline.translation
 import com.yomu.core.ERROR_ENGLISH_ONLY
 import com.yomu.core.ERROR_MODEL_MISSING
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
@@ -13,12 +14,12 @@ import com.yomu.pipeline.context.ConversationBlock
 
 private val NON_TRANSLATION_PATTERNS = listOf(
     Regex("""(?i)^\s*(?:sure[!,.]?\s*)?(?:here(?:['’]s| is| are)\s+(?:the |an? )?(?:english )?translations?\b|(?:english )?translation\s*:)"""),
-    Regex("""(?i)translate the following|translate these japanese|reply with the translation|one per line, numbered"""),
+    Regex("""(?i)translate the following|translate these (?:japanese|korean|chinese)|reply with the translation|one per line, numbered"""),
     Regex("""(?i)\bas an ai\b"""),
     Regex("""(?i)\bi\s*['’]?m unable to\b"""),
     Regex("""(?i)\bi\s+(?:can['’]?t|cannot|can not|will not|won['’]?t)\s+(?:help|assist|translate|provide|comply|fulfill|do that|with that)"""),
-    Regex("""(?i)\b(?:please provide|provide me with)\b.{0,80}\b(?:japanese|manga|target|complete)\s+(?:manga\s+)?text\b"""),
-    Regex("""(?i)^\s*the (?:(?:english )?translation of (?:the )?(?:given )?japanese text\b|japanese text\b.{0,150}\btranslates? to\b)""")
+    Regex("""(?i)\b(?:please provide|provide me with)\b.{0,80}\b(?:japanese|korean|chinese|manga|target|complete)\s+(?:manga\s+)?text\b"""),
+    Regex("""(?i)^\s*the (?:(?:english )?translation of (?:the )?(?:given )?(?:japanese|korean|chinese) text\b|(?:japanese|korean|chinese) text\b.{0,150}\btranslates? to\b)""")
 )
 
 private val TOKEN_SPLIT = Regex("""\s+""")
@@ -36,33 +37,48 @@ internal fun looksLikeNonTranslation(text: String): Boolean {
 
 // ・ and ー stand in for ellipses and long vowels in otherwise English lines, so they are not residue.
 private val CJK = Regex("[぀-ヺヽ-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ]")
+// Hangul syllables, Jamo, and Compatibility Jamo (ADR-0027).
+private val HANGUL = Regex("[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]")
+
+private fun SourceLanguage.scriptPattern(): Regex = when (this) {
+    SourceLanguage.JAPANESE -> CJK
+    SourceLanguage.KOREAN -> HANGUL
+}
 
 /**
  * Why [text] cannot be a live translation, or null when it can: empty, a non-translation, or
- * Japanese residue. It is a shape check, not a quality bar.
+ * [sourceLanguage] script residue. It is a shape check, not a quality bar.
  */
-fun deadTranslationReason(text: String?): String? = when {
+fun deadTranslationReason(
+    text: String?,
+    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+): String? = when {
     text.isNullOrBlank() -> "empty"
     looksLikeNonTranslation(text) -> "non-translation"
-    text.hasJapaneseScript() -> "japanese residue"
+    text.hasSourceScript(sourceLanguage) -> "${sourceLanguage.promptName.lowercase()} residue"
     else -> null
 }
 
+/** Whether the text has any character of [sourceLanguage]'s script. */
+internal fun String.hasSourceScript(sourceLanguage: SourceLanguage): Boolean =
+    sourceLanguage.scriptPattern().containsMatchIn(this)
+
 /** Whether the text has any kana or kanji, which reader-app labels, dates and a lone "!?" never do. */
-internal fun String.hasJapaneseScript(): Boolean = CJK.containsMatchIn(this)
+internal fun String.hasJapaneseScript(): Boolean = hasSourceScript(SourceLanguage.JAPANESE)
 
 private val LATIN = Regex("[A-Za-zＡ-Ｚａ-ｚ]")
 
 /**
- * Whether an OCR read is Japanese to translate: it has kana or kanji and no more Latin letters than those, so a
- * reader app's label read with its icon as a stray kana, such as `ぺ。Share`, is left out (#442).
+ * Whether an OCR read belongs to [sourceLanguage]: it has characters of that script and no more Latin letters than
+ * those, so a reader app's label read with its icon as a stray glyph, such as `ぺ。Share`, is left out (#442).
  */
-internal fun String.readsAsJapanese(): Boolean {
-    val japanese = CJK.findAll(this).count()
-    return japanese > 0 && LATIN.findAll(this).count() <= japanese
+internal fun String.readsAs(sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE): Boolean {
+    val scriptCount = sourceLanguage.scriptPattern().findAll(this).count()
+    return scriptCount > 0 && LATIN.findAll(this).count() <= scriptCount
 }
 
-private fun String?.usableTranslation(): String? = this?.takeIf { deadTranslationReason(it) == null }
+private fun String?.usableTranslation(sourceLanguage: SourceLanguage): String? =
+    this?.takeIf { deadTranslationReason(it, sourceLanguage) == null }
 
 /**
  * [originalText] is the bubble's OCR text as read; [sourceText] is what the model was given, which
@@ -85,7 +101,9 @@ data class TranslationResult(
     val errorCode: String? = null,
     val batchOverflowFallback: Boolean = false,
     /** The language the page was asked for, which is what history records. */
-    val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH
+    val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
+    /** The language the page was read from, which is what history and recall record. */
+    val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
 )
 
 /**
@@ -131,12 +149,15 @@ class TranslationEngine(
         blocks: List<ConversationBlock>,
         targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
         glossary: List<GlossaryEntry> = emptyList(),
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
         onBubble: (TranslatedBubble) -> Unit = {}
     ): TranslationResult {
         val ocrById = blocks.flatMap { it.textByBubbleId.entries }.associate { (id, read) -> id to read.text.take(MAX_SOURCE_CHARS) }
-        val page = project(ocrById, blocks, targetLanguage, glossary)
+        val page = project(ocrById, blocks, targetLanguage, sourceLanguage, glossary)
         val bubbles = page.panels.flatten()
-        if (bubbles.isEmpty()) return TranslationResult(emptyList(), "", 0L, targetLanguage = targetLanguage)
+        if (bubbles.isEmpty()) {
+            return TranslationResult(emptyList(), "", 0L, targetLanguage = targetLanguage, sourceLanguage = sourceLanguage)
+        }
 
         val bubbleById = bubbles.associateBy { it.bubbleId }
         fun translated(bubble: TranslatableBubble, text: String?): TranslatedBubble {
@@ -146,11 +167,11 @@ class TranslationEngine(
         val forwarded = mutableMapOf<Int, String>()
         val output = slotProvider().translatePage(page) { bubbleId, text ->
             val bubble = bubbleById[bubbleId] ?: return@translatePage
-            val usable = text.usableTranslation() ?: return@translatePage
+            val usable = text.usableTranslation(sourceLanguage) ?: return@translatePage
             if (forwarded.putIfAbsent(bubbleId, usable) == null) onBubble(translated(bubble, usable))
         }
         val translations = bubbles.map { bubble ->
-            translated(bubble, forwarded[bubble.bubbleId] ?: output.byId[bubble.bubbleId].usableTranslation())
+            translated(bubble, forwarded[bubble.bubbleId] ?: output.byId[bubble.bubbleId].usableTranslation(sourceLanguage))
         }
         translations.filter { it.answered && it.bubbleId !in forwarded }.forEach(onBubble)
         return TranslationResult(
@@ -160,7 +181,8 @@ class TranslationEngine(
             outcome = output.outcome,
             errorCode = output.errorCode,
             batchOverflowFallback = output.batchOverflowFallback,
-            targetLanguage = targetLanguage
+            targetLanguage = targetLanguage,
+            sourceLanguage = sourceLanguage
         )
     }
 
@@ -169,6 +191,7 @@ class TranslationEngine(
         ocrById: Map<Int, String>,
         blocks: List<ConversationBlock>,
         targetLanguage: TargetLanguage,
+        sourceLanguage: SourceLanguage,
         glossary: List<GlossaryEntry>
     ): TranslatablePage = TranslatablePage(
         blocks.map { block ->
@@ -178,7 +201,8 @@ class TranslationEngine(
                     ?.let { TranslatableBubble(bubbleId, glossary.applyTo(it)) }
             }
         }.filter { it.isNotEmpty() },
-        targetLanguage
+        targetLanguage,
+        sourceLanguage
     )
 
     fun endSession() {

@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.PageTranslation
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.bubble.BubbleDetector
@@ -39,7 +40,8 @@ class TranslationPipelineTest {
 
     // The fake OCR sees only a crop, so each box above has its own width to be told apart by.
     private val readsByCropWidth = mapOf(
-        50 to "12:00", 80 to "こんにちは", 60 to "!?", 70 to "よくラるって", 90 to "御意", 40 to "ぺ。Share", 30 to "GPSのっけて"
+        50 to "12:00", 80 to "こんにちは", 60 to "!?", 70 to "よくラるって", 90 to "御意", 40 to "ぺ。Share", 30 to "GPSのっけて",
+        55 to "안녕하세요", 65 to "반가워요", 45 to "ドーン", 35 to "Share"
     )
     // Emulator scores from #366: a garbled caption, and a clean two-kanji line.
     private val confidenceByCropWidth = mapOf(70 to 0.738f, 90 to 0.898f)
@@ -320,5 +322,38 @@ class TranslationPipelineTest {
         )
 
         assertEquals(listOf(110f, 150f, 190f, 250f), result?.page?.typesetBubbles?.single()?.boundingBox?.toList())
+    }
+
+    @Test
+    fun `a Korean page keeps Hangul, drops Latin and katakana, reads left to right and records Korean`() = runTest {
+        val leftKorean = Bubble(10, RectF(20f, 100f, 75f, 200f), 0.9f)
+        val rightKorean = Bubble(11, RectF(200f, 100f, 265f, 200f), 0.9f)
+        val katakanaNoise = Bubble(12, RectF(10f, 300f, 55f, 350f), 0.9f)
+        val latinLabel = Bubble(13, RectF(200f, 300f, 235f, 350f), 0.9f)
+
+        val result = pipeline(rightKorean, leftKorean, katakanaNoise, latinLabel).processPage(
+            page(),
+            targetLanguage = TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.KOREAN
+        )
+
+        assertEquals(listOf(listOf(10 to "안녕하세요"), listOf(11 to "반가워요")), slot.pagePairs())
+        assertEquals(SourceLanguage.KOREAN, slot.pages.single().sourceLanguage)
+        assertEquals(SourceLanguage.KOREAN, result?.translationResult?.sourceLanguage)
+        assertEquals(mapOf(12 to "ドーン", 13 to "Share"), result?.droppedReads)
+    }
+
+    @Test
+    fun `a Korean region threads source language through OCR, slot and result`() = runTest {
+        val result = pipeline().processRegion(
+            page(),
+            RectF(20f, 100f, 75f, 200f),
+            targetLanguage = TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.KOREAN
+        )
+
+        assertEquals(listOf(listOf(1 to "안녕하세요")), slot.pagePairs())
+        assertEquals(SourceLanguage.KOREAN, slot.pages.single().sourceLanguage)
+        assertEquals(SourceLanguage.KOREAN, result?.page?.translationResult?.sourceLanguage)
     }
 }

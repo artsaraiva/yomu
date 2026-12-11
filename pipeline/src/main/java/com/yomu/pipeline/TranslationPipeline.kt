@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Log
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
 import com.yomu.pipeline.bubble.BubbleDetector
@@ -38,14 +39,7 @@ class TranslationPipeline(
         private const val TAG = "TranslationPipeline"
     }
 
-    enum class Stage {
-        BUBBLE_DETECTION,
-        OCR,
-        CONTEXT_ASSEMBLY,
-        TRANSLATION,
-        DONE,
-        ERROR
-    }
+    enum class Stage { BUBBLE_DETECTION, OCR, CONTEXT_ASSEMBLY, TRANSLATION, DONE, ERROR }
 
     interface PipelineCallback {
         fun onStageProgress(stage: Stage, progress: Float)
@@ -71,12 +65,7 @@ class TranslationPipeline(
 
     suspend fun loadModels(paths: ModelPaths): Boolean = withContext(Dispatchers.IO) {
         val bubbleLoaded = bubbleDetector.loadModel(paths.bubbleDetectionPath)
-        val ocrLoaded = ocrEngine.loadModel(
-            paths.ocrPrefillPath,
-            paths.ocrDecodePath,
-            paths.ocrTokenizerPath,
-            paths.ocrPositionsPath
-        )
+        val ocrLoaded = ocrEngine.loadModel(paths.ocrPrefillPath, paths.ocrDecodePath, paths.ocrTokenizerPath, paths.ocrPositionsPath)
         bubbleLoaded && ocrLoaded
     }
 
@@ -97,9 +86,10 @@ class TranslationPipeline(
         onBubble: ((TypesetBubble) -> Unit)? = null,
         ignoredRegions: List<RectF> = emptyList(),
         targetLanguage: TargetLanguage,
-        glossary: List<GlossaryEntry> = emptyList()
+        glossary: List<GlossaryEntry> = emptyList(),
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
     ): PipelineResult? = inference.withLock {
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, glossary, drawnGlyphBoxes = emptyList()) { page ->
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes = emptyList()) { page ->
             bubbleDetector.detect(page, confidenceThreshold).centeredOutside(ignoredRegions)
         }
     }
@@ -121,10 +111,11 @@ class TranslationPipeline(
         targetLanguage: TargetLanguage,
         glossary: List<GlossaryEntry> = emptyList(),
         drawnGlyphBoxes: List<RectF> = emptyList(),
-        firstId: Int = 1
+        firstId: Int = 1,
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
     ): RegionResult? = inference.withLock {
         var found = RegionFound.DETECTED
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, glossary, drawnGlyphBoxes) { page ->
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes) { page ->
             val (crop, box) = cropToRegion(page, region)
             val detected = bubbleDetector.detect(crop, confidenceThreshold)
             regionBubbles(box, detected, ignoredRegions + drawnGlyphBoxes, firstId).also { found = it.found }.bubbles
@@ -148,6 +139,7 @@ class TranslationPipeline(
         onOcrComplete: ((bubbleId: Int, ocrText: String, bounds: RectF) -> Unit)?,
         onBubble: ((TypesetBubble) -> Unit)?,
         targetLanguage: TargetLanguage,
+        sourceLanguage: SourceLanguage,
         glossary: List<GlossaryEntry>,
         drawnGlyphBoxes: List<RectF>,
         findBubbles: (Bitmap) -> List<Bubble>
@@ -187,7 +179,9 @@ class TranslationPipeline(
                 currentStage = Stage.ERROR
                 return null
             }
-            return translateBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, glossary, drawnGlyphBoxes)
+            return translateBubbles(
+                bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes
+            )
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
             throw e
@@ -210,6 +204,7 @@ class TranslationPipeline(
         onOcrComplete: ((bubbleId: Int, ocrText: String, bounds: RectF) -> Unit)?,
         onBubble: ((TypesetBubble) -> Unit)?,
         targetLanguage: TargetLanguage,
+        sourceLanguage: SourceLanguage,
         glossary: List<GlossaryEntry>,
         drawnGlyphBoxes: List<RectF>
     ): PipelineResult {
@@ -218,6 +213,7 @@ class TranslationPipeline(
         val reads = ocrEngine.readBubbles(
             bitmap,
             bubbles,
+            sourceLanguage = sourceLanguage,
             onRead = { bubble, read -> onOcrComplete?.invoke(bubble.id, read.text, bubble.boundingBox) },
             onProgress = { share -> callback?.onStageProgress(Stage.OCR, 0.2f + share * 0.3f) }
         )
@@ -225,11 +221,7 @@ class TranslationPipeline(
 
         currentStage = Stage.CONTEXT_ASSEMBLY
         callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.5f)
-        val pageContext = contextAssembler.assemble(
-            bubbles = bubbles,
-            ocrResults = reads.translatable,
-            page = bitmap
-        )
+        val pageContext = contextAssembler.assemble(bubbles, reads.translatable, bitmap, sourceLanguage.defaultReadingDirection)
         // Typeset into the bubble interior; boundingBox stays the detector's glyph box, which
         // OCR crops and panel grouping are tuned to. Computed before translation so each bubble
         // is typeset the moment it arrives.
@@ -253,7 +245,7 @@ class TranslationPipeline(
         val arrived = mutableMapOf<Int, TypesetBubble>()
         val pageSizes = PageFontSizes()
         var firstBubbleAt: Long? = null
-        val translationResult = translationEngine.translate(pageContext.blocks, targetLanguage, glossary) { translated ->
+        val translationResult = translationEngine.translate(pageContext.blocks, targetLanguage, glossary, sourceLanguage) { translated ->
             val typesetStart = System.nanoTime()
             val typeset = typesetter.typeset(translated, renderAreas.getValue(translated.bubbleId), pageSizes)
             typesetNanos += System.nanoTime() - typesetStart

@@ -4,6 +4,7 @@ import android.graphics.RectF
 import com.yomu.core.ERROR_ENGLISH_ONLY
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.PageTranslation
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationOutcome
 import com.yomu.core.TranslationStatus
@@ -424,6 +425,101 @@ class TranslationEngineTest {
         val result = TranslationEngine { slot }.translate(listOf(block(1 to "\u3053\u3093\u306b\u3061\u306f", 2 to "\u307e\u305f\u306d")))
 
         assertNull(result.readerFailure())
+    }
+
+    @Test
+    fun readsAs_koreanAcceptsHangulDialogueAndJamoWithNumbersOrPunctuation() {
+        listOf("안녕하세요", "잠깐만?!", "123번 출구", "OK 알았어", "ㅋㅋㅋ", "ㅠㅠ", "\u1100\u1161").forEach { text ->
+            assertTrue(text, text.readsAs(SourceLanguage.KOREAN))
+        }
+    }
+
+    @Test
+    fun readsAs_koreanRejectsLatinUiLabelsAndKatakanaNoise() {
+        listOf("Share", "Settings", "12:00", "!?", "……", "ㅋShare", "가。Settings", "ドーン", "カタカナ", "こんにちは", "御意").forEach { text ->
+            assertFalse(text, text.readsAs(SourceLanguage.KOREAN))
+        }
+    }
+
+    @Test
+    fun readsAs_japaneseAcceptsKanaOrKanjiAndRejectsHangulOrLatinLabels() {
+        listOf("こんにちは", "え?!", "GPSのっけて").forEach { text ->
+            assertTrue(text, text.readsAs(SourceLanguage.JAPANESE))
+        }
+        listOf("안녕하세요", "ㅋㅋㅋ", "Share", "ぺ。Share", "12:00").forEach { text ->
+            assertFalse(text, text.readsAs(SourceLanguage.JAPANESE))
+        }
+    }
+
+    @Test
+    fun deadTranslationReason_koreanFlagsHangulResidueAndKoreanRefusals() {
+        assertNull(deadTranslationReason("Good morning!", SourceLanguage.KOREAN))
+        assertEquals("empty", deadTranslationReason(null, SourceLanguage.KOREAN))
+        assertEquals("empty", deadTranslationReason("   ", SourceLanguage.KOREAN))
+        assertEquals("korean residue", deadTranslationReason("안녕, everyone", SourceLanguage.KOREAN))
+        assertEquals("korean residue", deadTranslationReason("Wait ㅋㅋㅋ", SourceLanguage.KOREAN))
+        assertEquals("korean residue", deadTranslationReason("Hi \u1100\u1161", SourceLanguage.KOREAN))
+        assertEquals("non-translation", deadTranslationReason("Translate these Korean lines:", SourceLanguage.KOREAN))
+        assertEquals("non-translation", deadTranslationReason("Please provide the Korean text you want translated.", SourceLanguage.KOREAN))
+        assertEquals("non-translation", deadTranslationReason("The English translation of the given Korean text is: Hello", SourceLanguage.KOREAN))
+        assertEquals("non-translation", deadTranslationReason("The Korean text \"안녕\" translates to \"Hello\" in English.", SourceLanguage.KOREAN))
+    }
+
+    @Test
+    fun looksLikeNonTranslation_flagsKoreanAndChinesePatternsButKeepsLegitDialogue() {
+        assertTrue(looksLikeNonTranslation("Translate these Korean lines:"))
+        assertTrue(looksLikeNonTranslation("Translate these Chinese lines:"))
+        assertTrue(looksLikeNonTranslation("Please provide the Korean text to translate."))
+        assertTrue(looksLikeNonTranslation("Please provide the Chinese text to translate."))
+        assertTrue(looksLikeNonTranslation("The English translation of the given Chinese text is: Hello"))
+        assertTrue(looksLikeNonTranslation("The Chinese text \"你好\" translates to \"Hello\"."))
+        assertFalse(looksLikeNonTranslation("The Korean text on that sign scared me."))
+        assertFalse(looksLikeNonTranslation("The Chinese text in that book is old."))
+    }
+
+    @Test
+    fun translate_passesSourceLanguageRecordsItAndFiltersKoreanResidue() = runTest {
+        val slot = FakeTranslationSlot(
+            PageTranslation(mapOf(1 to "안녕, everyone", 2 to "Hello!"), "", 1L),
+            reports = listOf(1 to "안녕, everyone", 2 to "Hello!")
+        )
+        val forwarded = mutableListOf<TranslatedBubble>()
+
+        val result = TranslationEngine { slot }.translate(
+            listOf(block(1 to "안녕", 2 to "안녕하세요")),
+            TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.KOREAN
+        ) { forwarded += it }
+
+        assertEquals(SourceLanguage.KOREAN, slot.pages.single().sourceLanguage)
+        assertEquals(SourceLanguage.KOREAN, result.sourceLanguage)
+        assertEquals(listOf(2 to "Hello!"), forwarded.map { it.bubbleId to it.translatedText })
+        assertEquals(listOf(false, true), result.translations.map { it.answered })
+        assertEquals(listOf("안녕", "Hello!"), result.translations.map { it.translatedText })
+    }
+
+    @Test
+    fun translate_emptyPagePreservesExplicitSourceLanguage() = runTest {
+        val slot = FakeTranslationSlot(PageTranslation(emptyMap(), "", 1L))
+
+        val result = TranslationEngine { slot }.translate(
+            listOf(block(1 to "")),
+            TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.KOREAN
+        )
+
+        assertEquals(SourceLanguage.KOREAN, result.sourceLanguage)
+        assertTrue(slot.pages.isEmpty())
+    }
+
+    @Test
+    fun translate_defaultsSourceLanguageToJapanese() = runTest {
+        val slot = FakeTranslationSlot(PageTranslation(mapOf(1 to "Hello"), "", 1L))
+
+        val result = TranslationEngine { slot }.translate(listOf(block(1 to "こんにちは")))
+
+        assertEquals(SourceLanguage.JAPANESE, slot.pages.single().sourceLanguage)
+        assertEquals(SourceLanguage.JAPANESE, result.sourceLanguage)
     }
 
     /** Builds a panel with synthetic bounds, OCR text keyed by bubble ID, and the requested reading order. */
