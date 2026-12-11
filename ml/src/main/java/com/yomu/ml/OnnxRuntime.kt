@@ -29,6 +29,12 @@ class OnnxRuntime(private val context: Context) {
         val bbox: FloatArray
     )
 
+    /** A dynamic-shape float tensor returned by [runFloatTensor], detached from native ORT memory. */
+    data class TensorResult(
+        val data: FloatArray,
+        val shape: LongArray
+    )
+
     fun init() {
         if (ortEnv == null) {
             ortEnv = OrtEnvironment.getEnvironment()
@@ -75,6 +81,36 @@ class OnnxRuntime(private val context: Context) {
             }
         } catch (e: Exception) {
             Log.e(TAG, "runInference failed for $modelName: ${e.message}", e)
+            null
+        }
+    }
+
+    /**
+     * Runs a single-input float tensor graph loaded at [modelPath] with [input] of [inputShape] bound to [inputName]
+     * and returns its first float output with its shape, or null when the model is not loaded or inference fails.
+     */
+    fun runFloatTensor(
+        modelPath: String,
+        inputName: String,
+        input: FloatArray,
+        inputShape: LongArray
+    ): TensorResult? {
+        val session = loadedModels[modelPath] ?: return null
+        val env = ortEnv ?: return null
+        return try {
+            val inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(input), inputShape)
+            try {
+                val result = session.run(mapOf(inputName to inputTensor))
+                try {
+                    extractFirstFloatTensor(result)
+                } finally {
+                    result.close()
+                }
+            } finally {
+                inputTensor.close()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "runFloatTensor failed for $modelPath: ${e.message}", e)
             null
         }
     }
@@ -196,6 +232,12 @@ internal fun readFloatBuffer(buffer: FloatBuffer): FloatArray {
     val output = FloatArray(copy.remaining())
     copy.get(output)
     return output
+}
+
+internal fun extractFirstFloatTensor(result: OrtSession.Result): OnnxRuntime.TensorResult? {
+    if (result.size() <= 0) return null
+    val output = result.get(0) as? OnnxTensor ?: return null
+    return OnnxRuntime.TensorResult(readFloatBuffer(output.floatBuffer), output.info.shape.copyOf())
 }
 
 internal fun readLongBuffer(buffer: LongBuffer): LongArray {
