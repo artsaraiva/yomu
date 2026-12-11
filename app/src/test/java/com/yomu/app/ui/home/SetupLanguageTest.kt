@@ -7,9 +7,11 @@ import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.ReadingModelSelection
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
+import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.ml.LlamaTranslationBridge
 import com.yomu.pipeline.TranslationPipeline
@@ -43,7 +45,8 @@ class SetupLanguageTest {
             Mockito.mock(Typesetter::class.java)
         ),
         Mockito.mock(ModelManager::class.java),
-        TargetLanguageStore(prefs)
+        TargetLanguageStore(prefs),
+        SourceLanguageStore(prefs)
     )
     private val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
     private val language = SetupLanguage(slots, prefs, state)
@@ -81,5 +84,25 @@ class SetupLanguageTest {
 
         assertFalse(state.value.setupLanguageChosen)
         assertTrue(language.wasChosen())
+    }
+
+    @Test
+    fun `choosing Korean in setup persists Korean and keeps an eligible translator`() = runTest {
+        assertEquals(SourceLanguage.JAPANESE, slots.chosenSourceLanguage())
+
+        language.chooseSource(SourceLanguage.KOREAN)
+
+        assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
+        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+    }
+
+    @Test
+    fun `choosing Korean in setup replaces a Japanese-only translator with the recommended one`() = runTest {
+        slots.pick(ModelType.LLM, Constants.CAT_TRANSLATION_MODEL_ID, ModelStatus.AVAILABLE, eightGb)
+
+        language.chooseSource(SourceLanguage.KOREAN)
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(SourceLanguage.KOREAN, slots.chosenSourceLanguage())
     }
 }

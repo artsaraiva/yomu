@@ -20,6 +20,7 @@ import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
 data class HomeUiState(
@@ -48,11 +49,16 @@ data class HomeUiState(
     val showAllModels: Boolean = false,
     val translationSelectedId: String? = null,
     val translationPendingId: String? = null,
+    val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+    /** The source language setup shows as chosen, which may still wait on its translator's download (ADR-0027). */
+    val setupSourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The language setup shows as chosen, which may still wait on its translator's download (#547). */
     val setupLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
+    /** The model switch a source language choice is waiting on the reader to accept or dismiss (ADR-0027), or null. */
+    val sourceLanguageOffer: LanguageSwitch.SourceOffer? = null,
     /** The crash of the phone model in use the reader hasn't answered, with the smaller model offered (#594), or null. */
     val crashOffer: CrashOffer? = null,
     /** The registered translators' groups, listed in the picker after the phone's (#534). */
@@ -86,10 +92,17 @@ data class HomeUiState(
 
     fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget)
 
-    fun languageBlock(deliverable: SlotDeliverable): String? = ModelSlotSelection.languageBlock(deliverable, targetLanguage)
+    fun languageBlock(deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(deliverable, sourceLanguage, targetLanguage)
+
+    fun setupLanguageBlock(deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(deliverable, setupSourceLanguage, setupLanguage)
 
     fun languageUnavailable(language: TargetLanguage): String? =
         ModelSlotSelection.languageUnavailable(language, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits)
+
+    fun sourceLanguageUnavailable(source: SourceLanguage): String? =
+        ModelSlotSelection.sourceLanguageUnavailable(source, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits)
 
     /**
      * The phone models the picker lists, in catalog order: the downloaded ones, any downloading, and the selected and

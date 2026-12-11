@@ -36,6 +36,7 @@ import com.yomu.app.ui.settings.NameGlossarySettings
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SettingsViewModel
 import com.yomu.app.ui.settings.TranslatorSettings
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
 private const val SETTINGS_ROOT = "settings/root"
@@ -50,6 +51,8 @@ fun AppNavigation(
     onRequestScreenCapture: () -> Unit = {},
     languageRequest: TargetLanguage? = null,
     onLanguageRequestHandled: () -> Unit = {},
+    sourceLanguageRequest: SourceLanguage? = null,
+    onSourceLanguageRequestHandled: () -> Unit = {},
     routeRequest: String? = null,
     onRouteRequestHandled: () -> Unit = {},
     translatorScreens: Set<TranslatorScreen> = emptySet(),
@@ -61,6 +64,10 @@ fun AppNavigation(
     LaunchedEffect(languageRequest) {
         languageRequest?.let(viewModel::chooseLanguage)
         onLanguageRequestHandled()
+    }
+    LaunchedEffect(sourceLanguageRequest) {
+        sourceLanguageRequest?.let(viewModel::chooseSourceLanguage)
+        onSourceLanguageRequestHandled()
     }
     state.languageOffer?.let {
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)

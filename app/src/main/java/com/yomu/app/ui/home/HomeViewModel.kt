@@ -9,7 +9,6 @@ import androidx.lifecycle.viewModelScope
 import com.yomu.app.db.HistoryDao
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.CrashRecovery
-import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.OverlayService
@@ -20,6 +19,7 @@ import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -65,6 +65,7 @@ class HomeViewModel @Inject constructor(
         setupDownload.run().also { done -> if (done) refreshSlots() }
     }
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
+    private val homeLanguage = HomeLanguage(slotSelection, _uiState, { it.withSlots() }, ::downloadIfPending)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
     private val serviceStateReceiver = ServiceStateReceiver(_uiState)
 
@@ -129,12 +130,14 @@ class HomeViewModel @Inject constructor(
     /** Setup hands the pages to [translatorId] in place of the phone model, which it then skips; null takes the phone model back. */
     fun setupWith(translatorId: String?) = _uiState.update { it.copy(setupTranslatorId = translatorId) }
 
-    /** Setup's language, which may change the translator in the kit (#547). */
+    /** Setup's target language, which may change the translator in the kit (#547). */
     fun chooseSetupLanguage(language: TargetLanguage) {
-        viewModelScope.launch {
-            setupLanguage.choose(language)
-            _uiState.update { it.withSlots() }
-        }
+        viewModelScope.launch { setupLanguage.choose(language); refreshSlots() }
+    }
+
+    /** Setup's source language, which may change the translator in the kit (ADR-0027). */
+    fun chooseSetupSourceLanguage(source: SourceLanguage) {
+        viewModelScope.launch { setupLanguage.chooseSource(source); refreshSlots() }
     }
 
     fun confirmSetupLanguage() = setupLanguage.confirm()
@@ -191,22 +194,18 @@ class HomeViewModel @Inject constructor(
     }
 
     /** From Home's language sheet, or from the overlay's when its switch needs the model offer (#338). */
-    fun chooseLanguage(language: TargetLanguage) {
-        viewModelScope.launch {
-            val switch = slotSelection.switchLanguage(language)
-            _uiState.update { it.copy(languageOffer = switch as? LanguageSwitch.Offer).withSlots() }
-        }
-    }
+    fun chooseLanguage(language: TargetLanguage) { viewModelScope.launch { homeLanguage.chooseTarget(language) } }
 
-    fun acceptLanguageOffer() {
-        val offer = _uiState.value.languageOffer ?: return
-        _uiState.update { it.copy(languageOffer = null) }
-        viewModelScope.launch {
-            if (slotSelection.accept(offer, _uiState.value.fitBudget.totalMemBytes)) downloadIfPending(offer.model.id)
-        }
-    }
+    fun acceptLanguageOffer() { viewModelScope.launch { homeLanguage.acceptTargetOffer() } }
 
-    fun declineLanguageOffer() = _uiState.update { it.copy(languageOffer = null) }
+    fun declineLanguageOffer() = homeLanguage.declineTargetOffer()
+
+    /** From Home's language sheet, or from the overlay's when its switch needs the source model offer (ADR-0027). */
+    fun chooseSourceLanguage(source: SourceLanguage) { viewModelScope.launch { homeLanguage.chooseSource(source) } }
+
+    fun acceptSourceLanguageOffer() { viewModelScope.launch { homeLanguage.acceptSourceOffer() } }
+
+    fun dismissSourceLanguageOffer() = homeLanguage.dismissSourceOffer()
 
     /** The reader's answer to the crash prompt (#594): accepting picks the smaller model offered, downloading it if needed. */
     fun answerCrashOffer(accept: Boolean) {
@@ -258,7 +257,9 @@ class HomeViewModel @Inject constructor(
             showAllModels = showAllModelsStore.load(),
             translationSelectedId = slotSelection.selectedId(ModelType.LLM),
             translationPendingId = slotSelection.pendingId(ModelType.LLM),
-            // With the slots, since a download that never completes can return the language to English.
+            // With the slots, since a download that never completes can return the language to its default.
+            sourceLanguage = slotSelection.sourceLanguage(),
+            setupSourceLanguage = slotSelection.chosenSourceLanguage(),
             targetLanguage = slotSelection.targetLanguage(),
             setupLanguage = slotSelection.chosenLanguage(),
             // Read from the stored settings, so opening the picker never contacts the server.

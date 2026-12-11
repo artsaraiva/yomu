@@ -5,6 +5,7 @@ import javax.inject.Inject
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.app.ui.theme.*
 import android.content.Intent
@@ -34,8 +35,9 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var translatorScreens: Set<@JvmSuppressWildcards TranslatorScreen>
     @Inject lateinit var translatorPageSides: Set<@JvmSuppressWildcards TranslatorPageSide>
 
-    /** A language the overlay's switch asked for, waiting for Home to offer the model it needs (#338). */
+    /** A language the overlay's switch asked for, waiting for Home to offer the model it needs (#338, ADR-0027). */
     private var languageRequest by mutableStateOf<TargetLanguage?>(null)
+    private var sourceLanguageRequest by mutableStateOf<SourceLanguage?>(null)
     private var routeRequest by mutableStateOf<String?>(null)
 
     private val screenCaptureLauncher = registerForActivityResult(
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) {
             languageRequest = intent.languageRequest()
+            sourceLanguageRequest = intent.sourceLanguageRequest()
             routeRequest = intent.getStringExtra(EXTRA_ROUTE)
         }
 
@@ -118,6 +121,8 @@ class MainActivity : ComponentActivity() {
                     onRequestScreenCapture = { launchScreenCaptureConsent() },
                     languageRequest = languageRequest,
                     onLanguageRequestHandled = { languageRequest = null },
+                    sourceLanguageRequest = sourceLanguageRequest,
+                    onSourceLanguageRequestHandled = { sourceLanguageRequest = null },
                     routeRequest = routeRequest,
                     onRouteRequestHandled = { routeRequest = null },
                     translatorScreens = translatorScreens,
@@ -130,15 +135,23 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         languageRequest = intent.languageRequest()
+        sourceLanguageRequest = intent.sourceLanguageRequest()
         routeRequest = intent.getStringExtra(EXTRA_ROUTE)
     }
 
     private fun Intent.languageRequest(): TargetLanguage? = TargetLanguage.fromCode(getStringExtra(EXTRA_TARGET_LANGUAGE))
 
+    private fun Intent.sourceLanguageRequest(): SourceLanguage? = parseSourceLanguageExtra(getStringExtra(EXTRA_SOURCE_LANGUAGE))
+
     companion object {
         const val EXTRA_TARGET_LANGUAGE = "target_language"
+        const val EXTRA_SOURCE_LANGUAGE = Constants.PREF_SOURCE_LANGUAGE
 
         /** A screen to open, by navigation route, such as the one a status-line action names (#534). */
         const val EXTRA_ROUTE = "route"
     }
 }
+
+/** Parses an explicit source-language intent extra, returning null when absent or unrecognized. */
+internal fun parseSourceLanguageExtra(code: String?): SourceLanguage? =
+    code?.let { c -> SourceLanguage.entries.firstOrNull { it.code == c } }
