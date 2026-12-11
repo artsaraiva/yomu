@@ -1,6 +1,6 @@
 # Yomu
 
-Manga translation for Android, on the device by default. A page is captured when the reader taps the floating button, or once the screen settles on a new page in [[auto mode]]; its speech bubbles are detected and read on the phone, and the text is translated there too, unless the reader points Yomu at their own server.
+Manga, manhwa and manhua translation for Android, on the device by default. A page is captured when the reader taps the floating button, or once the screen settles on a new page in [[auto mode]]; its speech bubbles are detected and read on the phone, and the text is translated there too, unless the reader points Yomu at their own server.
 
 ## Language
 
@@ -35,7 +35,7 @@ The short, hand-picked list of [[rung|rungs]] Yomu may recommend from, ordered b
 _Avoid_: model ranking, tier list, device tier
 
 **Language label**:
-English only or Multilingual, shown beside a [[deliverable]]'s size and [[speed label]] so a reader knows before downloading whether it can translate into their [[target language]]. Multilingual means documentation from the model's maker — its card, release notes, technical report or the maker's published language list — names every target language Yomu offers. Anything less is English only, and readers' impressions never count.
+English only or Multilingual, shown beside a [[deliverable]]'s size and [[speed label]] so a reader knows before downloading whether it can translate into their [[target language]]. Multilingual means documentation from the model's maker — its card, release notes, technical report or the maker's published language list — names every target language Yomu offers. Anything less is English only, and readers' impressions never count. The same maker-named-list rule governs which [[source language|source languages]] a deliverable is eligible to read.
 _Avoid_: language tier, language support level
 
 **Model family**:
@@ -77,7 +77,7 @@ The reader's own list of [[glossary entry|glossary entries]], one for every page
 _Avoid_: dictionary, term base, translation memory
 
 **Glossary entry**:
-A Japanese *term* and the *rendering* that replaces it in a bubble's source text before the page is translated. One rendering per entry, written by the reader in the language they read, and used as written whatever the [[target language]].
+A [[source language]] *term* and the *rendering* that replaces it in a bubble's source text before the page is translated. One rendering per entry, written by the reader in the language they read, and used as written whatever the [[target language]].
 _Avoid_: glossary rule, substitution, mapping
 
 **Panel**:
@@ -95,7 +95,7 @@ A reading mode the reader switches on in which the page the screen settles on is
 _Avoid_: auto-translate, continuous mode, hands-free mode
 
 **Page recall**:
-Showing an already translated page again, instantly, when the reader captures the same page in the same overlay session with the same [[translator]], [[deliverable]], server model (for the [[network translator]]), [[target language]] and every other setting that shapes the result. Keyed on a fingerprint of the captured frame, with the status bar and the floating button left out, never on source lines.
+Showing an already translated page again, instantly, when the reader captures the same page in the same overlay session with the same [[translator]], [[deliverable]], server model (for the [[network translator]]), [[source language]], [[target language]] and every other setting that shapes the result. Keyed on a fingerprint of the captured frame, with the status bar and the floating button left out, never on source lines.
 _Avoid_: page cache, translation cache, page memory
 
 **Page report**:
@@ -110,8 +110,12 @@ _Avoid_: history, saved translations
 Part of the screen the reader boxes from the reading panel, so only what is inside it is translated, as a page of its own. Where nothing is detected in the box, the box is read as one bubble. On the screen of the last page, translated with the same settings, it adds to that page. The box then stays, framed in paper with an "×" beside it: every later page, tapped or turned in auto mode, reads only it, until the reader lets it go with the "×" or from the reading panel, or the screen turns. A double-tap on the floating button, or the reading panel, opens the box to move and resize it; each box drawn says so on the status line until the reader first opens one.
 _Avoid_: crop, selection, capture region, area
 
+**Source language**:
+The language of the comic being read: Japanese (the default), Korean, or Chinese. Always chosen explicitly — never guessed — and the single source of truth for the OCR reader, script filter, reading direction and translation prompt.
+_Avoid_: input language, origin language, comic language
+
 **Target language**:
-The language the reader reads translations in. The source is always Japanese; English is the default and the only target an English-only [[deliverable]] can produce.
+The language the reader reads translations in. English is the default and the only target an English-only [[deliverable]] can produce.
 _Avoid_: output language, destination language, locale
 
 **Time to first bubble**:

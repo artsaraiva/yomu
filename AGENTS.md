@@ -96,7 +96,7 @@ Code and test-quality rules live in `CODING_STANDARDS.md`; review checks every d
 
 - **Stack:** Kotlin, Jetpack Compose, Hilt, Room, ONNX Runtime, llama.cpp
 - **Architecture:** Main app + foreground overlay service
-- **Scope:** Japanese → English, Brazilian Portuguese, Spanish, French, German and Russian; single-page, Android, on-device by default with the reader's own server as an opt-in translator (ADR-0023), system-wide overlay
+- **Scope:** Japanese, Korean and Mandarin Chinese → English, Brazilian Portuguese, Spanish, French, German and Russian; single-page, Android, on-device by default with the reader's own server as an opt-in translator (ADR-0023), system-wide overlay (ADR-0027)
 ### When stuck
 
 1. Read the relevant spec or plan doc first.
