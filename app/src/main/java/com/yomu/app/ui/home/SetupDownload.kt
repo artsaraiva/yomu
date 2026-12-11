@@ -23,6 +23,7 @@ internal class SetupDownload(
             it.copy(setupStarted = true, setupError = false, setupFailedId = null, setupDownloadsReady = false, onMeteredNetwork = modelManager.isOnMeteredNetwork())
         }
         var current: String? = null
+        var paused = false
         try {
             modelManager.refreshModelList()
             for (type in state.value.setupTypes) {
@@ -36,7 +37,10 @@ internal class SetupDownload(
                 if (modelManager.getModel(id)?.status != ModelStatus.READY) {
                     current = id
                     val size = slotSelection.deliverables(type).firstOrNull { it.id == id }?.sizeBytes ?: 0L
-                    state.update { it.copy(setupDownload = ModelManager.DownloadProgress(id, 0L, size, 0)) }
+                    // A resume picks up the bytes an earlier try left (#664), so the bar starts there, not at zero.
+                    val onDisk = modelManager.bytesOnDisk(id)
+                    val percent = if (size > 0) (onDisk * 100 / size).toInt() else 0
+                    state.update { it.copy(setupDownload = ModelManager.DownloadProgress(id, onDisk, size, percent)) }
                     val success = modelManager.downloadModel(id) { progress ->
                         state.update { it.copy(setupDownload = progress) }
                     }
@@ -52,12 +56,14 @@ internal class SetupDownload(
             state.update { it.copy(models = models, setupDownloadsReady = true) }
             return true
         } catch (cancelled: CancellationException) {
+            paused = true
             throw cancelled
         } catch (_: Exception) {
             state.update { it.copy(setupError = true, setupFailedId = current) }
             return false
         } finally {
-            state.update { it.copy(setupDownload = null) }
+            // A pause keeps the row where it stopped, so the bar holds until the resume carries on from there.
+            if (!paused) state.update { it.copy(setupDownload = null) }
         }
     }
 }
