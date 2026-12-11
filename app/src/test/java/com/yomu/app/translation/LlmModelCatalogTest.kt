@@ -3,6 +3,7 @@ package com.yomu.app.translation
 import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.core.TranslationPromptMode
 import com.yomu.core.withinBounds
@@ -248,6 +249,7 @@ class LlmModelCatalogTest {
             assertEquals(id, base.kvCacheBytesPerToken, option.kvCacheBytesPerToken)
             assertEquals(id, base.generationDefaults, option.generationDefaults)
             assertEquals(id, base.systemMessage, option.systemMessage)
+            assertEquals(id, base.sourceLanguages, option.sourceLanguages)
         }
     }
 
@@ -349,6 +351,38 @@ class LlmModelCatalogTest {
     }
 
     @Test
+    fun `only entries whose maker names Korean are eligible to read Korean`() {
+        val koreanEligible = setOf(
+            Constants.QWEN25_15B_MODEL_ID,
+            Constants.QWEN35_08B_MODEL_ID,
+            Constants.QWEN35_2B_MODEL_ID,
+            Constants.QWEN35_4B_MODEL_ID,
+            Constants.QWEN35_9B_MODEL_ID,
+            Constants.QWEN35_2B_UNCENSORED_MODEL_ID,
+            Constants.QWEN35_4B_UNCENSORED_MODEL_ID,
+            Constants.QWEN35_9B_UNCENSORED_MODEL_ID,
+            Constants.QWEN3_4B_2507_MODEL_ID,
+            Constants.MINISTRAL3_3B_MODEL_ID,
+            Constants.MINISTRAL3_8B_MODEL_ID,
+            Constants.HY_MT2_18B_MODEL_ID
+        )
+        val japaneseOnly = setOf(
+            Constants.CAT_TRANSLATION_MODEL_ID,
+            Constants.CAT_TRANSLATION_14B_MODEL_ID,
+            Constants.GEMMA4_E2B_MODEL_ID,
+            Constants.GEMMA4_E4B_MODEL_ID,
+            Constants.GEMMA4_E2B_UNCENSORED_MODEL_ID,
+            Constants.GEMMA4_E4B_UNCENSORED_MODEL_ID,
+            Constants.TERNARY_BONSAI_4B_MODEL_ID,
+            Constants.TERNARY_BONSAI_8B_MODEL_ID
+        )
+
+        assertEquals(koreanEligible, LlmModelCatalog.ALL.filter { SourceLanguage.KOREAN in it.sourceLanguages }.map { it.id }.toSet())
+        assertEquals(japaneseOnly, LlmModelCatalog.ALL.filter { it.sourceLanguages == setOf(SourceLanguage.JAPANESE) }.map { it.id }.toSet())
+        LlmModelCatalog.ALL.forEach { assertTrue(it.displayName, SourceLanguage.JAPANESE in it.sourceLanguages) }
+    }
+
+    @Test
     fun `Ministral 3 3B and 8B are experimental page-batch entries`() {
         listOf(Constants.MINISTRAL3_3B_MODEL_ID, Constants.MINISTRAL3_8B_MODEL_ID).forEach { id ->
             val option = LlmModelCatalog.fromId(id)!!
@@ -385,6 +419,30 @@ class LlmModelCatalogTest {
         listOf(Constants.MINISTRAL3_3B_MODEL_ID, Constants.MINISTRAL3_8B_MODEL_ID).forEach { id ->
             val option = LlmModelCatalog.fromId(id)!!
             assertTrue(option.displayName, option.systemMessage.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `Ministral 3 system message keeps Japanese to English unchanged and names Korean and target dynamically`() {
+        listOf(Constants.MINISTRAL3_3B_MODEL_ID, Constants.MINISTRAL3_8B_MODEL_ID).forEach { id ->
+            val profile = LlmModelCatalog.profileFor(
+                LlmModelCatalog.fromId(id)!!, File("m"), GenerationParams(), RuntimeLimits(), fit(twelveGb)
+            )
+            assertEquals(
+                id,
+                "You are a manga translator. You translate Japanese into natural English.",
+                profile.systemMessageFor(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH)
+            )
+            assertEquals(
+                id,
+                "You are a manga translator. You translate Korean into natural English.",
+                profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.ENGLISH)
+            )
+            assertEquals(
+                id,
+                "You are a manga translator. You translate Korean into natural Brazilian Portuguese.",
+                profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE)
+            )
         }
     }
 
@@ -546,6 +604,22 @@ class LlmModelCatalogTest {
 
         assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH).id)
         assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH).id)
+        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
+        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
+    }
+
+    @Test
+    fun `recommended skips rungs that cannot read the source language`() {
+        val japaneseOnlyFloor = listOf(Constants.CAT_TRANSLATION_MODEL_ID, Constants.QWEN25_15B_MODEL_ID)
+
+        assertEquals(
+            Constants.CAT_TRANSLATION_MODEL_ID,
+            LlmModelCatalog.recommended(fourGb, TargetLanguage.ENGLISH, SourceLanguage.JAPANESE, japaneseOnlyFloor).id
+        )
+        assertEquals(
+            Constants.QWEN25_15B_MODEL_ID,
+            LlmModelCatalog.recommended(fourGb, TargetLanguage.ENGLISH, SourceLanguage.KOREAN, japaneseOnlyFloor).id
+        )
     }
 
     @Test

@@ -71,7 +71,7 @@ class ModelSlotSelection @Inject constructor(
 
     /** The recommended model for a phone with [totalMemBytes] in the reader's language, from [ladder] (ADR-0026). */
     fun recommendedId(totalMemBytes: Long, ladder: List<String> = LlmModelCatalog.LADDER): String =
-        LlmModelCatalog.recommended(totalMemBytes, chosenLanguage(), ladder).id
+        LlmModelCatalog.recommended(totalMemBytes, chosenLanguage(), ladder = ladder).id
 
     /**
      * The model setup fetches for [type]'s slot: the waiting pick, else the model in use, else the slot's default, so a
