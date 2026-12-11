@@ -6,6 +6,7 @@ import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.ResourceLimit
+import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.core.SourceLanguage
@@ -36,8 +37,9 @@ class ModelSlotSelection(
         reading: ReadingModelSelection,
         pipeline: TranslationPipeline,
         models: ModelManager,
-        languages: TargetLanguageStore
-    ) : this(translation, reading, pipeline, models, languages, { SourceLanguage.JAPANESE }, {})
+        languages: TargetLanguageStore,
+        sourceLanguages: SourceLanguageStore
+    ) : this(translation, reading, pipeline, models, languages, sourceLanguages::load, sourceLanguages::save)
 
     private val pending = mutableMapOf<ModelType, String>()
     private val pendingLanguages = PendingLanguages(languages::save, writeSource)
@@ -266,6 +268,9 @@ class ModelSlotSelection(
 
         fun languageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? =
             targetLanguageBlock(deliverable, language)
+
+        fun languageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
+            combinedLanguageBlock(deliverable, source, target)
 
         fun languageUnavailable(
             language: TargetLanguage,
