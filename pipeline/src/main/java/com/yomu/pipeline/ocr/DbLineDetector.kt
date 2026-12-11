@@ -62,7 +62,7 @@ class DbLineDetector(private val onnxRuntime: OnnxRuntime) {
      * full-crop box when the model is not loaded, inference fails, or no line box survives thresholding.
      */
     fun detectLines(pixels: IntArray, width: Int, height: Int): List<DetectedLine> {
-        if (width <= 0 || height <= 0) return emptyList()
+        if (width <= 0 || height <= 0 || pixels.size < width * height) return emptyList()
         val path = modelPath
         if (path == null || !onnxRuntime.isModelLoaded(path)) {
             return listOf(fullCropLine(width, height))

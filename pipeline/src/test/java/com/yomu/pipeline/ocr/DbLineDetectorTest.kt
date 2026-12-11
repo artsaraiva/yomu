@@ -337,4 +337,34 @@ class DbLineDetectorTest {
         assertFalse(detector.load("missing.onnx"))
         assertFalse(detector.isLoaded())
     }
+
+    @Test
+    fun `extractLines maps padded and scaled probability map coordinates back to original crop pixels`() {
+        // orig 80x40 with pad=12 -> padded 104x64 -> dbTargetSize = 224x128 (scaleX = 104/224, scaleY = 64/128 = 0.5).
+        // A box spanning padded coords x=[22, 82] (orig [10, 70]), y=[22, 42] (orig [10, 30]) sits at
+        // map x≈[47, 176], y=[44, 84].
+        val map = probMapWithRects(
+            width = 224,
+            height = 128,
+            rects = listOf(RectProb(x0 = 47, y0 = 44, x1 = 175, y1 = 83, prob = 0.9f))
+        )
+
+        val lines = extractLines(map, mapWidth = 224, mapHeight = 128, origWidth = 80, origHeight = 40, pad = 12)
+
+        assertEquals(1, lines.size)
+        val line = lines[0]
+        assertFalse(line.vertical)
+        assertTrue(line.left in 0..10)
+        assertTrue(line.right in 70..80)
+        assertTrue(line.top in 0..10)
+        assertTrue(line.bottom in 30..40)
+    }
+
+    @Test
+    fun `detectLines returns empty list for zero-sized input`() {
+        val detector = DbLineDetector(Mockito.mock(OnnxRuntime::class.java))
+
+        assertEquals(emptyList<DetectedLine>(), detector.detectLines(IntArray(0), width = 0, height = 10))
+        assertEquals(emptyList<DetectedLine>(), detector.detectLines(IntArray(0), width = 10, height = 0))
+    }
 }
