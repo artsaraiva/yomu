@@ -43,17 +43,7 @@ class ModelManagerDownloadTest {
 
     private val dao = RecordingModelDao()
 
-    private val endlessDownload = OkHttpClient.Builder()
-        .addInterceptor { chain ->
-            Response.Builder()
-                .request(chain.request())
-                .protocol(Protocol.HTTP_1_1)
-                .code(200)
-                .message("OK")
-                .body(EndlessStream().source().buffer().asResponseBody())
-                .build()
-        }
-        .build()
+    private val endlessDownload = endlessClient()
 
     private val context = mock(Context::class.java)
     private val manager = ModelManager(context, dao, endlessDownload)
@@ -133,6 +123,22 @@ class ModelManagerDownloadTest {
     }
 
     @Test
+    fun `a second download of a model already downloading is refused and leaves the first one running`() = runBlocking {
+        val file = File(tmp.root, "model.onnx")
+        val tasks = listOf(ModelManager.DownloadTask(file, "https://example.com/model.onnx", "", 1_000L))
+        val started = CompletableDeferred<Unit>()
+        val first = launch(Dispatchers.IO) { manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) started.complete(Unit) } }
+        withTimeout(5_000) { started.await() }
+
+        assertFalse(manager.downloadTasks("model", tasks) {})
+        // The refused call must not release the guard the running download holds.
+        assertFalse(manager.downloadTasks("model", tasks) {})
+
+        assertTrue(first.isActive)
+        withTimeout(5_000) { first.cancelAndJoin() }
+    }
+
+    @Test
     fun `cancelling a download stalled on the network stops it without waiting for the read timeout`() = runBlocking<Unit> {
         // A lost network leaves the read blocked: one byte arrives, then nothing for longer than the test allows.
         val server = MockWebServer().apply {
@@ -155,10 +161,23 @@ class ModelManagerDownloadTest {
         runCatching { server.shutdown() }
     }
 
-    private companion object {
-        val WEIGHTS_SHA256 = sha256Hex("weights".toByteArray())
+    companion object {
+        /** A server whose file never ends, so a download runs until it is cancelled. */
+        fun endlessClient(): OkHttpClient = OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .body(EndlessStream().source().buffer().asResponseBody())
+                    .build()
+            }
+            .build()
 
-        fun sha256Hex(bytes: ByteArray): String =
+        private val WEIGHTS_SHA256 = sha256Hex("weights".toByteArray())
+
+        private fun sha256Hex(bytes: ByteArray): String =
             MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }
 

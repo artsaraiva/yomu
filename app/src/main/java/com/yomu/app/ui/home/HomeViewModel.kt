@@ -73,7 +73,7 @@ class HomeViewModel @Inject constructor(
         serviceStateReceiver.register(context)
         viewModelScope.launch {
             try {
-                modelManager.refreshModelList()
+                slotSelection.refreshModels()
                 modelManager.getAllModels().collect { models ->
                     slotSelection.commitPending(models.associate { it.id to it.status })
                     _uiState.update { it.copy(models = models).withSlots() }

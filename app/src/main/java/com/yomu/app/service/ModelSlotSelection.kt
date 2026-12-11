@@ -132,6 +132,9 @@ class ModelSlotSelection @Inject constructor(
         return deliverables(ModelType.LLM).firstOrNull { it.id == blocker }
     }
 
+    /** Refreshes the model rows and drops each slot's partial downloads that nothing waits on (#664). */
+    suspend fun refreshModels() = models.refreshModelList { partialsToKeep(it, models) }
+
     suspend fun commitPending(statuses: Map<String, ModelStatus>) {
         for ((type, id) in pending.toMap()) {
             if (statuses[id] != ModelStatus.READY) continue
@@ -248,13 +251,12 @@ class ModelSlotSelection @Inject constructor(
         } else {
             ModelManager.REGISTRY.firstOrNull { it.id == id }?.let(reading::select)
         }
+        models.sweepPartials(type, partialsToKeep(type, models))
     }
 
     companion object {
-        private val READING_LICENCES = mapOf(
-            Constants.BUBBLE_DETECTION_MODEL_ID to "Apache-2.0 (RT-DETR)",
-            Constants.HAYAI_OCR_MODEL_ID to "Apache-2.0 (Hayai)"
-        )
+        private val READING_LICENCES =
+            mapOf(Constants.BUBBLE_DETECTION_MODEL_ID to "Apache-2.0 (RT-DETR)", Constants.HAYAI_OCR_MODEL_ID to "Apache-2.0 (Hayai)")
 
         const val NO_MULTILINGUAL_FIT = "No model for other languages fits this phone"
 

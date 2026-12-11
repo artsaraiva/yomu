@@ -27,7 +27,9 @@ import javax.inject.Singleton
 class ModelManager internal constructor(
     private val context: Context,
     private val modelDao: ModelDao,
-    private val download: ResumableDownload
+    private val download: ResumableDownload,
+    /** Whether a download of this many bytes fits; null asks the filesystem. */
+    private val roomFor: ((Long) -> Boolean)? = null
 ) {
     @Inject
     constructor(@ApplicationContext context: Context, modelDao: ModelDao, okHttpClient: OkHttpClient) :
@@ -384,7 +386,11 @@ class ModelManager internal constructor(
         )
     }
 
-    suspend fun refreshModelList() = withContext(Dispatchers.IO) {
+    /**
+     * Brings the rows in line with [REGISTRY]. With [keep], it also deletes the partial downloads of each slot's models
+     * that [keep] leaves out (#664).
+     */
+    suspend fun refreshModelList(keep: (suspend (ModelType) -> Set<String>)? = null) = withContext(Dispatchers.IO) {
         val registryIds = REGISTRY.map { it.id }.toSet()
         for (stale in modelDao.getAllModels().first().filterNot { it.id in registryIds }) {
             deleteFiles(withLeftovers(modelFiles(stale)) + RETIRED_FILES[stale.id].orEmpty().map { File(getModelDir(stale.type), it) })
@@ -423,6 +429,17 @@ class ModelManager internal constructor(
                 )
             }
         }
+        if (keep != null) for (type in ModelType.entries) sweepPartials(type, keep(type))
+    }
+
+    /**
+     * Deletes the partial downloads of [type]'s models outside [keep], except one downloading now. A download still
+     * unwinding from a cancel is spared only this once: the next sweep finds it gone from [active].
+     */
+    suspend fun sweepPartials(type: ModelType, keep: Set<String>) = withContext(Dispatchers.IO) {
+        for (model in modelDao.getModelsByType(type.name)) {
+            if (model.id !in keep && model.id !in active) deleteFiles(modelFiles(model).flatMap(ResumableDownload::leftovers))
+        }
     }
     private fun getModelDir(type: ModelType): File = when (type) {
         ModelType.DETECTION, ModelType.OCR -> File(context.filesDir, "${Constants.MODELS_DIR}/${Constants.VISION_MODELS_DIR}")
@@ -437,6 +454,7 @@ class ModelManager internal constructor(
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
 
     private fun hasEnoughSpace(requiredBytes: Long): Boolean {
+        roomFor?.let { return it(requiredBytes) }
         val dir = File(context.filesDir, Constants.MODELS_DIR)
         dir.mkdirs()
         val stat = StatFs(dir.absolutePath)
@@ -448,11 +466,7 @@ class ModelManager internal constructor(
     ): Boolean = withContext(Dispatchers.IO) {
         val model = modelDao.getModelById(modelId) ?: return@withContext false
         // One partial per slot: switching to another model drops what the previous one left.
-        for (other in modelDao.getModelsByType(model.type.name)) {
-            if (other.id != modelId && other.id !in active && other.status != ModelStatus.READY) {
-                deleteFiles(modelFiles(other).flatMap(ResumableDownload::leftovers))
-            }
-        }
+        sweepPartials(model.type, setOf(modelId))
         val additionalFiles = additionalFiles(model.id)
         val totalRequiredBytes = model.fileSize + additionalFiles.sumOf { it.size }
 
@@ -493,7 +507,8 @@ class ModelManager internal constructor(
         tasks: List<DownloadTask>,
         onProgress: (DownloadProgress) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        active += modelId
+        // Two writers on one partial file would splice it; the second download is refused instead.
+        if (!active.add(modelId)) return@withContext false
         try {
             val totalBytes = tasks.sumOf { it.size }
             var finished = 0L
