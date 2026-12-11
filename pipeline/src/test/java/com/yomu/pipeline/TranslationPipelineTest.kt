@@ -356,4 +356,36 @@ class TranslationPipelineTest {
         assertEquals(SourceLanguage.KOREAN, slot.pages.single().sourceLanguage)
         assertEquals(SourceLanguage.KOREAN, result?.page?.translationResult?.sourceLanguage)
     }
+
+    @Test
+    fun `loadModels passes the OCR model spec to OcrEngine`() = runTest {
+        var loadedBubblePath: String? = null
+        var loadedSpec: OcrModelSpec? = null
+        val mockDetector = Mockito.mock(BubbleDetector::class.java) { invocation ->
+            when (invocation.method.name) {
+                "loadModel" -> {
+                    loadedBubblePath = invocation.getArgument(0)
+                    true
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val mockOcr = Mockito.mock(OcrEngine::class.java) { invocation ->
+            when (invocation.method.name) {
+                "load" -> {
+                    loadedSpec = invocation.getArgument(0)
+                    true
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val pipeline = TranslationPipeline(mockDetector, mockOcr, ContextAssembler(), TranslationEngine { slot }, Typesetter())
+        val legacyPaths = ModelPaths("det.onnx", "pre.onnx", "dec.onnx", "tok.json", "pos.npy")
+        val explicitPaths = ModelPaths("det.onnx", OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy"))
+
+        assertEquals(explicitPaths, legacyPaths)
+        assertTrue(pipeline.loadModels(legacyPaths))
+        assertEquals("det.onnx", loadedBubblePath)
+        assertEquals(OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy"), loadedSpec)
+    }
 }
