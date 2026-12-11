@@ -65,7 +65,7 @@ class TranslationPipeline(
 
     suspend fun loadModels(paths: ModelPaths): Boolean = withContext(Dispatchers.IO) {
         val bubbleLoaded = bubbleDetector.loadModel(paths.bubbleDetectionPath)
-        val ocrLoaded = ocrEngine.loadModel(paths.ocrPrefillPath, paths.ocrDecodePath, paths.ocrTokenizerPath, paths.ocrPositionsPath)
+        val ocrLoaded = ocrEngine.load(paths.ocr)
         bubbleLoaded && ocrLoaded
     }
 

@@ -13,8 +13,17 @@ sealed interface OcrModelSpec {
 
 data class ModelPaths(
     val bubbleDetectionPath: String,
-    val ocrPrefillPath: String,
-    val ocrDecodePath: String,
-    val ocrTokenizerPath: String,
-    val ocrPositionsPath: String
-)
+    val ocr: OcrModelSpec
+) {
+    /** Builds Hayai paths from the four individual files so existing callers keep compiling unchanged. */
+    constructor(
+        bubbleDetectionPath: String,
+        ocrPrefillPath: String,
+        ocrDecodePath: String,
+        ocrTokenizerPath: String,
+        ocrPositionsPath: String
+    ) : this(
+        bubbleDetectionPath = bubbleDetectionPath,
+        ocr = OcrModelSpec.Hayai(ocrPrefillPath, ocrDecodePath, ocrTokenizerPath, ocrPositionsPath)
+    )
+}

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import com.yomu.ml.HayaiDecode
 import com.yomu.ml.OnnxRuntime
+import com.yomu.pipeline.OcrModelSpec
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -111,5 +112,125 @@ class OcrEngineTest {
         val engine = OcrEngine(runtime(decode(first = 275, then = listOf(16002))))
 
         assertTrue(engine.loadModel("prefill.onnx", "decode.onnx", tokenizer().path, positions().path))
+    }
+
+    private fun fakeReader(
+        label: String,
+        events: MutableList<String>,
+        loaded: Boolean = true,
+        text: String = label
+    ): OcrReader = object : OcrReader {
+        private var isActive = loaded
+
+        override fun extractText(region: Bitmap): OcrResult? =
+            if (isActive) OcrResult(text, 0.99f, floatArrayOf()) else null
+
+        override fun isLoaded(): Boolean = isActive
+
+        override fun release() {
+            isActive = false
+            events += "release:$label"
+        }
+    }
+
+    private fun hayaiSpec(tag: String) =
+        OcrModelSpec.Hayai("$tag-prefill.onnx", "$tag-decode.onnx", "$tag-tok.json", "$tag-pos.npy")
+
+    @Test
+    fun `load delegates reads, loaded state and release to the active OcrReader`() {
+        val events = mutableListOf<String>()
+        val engine = OcrEngine { spec ->
+            events += "open:${(spec as OcrModelSpec.Hayai).prefillPath}"
+            fakeReader("first", events, text = "こんにちは")
+        }
+
+        assertTrue(engine.load(hayaiSpec("a")))
+        assertTrue(engine.isModelLoaded())
+        assertEquals("こんにちは", engine.extractText(crop())?.text)
+
+        engine.release()
+
+        assertFalse(engine.isModelLoaded())
+        assertNull(engine.extractText(crop()))
+        assertEquals(listOf("open:a-prefill.onnx", "release:first"), events)
+    }
+
+    @Test
+    fun `swapping specs releases the previous reader before opening the next one`() {
+        val events = mutableListOf<String>()
+        val engine = OcrEngine { spec ->
+            val name = (spec as OcrModelSpec.Hayai).prefillPath.substringBefore("-")
+            events += "open:$name"
+            fakeReader(name, events, text = "read-$name")
+        }
+
+        assertTrue(engine.load(hayaiSpec("first")))
+        assertTrue(engine.load(hayaiSpec("second")))
+
+        assertEquals("read-second", engine.extractText(crop())?.text)
+        assertEquals(listOf("open:first", "release:first", "open:second"), events)
+    }
+
+    @Test
+    fun `a failed spec swap releases the prior reader and leaves the engine unloaded`() {
+        val events = mutableListOf<String>()
+        val engine = OcrEngine { spec ->
+            val name = (spec as OcrModelSpec.Hayai).prefillPath.substringBefore("-")
+            events += "open:$name"
+            if (name == "first") fakeReader(name, events) else null
+        }
+
+        assertTrue(engine.load(hayaiSpec("first")))
+        assertFalse(engine.load(hayaiSpec("broken")))
+
+        assertFalse(engine.isModelLoaded())
+        assertNull(engine.extractText(crop()))
+        assertEquals(listOf("open:first", "release:first", "open:broken"), events)
+    }
+
+    @Test
+    fun `a reader that reports unloaded after open is released and rejected`() {
+        val events = mutableListOf<String>()
+        val engine = OcrEngine { fakeReader("half", events, loaded = false) }
+
+        assertFalse(engine.load(hayaiSpec("half")))
+        assertFalse(engine.isModelLoaded())
+        assertNull(engine.extractText(crop()))
+        assertEquals(listOf("release:half"), events)
+    }
+
+    @Test
+    fun `swapping Hayai specs through OnnxRuntime releases the old graphs before loading the new ones`() {
+        val events = mutableListOf<String>()
+        val loaded = mutableSetOf<String>()
+        val onnx = Mockito.mock(OnnxRuntime::class.java) { invocation ->
+            when (invocation.method.name) {
+                "loadModel" -> {
+                    val path = invocation.getArgument<String>(0)
+                    events += "load:$path"
+                    loaded += path
+                    true
+                }
+                "isModelLoaded" -> invocation.getArgument<String>(0) in loaded
+                "releaseModel" -> {
+                    val path = invocation.getArgument<String>(0)
+                    events += "release:$path"
+                    loaded -= path
+                    null
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val engine = OcrEngine(onnx)
+        val tok = tokenizer().path
+        val pos = positions().path
+
+        assertTrue(engine.load(OcrModelSpec.Hayai("a-pre.onnx", "a-dec.onnx", tok, pos)))
+        assertTrue(engine.load(OcrModelSpec.Hayai("b-pre.onnx", "b-dec.onnx", tok, pos)))
+
+        assertEquals(
+            listOf("load:a-pre.onnx", "load:a-dec.onnx", "release:a-pre.onnx", "release:a-dec.onnx", "load:b-pre.onnx", "load:b-dec.onnx"),
+            events
+        )
     }
 }
