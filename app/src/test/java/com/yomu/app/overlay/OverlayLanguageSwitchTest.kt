@@ -25,6 +25,7 @@ class OverlayLanguageSwitchTest {
     private var target = TargetLanguage.ENGLISH
     private var targetUnavailableReason: String? = null
     private var sourceUnavailableReason: String? = null
+    private var sourceHintText: ((SourceLanguage) -> String?) = { null }
     private val chosenTargets = mutableListOf<TargetLanguage>()
     private val chosenSources = mutableListOf<SourceLanguage>()
 
@@ -32,6 +33,7 @@ class OverlayLanguageSwitchTest {
         context = context,
         sourceLanguage = { source },
         sourceUnavailable = { lang -> sourceUnavailableReason.takeIf { lang != SourceLanguage.JAPANESE } },
+        sourceHint = { lang -> sourceHintText(lang) },
         onSourceChosen = { chosenSources += it },
         targetLanguage = { target },
         unavailable = { lang -> targetUnavailableReason.takeIf { lang != TargetLanguage.ENGLISH } },
@@ -126,6 +128,46 @@ class OverlayLanguageSwitchTest {
         assertFalse(korean.isEnabled)
         assertTrue((checkNotNull(root.withText("Japanese")) as RadioButton).isChecked)
         assertTrue(checkNotNull(root.withText("Japanese")).isEnabled)
+    }
+
+    @Test
+    fun `a source language with a download hint stays enabled and tappable`() {
+        sourceHintText = { lang -> "22 MB download (open Yomu)".takeIf { lang == SourceLanguage.CHINESE } }
+        val root = newSwitch().createView()
+        checkNotNull(root.withText("Japanese → English")).performClick()
+
+        val chinese = checkNotNull(root.withText("Chinese · 22 MB download (open Yomu)"))
+        assertTrue(chinese.isEnabled)
+        chinese.performClick()
+
+        assertEquals(listOf(SourceLanguage.CHINESE), chosenSources)
+    }
+
+    @Test
+    fun `an unavailable source language shows its unavailability reason disabled instead of the hint`() {
+        sourceUnavailableReason = "No model fits this phone"
+        sourceHintText = { lang -> "22 MB download (open Yomu)".takeIf { lang == SourceLanguage.CHINESE } }
+        val root = newSwitch().createView()
+
+        val chinese = checkNotNull(root.withText("Chinese · No model fits this phone"))
+        assertFalse(chinese.isEnabled)
+    }
+
+    @Test
+    fun `once the download hint clears, Chinese shows plain label and switches normally`() {
+        sourceHintText = { null }
+        val switcher = newSwitch()
+        val root = switcher.createView()
+        checkNotNull(root.withText("Japanese → English")).performClick()
+
+        val chinese = checkNotNull(root.withText("Chinese"))
+        assertTrue(chinese.isEnabled)
+        chinese.performClick()
+        assertEquals(listOf(SourceLanguage.CHINESE), chosenSources)
+
+        source = SourceLanguage.CHINESE
+        switcher.update()
+        checkNotNull(root.withText("Chinese → English"))
     }
 
     @Test
