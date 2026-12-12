@@ -9,13 +9,14 @@ class SourceLanguageTest {
     fun `a stored code names its source language`() {
         assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode("ja"))
         assertEquals(SourceLanguage.KOREAN, SourceLanguage.fromCode("ko"))
+        assertEquals(SourceLanguage.CHINESE, SourceLanguage.fromCode("zh"))
     }
 
     @Test
     fun `an unknown or missing code defaults to Japanese`() {
         assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode(null))
         assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode(""))
-        assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode("zh"))
+        assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode("fr"))
         assertEquals(SourceLanguage.JAPANESE, SourceLanguage.fromCode("unknown"))
     }
 
@@ -25,15 +26,19 @@ class SourceLanguageTest {
         assertEquals(ReadingDirection.RIGHT_TO_LEFT, SourceLanguage.JAPANESE.defaultReadingDirection)
         assertEquals("Korean", SourceLanguage.KOREAN.promptName)
         assertEquals(ReadingDirection.LEFT_TO_RIGHT, SourceLanguage.KOREAN.defaultReadingDirection)
+        assertEquals("Chinese", SourceLanguage.CHINESE.promptName)
+        assertEquals(ReadingDirection.LEFT_TO_RIGHT, SourceLanguage.CHINESE.defaultReadingDirection)
     }
 
     @Test
     fun `TranslatablePage defaults source language to Japanese and keeps an explicit one`() {
         val defaultPage = TranslatablePage(emptyList())
         val koreanPage = TranslatablePage(emptyList(), TargetLanguage.ENGLISH, SourceLanguage.KOREAN)
+        val chinesePage = TranslatablePage(emptyList(), TargetLanguage.ENGLISH, SourceLanguage.CHINESE)
 
         assertEquals(SourceLanguage.JAPANESE, defaultPage.sourceLanguage)
         assertEquals(SourceLanguage.KOREAN, koreanPage.sourceLanguage)
+        assertEquals(SourceLanguage.CHINESE, chinesePage.sourceLanguage)
     }
 
     @Test
@@ -52,6 +57,10 @@ class SourceLanguageTest {
         assertEquals(
             "You are a manga translator. You translate Korean into natural Brazilian Portuguese.",
             profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE)
+        )
+        assertEquals(
+            "You are a manga translator. You translate Chinese into natural French.",
+            profile.systemMessageFor(SourceLanguage.CHINESE, TargetLanguage.FRENCH)
         )
     }
 
