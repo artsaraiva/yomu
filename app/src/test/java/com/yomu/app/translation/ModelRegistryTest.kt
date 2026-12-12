@@ -50,7 +50,7 @@ class ModelRegistryTest {
     @Test
     fun `the OCR row and its files download Yomu's own Hayai export`() {
         val base = "https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc"
-        val row = registry.single { it.type == ModelType.OCR }
+        val row = registry.single { it.id == Constants.HAYAI_OCR_MODEL_ID }
 
         assertEquals("$base/hayai_prefill_int4.onnx", row.downloadUrl)
         assertEquals("53a26559a9180c9c0a2c01a475b0b19b91e54578e3991fa82db3dcd7d7990a83", row.checksum)
