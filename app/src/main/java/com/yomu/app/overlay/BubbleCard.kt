@@ -38,7 +38,7 @@ internal class BubbleCardHost(
 /**
  * The card a tapped bubble opens (#553): both texts and a button for each of [actions] that applies to the bubble, such as
  * a copy for each text and the way to add a name without leaving the manga. [language] and [sourceLanguage] are the
- * languages the page was translated into and read from.
+ * languages the page was translated into and read from. With [learning], the original text gains furigana once ready.
  */
 internal fun bubbleCard(
     context: Context,
@@ -47,7 +47,8 @@ internal fun bubbleCard(
     language: TargetLanguage,
     host: BubbleCardHost,
     sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
-    actions: List<CardAction> = bubbleCardActions
+    actions: List<CardAction> = bubbleCardActions,
+    learning: CardLearning? = null
 ): View {
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()
@@ -86,12 +87,17 @@ internal fun bubbleCard(
         }
         val card = CardBubble(bubble, sourceLanguage, language)
         val scope = CardActionScope(context, card, host, ::show) { show(texts, typing = false) }
-        texts = bubbleTexts(context, card, actions.filter { it.appliesTo(card) }, host.close) { it.run(scope) }
+        val original = OriginalText(TextView(context), sourceLanguage, learning)
+        texts = bubbleTexts(context, card, original.view, actions.filter { it.appliesTo(card) }, host.close) { it.run(scope) }
+        original.show(bubble.originalText)
         addView(texts)
         layoutParams = dock(atTop)
         addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(view: View) = Unit
-            override fun onViewDetachedFromWindow(view: View) = actions.forEach { it.cardClosed() }
+            override fun onViewDetachedFromWindow(view: View) {
+                original.close()
+                actions.forEach { it.cardClosed() }
+            }
         })
     }
 }
@@ -99,6 +105,7 @@ internal fun bubbleCard(
 private fun bubbleTexts(
     context: Context,
     card: CardBubble,
+    original: TextView,
     actions: List<CardAction>,
     onClose: () -> Unit,
     onAction: (CardAction) -> Unit
@@ -107,9 +114,8 @@ private fun bubbleTexts(
     val density = context.resources.displayMetrics.density
     fun dp(value: Int): Int = (value * density).toInt()
     fun placed(place: CardActionPlace) = actions.filter { it.place == place }
-    fun textRow(text: String, size: Float, place: CardActionPlace): LinearLayout = cardRow(context).apply {
-        addView(TextView(context).apply {
-            this.text = text
+    fun textRow(view: TextView, size: Float, place: CardActionPlace): LinearLayout = cardRow(context).apply {
+        addView(view.apply {
             textSize = size
             setTextColor(colors.ink)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
@@ -122,13 +128,13 @@ private fun bubbleTexts(
             addView(cardLabel(context, card.source.promptName).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
             addView(iconButton(context, R.drawable.ic_close, "Close", onClose))
         })
-        addView(textRow(card.bubble.originalText, 20f, CardActionPlace.BESIDE_ORIGINAL))
+        addView(textRow(original, 20f, CardActionPlace.BESIDE_ORIGINAL))
         addView(View(context).apply {
             setBackgroundColor(colors.edge)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(8), dp(8), dp(12)) }
         })
         addView(cardLabel(context, card.target.promptName))
-        addView(textRow(card.bubble.translatedText, 16f, CardActionPlace.BESIDE_TRANSLATION))
+        addView(textRow(TextView(context).apply { text = card.bubble.translatedText }, 16f, CardActionPlace.BESIDE_TRANSLATION))
         placed(CardActionPlace.BELOW).forEach { action -> addView(wideButton(context, action.icon, action.label(card)) { onAction(action) }) }
     }
 }
