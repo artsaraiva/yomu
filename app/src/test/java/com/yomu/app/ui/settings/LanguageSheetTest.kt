@@ -11,8 +11,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.SlotDeliverable
+import com.yomu.app.ui.home.DATA_LIMIT_WARNING
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.YomuTheme
+import com.yomu.core.Constants
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import org.junit.Assert.assertEquals
@@ -41,8 +43,8 @@ class LanguageSheetTest {
 
     @Test
     fun `sourceLanguageOfferText names the download size or says already on this phone`() {
-        val withDownload = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 1_073_741_824L)
-        val alreadyOnPhone = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 0L)
+        val withDownload = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 1_073_741_824L)
+        val alreadyOnPhone = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 0L)
 
         assertEquals(
             "CAT-Translate 1.4B can't read Korean. Qwen2.5 1.5B Instruct can read Korean. It downloads 1.0 GB first.",
@@ -95,7 +97,7 @@ class LanguageSheetTest {
 
     @Test
     fun `SourceLanguageOfferDialog renders blocked model, offered model, and Switch or Keep actions`() {
-        val offer = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 0L)
+        val offer = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 0L)
         var accepted = false
         var declined = false
 
@@ -116,5 +118,92 @@ class LanguageSheetTest {
         assertTrue(accepted)
         compose.onNodeWithText("Keep Japanese").performClick()
         assertTrue(declined)
+    }
+
+    @Test
+    fun `SourceLanguageOfferDialog renders OCR-only Chinese offer with 22 MB download and Download action`() {
+        val offer = LanguageSwitch.SourceOffer(
+            language = SourceLanguage.CHINESE,
+            ocrModelId = Constants.PP_OCRV6_ZH_MODEL_ID,
+            ocrDownloadBytes = 23_014_915L
+        )
+        var accepted = false
+
+        compose.setContent {
+            YomuTheme(DayPaper) {
+                SourceLanguageOfferDialog(
+                    offer = offer,
+                    keep = SourceLanguage.JAPANESE,
+                    onAccept = { accepted = true },
+                    onDecline = {}
+                )
+            }
+        }
+
+        compose.onNodeWithText("Download Chinese text reader?").assertIsDisplayed()
+        compose.onNodeWithText("Reading Chinese needs the Chinese text reader. It downloads 22 MB first.").assertIsDisplayed()
+        compose.onNodeWithText(DATA_LIMIT_WARNING).assertDoesNotExist()
+        compose.onNodeWithText("Download").performClick()
+        assertTrue(accepted)
+    }
+
+    @Test
+    fun `SourceLanguageOfferDialog renders combined LLM and Chinese OCR offer with total size and metered warning`() {
+        val offer = LanguageSwitch.SourceOffer(
+            language = SourceLanguage.CHINESE,
+            current = cat,
+            model = qwen,
+            llmDownloadBytes = 1_073_741_824L,
+            ocrModelId = Constants.PP_OCRV6_ZH_MODEL_ID,
+            ocrDownloadBytes = 23_014_915L
+        )
+        var accepted = false
+
+        compose.setContent {
+            YomuTheme(DayPaper) {
+                SourceLanguageOfferDialog(
+                    offer = offer,
+                    keep = SourceLanguage.JAPANESE,
+                    onAccept = { accepted = true },
+                    onDecline = {},
+                    onMeteredNetwork = true
+                )
+            }
+        }
+
+        compose.onNodeWithText("Read Chinese?").assertIsDisplayed()
+        compose.onNodeWithText(
+            "CAT-Translate 1.4B can't read Chinese. Switching to Qwen2.5 1.5B Instruct and adding the Chinese text reader downloads 1.0 GB total."
+        ).assertIsDisplayed()
+        compose.onNodeWithText(DATA_LIMIT_WARNING).assertIsDisplayed()
+        compose.onNodeWithText("Switch and download").performClick()
+        assertTrue(accepted)
+    }
+
+    @Test
+    fun `combined offer when recommended LLM is already downloaded names only the Chinese reader download size`() {
+        val offer = LanguageSwitch.SourceOffer(
+            language = SourceLanguage.CHINESE,
+            current = cat,
+            model = qwen,
+            llmDownloadBytes = 0L,
+            ocrModelId = Constants.PP_OCRV6_ZH_MODEL_ID,
+            ocrDownloadBytes = 23_014_915L
+        )
+
+        assertEquals(
+            "CAT-Translate 1.4B can't read Chinese. Qwen2.5 1.5B Instruct is already on this phone, and adding the Chinese text reader downloads 22 MB.",
+            sourceLanguageOfferText(offer)
+        )
+    }
+
+    @Test
+    fun `languageRowLabel appends pending source language while its download is running`() {
+        assertEquals("Japanese → English", languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, null))
+        assertEquals("Japanese → English", languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.JAPANESE))
+        assertEquals(
+            "Japanese → English · Chinese when downloaded",
+            languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.CHINESE)
+        )
     }
 }

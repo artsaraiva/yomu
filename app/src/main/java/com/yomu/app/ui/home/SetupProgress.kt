@@ -2,6 +2,7 @@ package com.yomu.app.ui.home
 
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.service.SlotDeliverable
@@ -21,8 +22,12 @@ sealed interface SetupModelState {
 }
 
 /** One model in the reading kit: the one setup downloads for its slot, and how far that download is. */
-data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, val state: SetupModelState) {
-    val slot: String get() = SLOT_NAMES.getValue(type)
+data class SetupModelRow(
+    val type: ModelType,
+    val deliverable: SlotDeliverable,
+    val state: SetupModelState,
+    val slot: String = SLOT_NAMES.getValue(type)
+) {
 
     /** The line under the row's name: its size, or what went wrong. Only the translator names its model, the one a reader chooses. */
     fun detail(): String {
@@ -163,9 +168,30 @@ fun HomeUiState.setupTranslatorOffers(): List<PickerGroup> = if (setupTranslator
 /** The picker group of the translator setup hands the pages to, or null. */
 fun HomeUiState.setupTranslatorGroup(): PickerGroup? = translatorGroups.firstOrNull { it.translatorId == setupTranslatorId }
 
-/** Each slot's chosen model, in the order setup downloads them. A model too big for the phone stays too big once downloaded, since setup refuses it either way. */
-fun HomeUiState.setupRows(): List<SetupModelRow> = setupTypes.mapNotNull { type ->
-    val deliverable = deliverables[type].orEmpty().firstOrNull { it.id == chosenIds[type] } ?: return@mapNotNull null
+/**
+ * Each slot's chosen model, in the order setup downloads them, plus the source language's on-demand OCR pack when
+ * it differs from the base OCR reader (ADR-0027). A model too big for the phone stays too big once downloaded.
+ */
+fun HomeUiState.setupRows(): List<SetupModelRow> = buildList {
+    for (type in setupTypes) {
+        val chosen = deliverables[type].orEmpty().firstOrNull { it.id == chosenIds[type] } ?: continue
+        add(setupRowFor(type, chosen))
+        if (type == ModelType.OCR) {
+            val sourceOcrId = ModelManager.ocrModelIdFor(setupSourceLanguage)
+            if (sourceOcrId != chosen.id) {
+                deliverables[ModelType.OCR].orEmpty().firstOrNull { it.id == sourceOcrId }?.let { extra ->
+                    add(setupRowFor(ModelType.OCR, extra, "${setupSourceLanguage.promptName} text reader"))
+                }
+            }
+        }
+    }
+}
+
+private fun HomeUiState.setupRowFor(
+    type: ModelType,
+    deliverable: SlotDeliverable,
+    slotLabel: String? = null
+): SetupModelRow {
     val download = setupDownload?.takeIf { it.modelId == deliverable.id }
     val state = when {
         !fits(deliverable) -> SetupModelState.TooBig
@@ -174,5 +200,5 @@ fun HomeUiState.setupRows(): List<SetupModelRow> = setupTypes.mapNotNull { type 
         setupFailedId == deliverable.id -> SetupModelState.Failed
         else -> SetupModelState.Missing
     }
-    SetupModelRow(type, deliverable, state)
+    return if (slotLabel != null) SetupModelRow(type, deliverable, state, slotLabel) else SetupModelRow(type, deliverable, state)
 }

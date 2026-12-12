@@ -15,6 +15,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
+// Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
+internal const val DATA_LIMIT_WARNING = "This connection may have a data limit."
+
 /** What the default network may cost: nothing, a data limit (#637), or there is none (#658). */
 enum class Connection { Unmetered, Metered, Offline }
 

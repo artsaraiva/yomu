@@ -74,7 +74,7 @@ fun AppNavigation(
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
     }
     state.sourceLanguageOffer?.let {
-        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer)
+        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer, state.onMeteredNetwork)
     }
     // Held here, above setup and Home, so the crash question setup's Start reading asks outlives setup closing (#594).
     val startReading = rememberStartReading(state.crashOffer, viewModel::answerCrashOffer, onRequestScreenCapture)

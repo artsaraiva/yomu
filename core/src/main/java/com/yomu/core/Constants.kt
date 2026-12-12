@@ -9,6 +9,7 @@ object Constants {
     const val LLM_MODELS_DIR = "llm"
     const val BUBBLE_DETECTION_MODEL_ID = "rtdetr_v4s_v1"
     const val HAYAI_OCR_MODEL_ID = "hayai_ocr_v2.7"
+    const val PP_OCRV6_ZH_MODEL_ID = "pp_ocrv6_zh"
     const val CAT_TRANSLATION_MODEL_ID = "cat_translate_0.8b_v1"
     const val CAT_TRANSLATION_14B_MODEL_ID = "cat_translate_1.4b_v1"
     const val QWEN25_15B_MODEL_ID = "qwen25_1.5b_instruct_v1"
@@ -35,6 +36,9 @@ object Constants {
     const val OCR_DECODE_MODEL = "hayai_decode_int8.onnx"
     const val OCR_TOKENIZER_FILE = "hayai_tokenizer.json"
     const val OCR_POSITIONS_FILE = "hayai_pos_embedding.npy"
+    const val PP_OCRV6_ZH_DET_MODEL = "pp_ocrv6_zh_det.onnx"
+    const val PP_OCRV6_ZH_REC_MODEL = "pp_ocrv6_zh_rec.onnx"
+    const val PP_OCRV6_ZH_DICT_FILE = "pp_ocrv6_zh_dict.txt"
     const val TRANSLATION_MODEL_4BIT = "cat_translate_0.8b_q4_k_m.gguf"
     const val TRANSLATION_MODEL_8BIT = "cat_translate_0.8b_q8_0.gguf"
 

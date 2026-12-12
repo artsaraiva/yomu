@@ -74,14 +74,22 @@ class ModelSlotSelection(
         return pending[type] ?: inUse ?: recommendedId
     }
 
-    /** The selected models are downloaded; the translation model counts only while the phone takes the pages (#536). */
-    fun ready(statuses: Map<String, ModelStatus>): Boolean = ModelType.entries.filter { it != ModelType.LLM || translation.phoneTranslates() }
-        .all { type -> selectedId(type)?.let(statuses::get) == ModelStatus.READY }
+    /** The OCR model derived from [source]: PP-OCRv6 for Chinese, Hayai for Japanese and Korean (ADR-0027). */
+    fun ocrModelId(source: SourceLanguage = sourceLanguage()): String = ModelManager.ocrModelIdFor(source)
+
+    /** The selected models and active source's OCR pack are downloaded; translation counts only while the phone translates (#536). */
+    fun ready(statuses: Map<String, ModelStatus>): Boolean =
+        ModelType.entries.filter { it != ModelType.LLM || translation.phoneTranslates() }
+            .all { type -> selectedId(type)?.let(statuses::get) == ModelStatus.READY } &&
+            statuses[ocrModelId()] == ModelStatus.READY
 
     /** Refuses a model outside the fit budget or ineligible for the active source or target language. */
     suspend fun pick(type: ModelType, id: String, status: ModelStatus?, totalMemBytes: Long): Boolean {
         if (!pickable(type, id, totalMemBytes)) return false
-        if (type == ModelType.LLM) pendingLanguages.dropUnless(id)
+        if (type == ModelType.LLM) {
+            val deliverable = deliverables(type).firstOrNull { it.id == id }
+            pendingLanguages.dropUnless(id) { source -> deliverable == null || sourceLanguageBlock(deliverable, source) == null }
+        }
         when {
             id == selectedId(type) -> {
                 pending.remove(type)
@@ -129,6 +137,7 @@ class ModelSlotSelection(
             pending.remove(type)
             commit(type, id)
         }
+        pendingLanguages.commitSourceIfReady(statuses)
     }
 
     fun targetLanguage(): TargetLanguage = languages.load()
@@ -159,58 +168,65 @@ class ModelSlotSelection(
     }
 
     /**
-     * Sets [source] unless the translation model in use, or waiting to take over, cannot read [source];
-     * then the model recommended for this phone, [source], and the chosen target language is offered instead.
-     * Curated phone-model rules don't apply while an off-device translator takes the pages.
+     * Sets [source] unless the active/pending phone model cannot read [source] or its on-demand OCR pack is not
+     * downloaded; returns one combined [LanguageSwitch.SourceOffer] when either or both need action (ADR-0027).
      */
     suspend fun switchSourceLanguage(source: SourceLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
         val blocked = blockedLlm(options) { sourceLanguageBlock(it, source) != null }
-        if (blocked == null) {
+        val neededOcr = ocrModelId(source)
+            .takeIf { it != ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) && models.getModel(it)?.status != ModelStatus.READY }
+        if (blocked == null && neededOcr == null) {
             pendingLanguages.clearSource()
             writeSource(source)
             return LanguageSwitch.Done
         }
-        val model = recommendedDeliverable(options, chosenLanguage(), source)
-        return LanguageSwitch.SourceOffer(source, blocked, model, downloadBytesFor(model))
+        val model = blocked?.let { recommendedDeliverable(options, chosenLanguage(), source) }
+        return LanguageSwitch.SourceOffer(
+            language = source,
+            current = blocked,
+            model = model,
+            llmDownloadBytes = model?.let { downloadBytesFor(it) } ?: 0L,
+            ocrModelId = neededOcr,
+            ocrDownloadBytes = neededOcr?.let(ModelManager::totalSizeBytes) ?: 0L
+        )
     }
 
     /** Picks the offered model; the target language commits when that model takes over. */
-    suspend fun accept(offer: LanguageSwitch.Offer, totalMemBytes: Long): Boolean = acceptOffered(
-        offer.model.id, totalMemBytes,
-        onImmediate = { languages.save(offer.language) },
-        onPending = { pendingLanguages.waitTarget(offer.model.id, offer.language) }
-    )
-
-    /** Picks the offered model; the source language commits when that model takes over. */
-    suspend fun accept(offer: LanguageSwitch.SourceOffer, totalMemBytes: Long): Boolean = acceptOffered(
-        offer.model.id, totalMemBytes,
-        onImmediate = { writeSource(offer.language) },
-        onPending = { pendingLanguages.waitSource(offer.model.id, offer.language) }
-    )
-
-    private suspend fun acceptOffered(
-        modelId: String,
-        totalMemBytes: Long,
-        onImmediate: () -> Unit,
-        onPending: () -> Unit
-    ): Boolean {
-        if (!pick(ModelType.LLM, modelId, models.getModel(modelId)?.status, totalMemBytes)) return false
-        if (selectedId(ModelType.LLM) == modelId) onImmediate() else onPending()
+    suspend fun accept(offer: LanguageSwitch.Offer, totalMemBytes: Long): Boolean {
+        if (!pick(ModelType.LLM, offer.model.id, models.getModel(offer.model.id)?.status, totalMemBytes)) return false
+        if (selectedId(ModelType.LLM) == offer.model.id) languages.save(offer.language)
+        else pendingLanguages.waitTarget(offer.model.id, offer.language)
         return true
     }
 
-    /** Why [language] can't be chosen on this device, or null; never while an off-device translator takes the pages. */
-    fun languageUnavailable(language: TargetLanguage, totalMemBytes: Long): String? {
-        val budget = fitBudget(totalMemBytes)
-        return languageUnavailable(language, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) }
+    /** Applies the offered LLM switch and/or tracks the on-demand OCR download; commits [offer.language] once all are READY. */
+    suspend fun accept(offer: LanguageSwitch.SourceOffer, totalMemBytes: Long): Boolean {
+        val waitIds = mutableSetOf<String>()
+        var pendingLlm: String? = null
+        offer.model?.let { model ->
+            if (!pick(ModelType.LLM, model.id, models.getModel(model.id)?.status, totalMemBytes)) return false
+            if (selectedId(ModelType.LLM) != model.id) { waitIds += model.id; pendingLlm = model.id }
+        }
+        offer.ocrModelId?.let { id -> if (models.getModel(id)?.status != ModelStatus.READY) waitIds += id }
+        if (waitIds.isEmpty()) { pendingLanguages.clearSource(); writeSource(offer.language) }
+        else pendingLanguages.waitSource(offer.language, waitIds, pendingLlm)
+        return true
     }
 
+    /** Models an accepted [offer] still needs to download, OCR pack first so the small pack finishes before a large LLM. */
+    fun pendingOfferDownloads(offer: LanguageSwitch.SourceOffer): List<String> = listOfNotNull(
+        offer.ocrModelId?.takeIf(pendingLanguages::isWaitingOnSource),
+        offer.model?.id?.takeIf { pending[ModelType.LLM] == it }
+    )
+
+    /** Why [language] can't be chosen on this device, or null; never while an off-device translator takes the pages. */
+    fun languageUnavailable(language: TargetLanguage, totalMemBytes: Long): String? =
+        fitBudget(totalMemBytes).let { budget -> languageUnavailable(language, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
+
     /** Why [source] can't be chosen on this device, or null; never while an off-device translator takes the pages. */
-    fun sourceLanguageUnavailable(source: SourceLanguage, totalMemBytes: Long): String? {
-        val budget = fitBudget(totalMemBytes)
-        return sourceLanguageUnavailable(source, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) }
-    }
+    fun sourceLanguageUnavailable(source: SourceLanguage, totalMemBytes: Long): String? =
+        fitBudget(totalMemBytes).let { budget -> sourceLanguageUnavailable(source, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
 
     private fun translatesOffDevice(): Boolean = !translation.phoneTranslates()
 
@@ -220,23 +236,20 @@ class ModelSlotSelection(
             .mapNotNull { id -> options.firstOrNull { it.id == id } }
             .firstOrNull(blocked)
 
-    private fun recommendedDeliverable(options: List<SlotDeliverable>, target: TargetLanguage, source: SourceLanguage): SlotDeliverable {
-        val recommended = LlmModelCatalog.recommended(models.deviceTotalMemBytes(), target, source).id
-        return options.first { it.id == recommended }
-    }
+    private fun recommendedDeliverable(options: List<SlotDeliverable>, target: TargetLanguage, source: SourceLanguage): SlotDeliverable =
+        options.first { it.id == LlmModelCatalog.recommended(models.deviceTotalMemBytes(), target, source).id }
 
     private suspend fun downloadBytesFor(model: SlotDeliverable): Long =
         if (models.getModel(model.id)?.status == ModelStatus.READY) 0L else model.sizeBytes
 
     private fun dropPending(id: String) {
         pending.values.remove(id)
-        pendingLanguages.drop(id)
+        pendingLanguages.drop(id)?.let(pending.values::remove)
         if (phoneTakesOver == id) phoneTakesOver = null
     }
 
     /** One download per model, shared by every screen that picks; drops pending picks on failure or cancel. */
     suspend fun download(id: String): Boolean = downloads.download(id)
-
     fun cancel(id: String) = downloads.cancel(id)
 
     /** Unloads a selected model before its files go, so a running overlay never reads a deleted file. */
@@ -254,7 +267,7 @@ class ModelSlotSelection(
     private suspend fun commit(type: ModelType, id: String) {
         if (type == ModelType.LLM) {
             LlmModelCatalog.fromId(id)?.let { translation.selectLlmModel(it) }
-            pendingLanguages.commit(id)
+            pendingLanguages.commitLlm(id)
             if (phoneTakesOver == id) translation.selectOnDevice()
             phoneTakesOver = null
         } else {
@@ -265,35 +278,15 @@ class ModelSlotSelection(
 
     companion object {
         const val NO_MULTILINGUAL_FIT = NO_MULTILINGUAL_FIT_MESSAGE
-
-        fun languageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? =
-            targetLanguageBlock(deliverable, language)
-
-        fun languageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
-            combinedLanguageBlock(deliverable, source, target)
-
-        fun languageUnavailable(
-            language: TargetLanguage,
-            deliverables: List<SlotDeliverable>,
-            onServer: Boolean,
-            fits: (SlotDeliverable) -> Boolean
-        ): String? = targetLanguageUnavailable(language, deliverables, onServer, fits)
-
-        fun sourceLanguageBlock(deliverable: SlotDeliverable, source: SourceLanguage): String? =
-            sourceLanguageBlockFor(deliverable, source)
-
-        fun sourceLanguageUnavailable(
-            source: SourceLanguage,
-            deliverables: List<SlotDeliverable>,
-            onServer: Boolean,
-            fits: (SlotDeliverable) -> Boolean
-        ): String? = sourceLanguageUnavailableFor(source, deliverables, onServer, fits)
-
-        fun switchReasons(deliverable: SlotDeliverable, budget: FitBudget): Set<SwitchReason> =
-            deliverableSwitchReasons(deliverable, budget)
-
+        fun languageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? = targetLanguageBlock(deliverable, language)
+        fun languageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? = combinedLanguageBlock(deliverable, source, target)
+        fun languageUnavailable(language: TargetLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
+            targetLanguageUnavailable(language, deliverables, onServer, fits)
+        fun sourceLanguageBlock(deliverable: SlotDeliverable, source: SourceLanguage): String? = sourceLanguageBlockFor(deliverable, source)
+        fun sourceLanguageUnavailable(source: SourceLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
+            sourceLanguageUnavailableFor(source, deliverables, onServer, fits)
+        fun switchReasons(deliverable: SlotDeliverable, budget: FitBudget): Set<SwitchReason> = deliverableSwitchReasons(deliverable, budget)
         fun fitGrade(id: String, budget: FitBudget): FitGrade = deliverableFitGrade(id, budget)
-
         // Unreadable RAM (0 bytes) leaves only the exempt default (#298).
         fun fits(id: String, budget: FitBudget): Boolean = fitGrade(id, budget) != FitGrade.WONT_FIT
     }

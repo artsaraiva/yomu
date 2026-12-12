@@ -2,13 +2,17 @@ package com.yomu.app.ui.home
 
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.ReadingModelSelection
 import com.yomu.app.translation.MapSharedPreferences
+import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.Translator
+import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import com.yomu.ml.LlamaTranslationBridge
 import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.bubble.BubbleDetector
@@ -51,7 +55,8 @@ class SetupDownloadTest {
             Mockito.mock(Typesetter::class.java)
         ),
         models,
-        TargetLanguageStore(prefs)
+        TargetLanguageStore(prefs),
+        SourceLanguageStore(prefs)
     )
 
     private fun downloaded(): List<Any?> =
@@ -97,5 +102,35 @@ class SetupDownloadTest {
         runCatching { SetupDownload(models, slots, state).run() }
 
         assertEquals(3_000_000L, state.value.setupDownload?.bytesDownloaded)
+    }
+
+    @Test
+    fun `setup with Chinese chosen downloads pp_ocrv6_zh and commits Chinese on completion`() = runTest {
+        val offer = slots.switchSourceLanguage(SourceLanguage.CHINESE) as LanguageSwitch.SourceOffer
+        assertTrue(slots.accept(offer, 8L * 1024 * 1024 * 1024))
+        val state = MutableStateFlow(HomeUiState(setupSourceLanguage = SourceLanguage.CHINESE))
+
+        assertTrue(SetupDownload(models, slots, state).run())
+
+        assertEquals(
+            listOf(
+                Constants.BUBBLE_DETECTION_MODEL_ID,
+                Constants.HAYAI_OCR_MODEL_ID,
+                Constants.PP_OCRV6_ZH_MODEL_ID,
+                ModelManager.SLOT_DEFAULTS.getValue(ModelType.LLM)
+            ),
+            downloaded()
+        )
+        assertEquals(SourceLanguage.CHINESE, slots.sourceLanguage())
+    }
+
+    @Test
+    fun `setup with Korean chosen never downloads pp_ocrv6_zh`() = runTest {
+        assertEquals(LanguageSwitch.Done, slots.switchSourceLanguage(SourceLanguage.KOREAN))
+        val state = MutableStateFlow(HomeUiState(setupSourceLanguage = SourceLanguage.KOREAN))
+
+        assertTrue(SetupDownload(models, slots, state).run())
+
+        assertTrue(Constants.PP_OCRV6_ZH_MODEL_ID !in downloaded())
     }
 }

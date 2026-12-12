@@ -57,7 +57,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
     SettingsPage("Settings", onBack = onBack) {
         SettingsGroup("Reading") {
-            SettingsEntry("Language", languageLabel(state.sourceLanguage, state.targetLanguage), onClick = { languageOpen = true })
+            SettingsEntry("Language", languageRowLabel(state.sourceLanguage, state.targetLanguage, state.pendingSourceLanguage), onClick = { languageOpen = true })
             GroupDivider()
             TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
             GroupDivider()
@@ -100,7 +100,7 @@ fun SettingsScreen(
         LanguageOfferDialog(it, state.targetLanguage, viewModel::acceptLanguageOffer, viewModel::declineLanguageOffer)
     }
     state.sourceLanguageOffer?.let {
-        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer)
+        SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer, state.onMeteredNetwork)
     }
     if (aboutOpen) AboutSheet { aboutOpen = false }
 }

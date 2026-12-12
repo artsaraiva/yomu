@@ -65,7 +65,7 @@ class HomeViewModel @Inject constructor(
         setupDownload.run().also { done -> if (done) refreshSlots() }
     }
     private val setupLanguage = SetupLanguage(slotSelection, sharedPreferences, _uiState)
-    private val homeLanguage = HomeLanguage(slotSelection, _uiState, { it.withSlots() }, ::downloadIfPending)
+    private val homeLanguage = HomeLanguage(slotSelection, _uiState, { it.withSlots() }, modelManager::isOnMeteredNetwork, ::downloadModel)
     private val recentHistory = RecentHistory(historyDao, sharedPreferences, _uiState)
     private val serviceStateReceiver = ServiceStateReceiver(_uiState)
 
@@ -195,16 +195,12 @@ class HomeViewModel @Inject constructor(
 
     /** From Home's language sheet, or from the overlay's when its switch needs the model offer (#338). */
     fun chooseLanguage(language: TargetLanguage) { viewModelScope.launch { homeLanguage.chooseTarget(language) } }
-
     fun acceptLanguageOffer() { viewModelScope.launch { homeLanguage.acceptTargetOffer() } }
-
     fun declineLanguageOffer() = homeLanguage.declineTargetOffer()
 
     /** From Home's language sheet, or from the overlay's when its switch needs the source model offer (ADR-0027). */
     fun chooseSourceLanguage(source: SourceLanguage) { viewModelScope.launch { homeLanguage.chooseSource(source) } }
-
     fun acceptSourceLanguageOffer() { viewModelScope.launch { homeLanguage.acceptSourceOffer() } }
-
     fun dismissSourceLanguageOffer() = homeLanguage.dismissSourceOffer()
 
     /** The reader's answer to the crash prompt (#594): accepting picks the smaller model offered, downloading it if needed. */
@@ -214,11 +210,12 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    private suspend fun downloadModel(id: String): Boolean =
+        slotSelection.download(id).also { _uiState.update { state -> state.withSlots() } }
+
     private suspend fun downloadIfPending(id: String) {
         _uiState.update { it.withSlots() }
-        if (slotSelection.pendingId(ModelType.LLM) != id) return
-        slotSelection.download(id)
-        _uiState.update { it.withSlots() }
+        if (slotSelection.pendingId(ModelType.LLM) == id) downloadModel(id)
     }
 
     /** The translator sheet's "Show all models" switch (#593), which Settings reads too. */
@@ -240,10 +237,12 @@ class HomeViewModel @Inject constructor(
         val statuses = models.associate { it.id to it.status }
         val recommended = slotSelection.recommendedId(fitBudget.totalMemBytes)
         val chosen = ModelType.entries.associateWith { slotSelection.chosenId(it, recommended, statuses) }
+        val selectedOcr = slotSelection.selectedId(ModelType.OCR)
         val ready = resolveReadiness(
             statuses,
-            slotSelection.selectedId(ModelType.DETECTION), slotSelection.selectedId(ModelType.OCR), slotSelection.selectedId(ModelType.LLM),
-            Settings.canDrawOverlays(context), phoneTranslates
+            slotSelection.selectedId(ModelType.DETECTION), selectedOcr, slotSelection.selectedId(ModelType.LLM),
+            Settings.canDrawOverlays(context), phoneTranslates,
+            extraModelIds = listOfNotNull(slotSelection.ocrModelId().takeIf { it != selectedOcr })
         )
         return copy(
             readiness = ready,

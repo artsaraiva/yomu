@@ -1,5 +1,6 @@
 package com.yomu.app.ui.home
 
+import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.core.SourceLanguage
@@ -7,12 +8,13 @@ import com.yomu.core.TargetLanguage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
-/** Home's target and source language switching, including model-switch offers (#338, ADR-0027). */
+/** Home's target and source language switching, including model-switch and OCR pack offers (#338, ADR-0027). */
 internal class HomeLanguage(
     private val slotSelection: ModelSlotSelection,
     private val state: MutableStateFlow<HomeUiState>,
     private val withSlots: (HomeUiState) -> HomeUiState,
-    private val downloadIfPending: suspend (String) -> Unit
+    private val isMetered: () -> Boolean = { false },
+    private val downloadModel: suspend (String) -> Boolean
 ) {
     suspend fun chooseTarget(language: TargetLanguage) {
         val switch = slotSelection.switchLanguage(language)
@@ -22,20 +24,28 @@ internal class HomeLanguage(
     suspend fun acceptTargetOffer() {
         val offer = state.value.languageOffer ?: return
         state.update { it.copy(languageOffer = null) }
-        if (slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) downloadIfPending(offer.model.id)
+        if (!slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) return
+        state.update(withSlots)
+        if (slotSelection.pendingId(ModelType.LLM) == offer.model.id) downloadModel(offer.model.id)
     }
 
     fun declineTargetOffer() = state.update { it.copy(languageOffer = null) }
 
     suspend fun chooseSource(source: SourceLanguage) {
         val switch = slotSelection.switchSourceLanguage(source)
-        state.update { withSlots(it.copy(sourceLanguageOffer = switch as? LanguageSwitch.SourceOffer)) }
+        state.update {
+            withSlots(it.copy(sourceLanguageOffer = switch as? LanguageSwitch.SourceOffer, onMeteredNetwork = isMetered()))
+        }
     }
 
     suspend fun acceptSourceOffer() {
         val offer = state.value.sourceLanguageOffer ?: return
         state.update { it.copy(sourceLanguageOffer = null) }
-        if (slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) downloadIfPending(offer.model.id)
+        if (!slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) return
+        state.update(withSlots)
+        for (id in slotSelection.pendingOfferDownloads(offer)) {
+            if (!downloadModel(id)) break
+        }
     }
 
     fun dismissSourceOffer() = state.update { it.copy(sourceLanguageOffer = null) }

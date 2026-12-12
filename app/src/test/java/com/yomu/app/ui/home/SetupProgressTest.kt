@@ -13,6 +13,7 @@ import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.core.Constants
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -23,6 +24,7 @@ class SetupProgressTest {
     private val mb = 1024L * 1024
     private val detector = SlotDeliverable(Constants.BUBBLE_DETECTION_MODEL_ID, "RT-DETR v4-s", 40 * mb, "Apache-2.0")
     private val reader = SlotDeliverable(Constants.HAYAI_OCR_MODEL_ID, "hayai", 100 * mb, "Apache-2.0")
+    private val zhReader = SlotDeliverable(Constants.PP_OCRV6_ZH_MODEL_ID, "PP-OCRv6 (Chinese)", 22 * mb, "Apache-2.0 (PP-OCRv6)")
     private val translator = SlotDeliverable(LlmModelCatalog.DEFAULT.id, "Qwen2.5 1.5B Instruct", 900 * mb, "Apache-2.0", multilingual = true)
     private val huge = SlotDeliverable(Constants.QWEN35_9B_MODEL_ID, "Qwen3.5 9B", 5_400 * mb, "Apache-2.0", multilingual = true)
     private val eightGb = FitBudget(8L * 1024 * mb, LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
@@ -30,7 +32,7 @@ class SetupProgressTest {
     private val fresh = HomeUiState(
         deliverables = mapOf(
             ModelType.DETECTION to listOf(detector),
-            ModelType.OCR to listOf(reader),
+            ModelType.OCR to listOf(reader, zhReader),
             ModelType.LLM to listOf(translator, huge)
         ),
         chosenIds = mapOf(ModelType.DETECTION to detector.id, ModelType.OCR to reader.id, ModelType.LLM to translator.id),
@@ -302,5 +304,35 @@ class SetupProgressTest {
         val state = fresh.copy(fitBudget = budget(3), translatorGroups = listOf(server), setupTranslatorId = server.translatorId)
 
         assertFalse(state.setupLowMemory)
+    }
+
+    @Test
+    fun `choosing Chinese in setup includes pp_ocrv6_zh in the kit rows, size, and readiness`() {
+        val chinese = fresh.copy(setupSourceLanguage = SourceLanguage.CHINESE)
+        val rows = chinese.setupRows()
+
+        assertEquals(listOf("Bubble finder", "Text reader", "Chinese text reader", "Translator"), rows.map { it.slot })
+        assertEquals(listOf(detector, reader, zhReader, translator), rows.map { it.deliverable })
+        assertEquals((40 + 100 + 22 + 900) * mb, chinese.setupKit().totalBytes)
+        assertEquals("22 MB", rows[2].detail())
+
+        val baseReady = chinese.copy(
+            models = listOf(
+                model(detector.id, ModelType.DETECTION, ModelStatus.READY),
+                model(reader.id, ModelType.OCR, ModelStatus.READY),
+                model(translator.id, ModelType.LLM, ModelStatus.READY)
+            )
+        )
+        assertFalse(baseReady.setupKit().downloaded)
+        assertTrue(baseReady.copy(models = baseReady.models + model(zhReader.id, ModelType.OCR, ModelStatus.READY)).setupKit().downloaded)
+    }
+
+    @Test
+    fun `choosing Japanese or Korean in setup never includes pp_ocrv6_zh in the kit`() {
+        for (source in listOf(SourceLanguage.JAPANESE, SourceLanguage.KOREAN)) {
+            val rows = fresh.copy(setupSourceLanguage = source).setupRows()
+            assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot })
+            assertTrue(rows.none { it.deliverable.id == Constants.PP_OCRV6_ZH_MODEL_ID })
+        }
     }
 }

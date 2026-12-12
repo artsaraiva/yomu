@@ -72,7 +72,7 @@ class HomeLanguageTest {
         slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
         val downloads = mutableListOf<String>()
-        val language = HomeLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { downloads += it }
+        val language = HomeLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { downloads += it; true }
 
         language.chooseSource(SourceLanguage.KOREAN)
 
@@ -86,7 +86,46 @@ class HomeLanguageTest {
         assertNull(state.value.sourceLanguageOffer)
         assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
         assertEquals(qwen, slots.selectedId(ModelType.LLM))
-        assertEquals(listOf(qwen), downloads)
+        assertEquals(emptyList<String>(), downloads)
+    }
+
+    @Test
+    fun `accepting a combined Chinese offer downloads pp_ocrv6_zh and LLM and records metered network`() = runTest {
+        val slots = newSlots(ready = setOf(cat))
+        slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
+        val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
+        val downloads = mutableListOf<String>()
+        val language = HomeLanguage(
+            slots,
+            state,
+            { it.copy(sourceLanguage = slots.sourceLanguage(), setupSourceLanguage = slots.chosenSourceLanguage()) },
+            isMetered = { true }
+        ) { downloads += it; true }
+
+        language.chooseSource(SourceLanguage.CHINESE)
+
+        assertNotNull(state.value.sourceLanguageOffer)
+        assertEquals(true, state.value.onMeteredNetwork)
+
+        language.acceptSourceOffer()
+
+        assertNull(state.value.sourceLanguageOffer)
+        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, qwen), downloads)
+        assertEquals(SourceLanguage.CHINESE, state.value.setupSourceLanguage)
+    }
+
+    @Test
+    fun `accepting an OCR-only Chinese offer downloads only pp_ocrv6_zh`() = runTest {
+        val slots = newSlots(ready = setOf(qwen))
+        slots.pick(ModelType.LLM, qwen, ModelStatus.READY, eightGb)
+        val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
+        val downloads = mutableListOf<String>()
+        val language = HomeLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { downloads += it; true }
+
+        language.chooseSource(SourceLanguage.CHINESE)
+        language.acceptSourceOffer()
+
+        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID), downloads)
     }
 
     @Test
@@ -94,7 +133,7 @@ class HomeLanguageTest {
         val slots = newSlots(ready = setOf(cat))
         slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
-        val language = HomeLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) {}
+        val language = HomeLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { true }
 
         language.chooseSource(SourceLanguage.KOREAN)
         assertNotNull(state.value.sourceLanguageOffer)
@@ -120,7 +159,7 @@ class HomeLanguageTest {
         val slots = newSlots(ready = setOf(qwen))
         slots.pick(ModelType.LLM, qwen, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
-        val language = HomeLanguage(slots, state, { it.copy(targetLanguage = slots.targetLanguage()) }) {}
+        val language = HomeLanguage(slots, state, { it.copy(targetLanguage = slots.targetLanguage()) }) { true }
 
         language.chooseTarget(TargetLanguage.FRENCH)
 

@@ -30,9 +30,10 @@ fun resolveReadiness(
     ocrModelId: String?,
     translationModelId: String?,
     hasOverlayPermission: Boolean,
-    phoneTranslates: Boolean
+    phoneTranslates: Boolean,
+    extraModelIds: List<String> = emptyList()
 ): Readiness {
-    val required = listOf(detectionModelId, ocrModelId) + listOf(translationModelId).filter { phoneTranslates }
+    val required = listOf(detectionModelId, ocrModelId) + extraModelIds + listOf(translationModelId).filter { phoneTranslates }
     val modelsReady = required.all { models[it] == ModelStatus.READY }
     return when {
         modelsReady && hasOverlayPermission -> Readiness.Ready

@@ -21,7 +21,7 @@ import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.TIGHT_FIT_LABEL
 import com.yomu.app.ui.settings.deliverableStatus
 import com.yomu.app.ui.settings.fitWarning
-import com.yomu.app.ui.settings.languageLabel
+import com.yomu.app.ui.settings.languageRowLabel
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSheetRow
 import com.yomu.app.ui.theme.PaperSurface
@@ -52,7 +52,7 @@ internal fun ReadingChoices(
     val close = { open = null }
     PaperSurface(Modifier.fillMaxWidth()) {
         Column {
-            ChoiceRow(Globe, "Language", languageLabel(state.sourceLanguage, state.targetLanguage)) { open = Choice.Language }
+            ChoiceRow(Globe, "Language", languageRowLabel(state.sourceLanguage, state.targetLanguage, state.setupSourceLanguage)) { open = Choice.Language }
             Divider(Modifier.padding(horizontal = 16.dp))
             ChoiceRow(PhoneOutline, "Translator", state.translatorRowLabel()) { open = Choice.Translator }
         }

@@ -10,6 +10,8 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
+import com.yomu.pipeline.OcrModelSpec
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,6 +79,10 @@ class ModelManager internal constructor(
         private const val HAYAI_FILES_URL =
             "https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc"
 
+        // Pinned Apache-2.0 PP-OCRv6 Chinese pack (det + rec + dict), downloaded on demand (ADR-0027, #681).
+        private const val PP_OCRV6_ZH_FILES_URL =
+            "https://huggingface.co/artsaraiva/pp-ocrv6-zh-onnx/resolve/3a90ff0e4bf23b0fe31de020d0a5240c2be95e0c"
+
         /** Every model Yomu ships. [refreshModelList] upserts these rows; plain data so JVM tests can read it. */
         internal val REGISTRY = listOf(
             ModelEntity(
@@ -102,6 +108,18 @@ class ModelManager internal constructor(
                 status = ModelStatus.AVAILABLE,
                 version = "1.0",
                 isRequired = true
+            ),
+            ModelEntity(
+                id = Constants.PP_OCRV6_ZH_MODEL_ID,
+                name = "PP-OCRv6 (Chinese)",
+                type = ModelType.OCR,
+                fileName = Constants.PP_OCRV6_ZH_DET_MODEL,
+                fileSize = 1_780_590L,
+                downloadUrl = "$PP_OCRV6_ZH_FILES_URL/det.onnx",
+                checksum = "193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8",
+                status = ModelStatus.AVAILABLE,
+                version = "1.0",
+                isRequired = false
             ),
             ModelEntity(
                 id = Constants.CAT_TRANSLATION_MODEL_ID,
@@ -357,9 +375,21 @@ class ModelManager internal constructor(
             ModelType.LLM to LlmModelCatalog.DEFAULT.id
         )
 
+        /** The OCR model id derived from [source]: PP-OCRv6 for Chinese, Hayai for Japanese and Korean (ADR-0027). */
+        fun ocrModelIdFor(source: SourceLanguage): String = when (source) {
+            SourceLanguage.CHINESE -> Constants.PP_OCRV6_ZH_MODEL_ID
+            SourceLanguage.JAPANESE, SourceLanguage.KOREAN -> Constants.HAYAI_OCR_MODEL_ID
+        }
+
+        /** Total download size in bytes for [modelId], counting its main file plus any [additionalFiles]. */
+        fun totalSizeBytes(modelId: String): Long {
+            val entity = REGISTRY.firstOrNull { it.id == modelId } ?: return 0L
+            return entity.fileSize + additionalFiles(modelId).sumOf { it.size }
+        }
+
         /**
          * Extra files downloaded with a model, in the order its consumer reads them from [modelFiles]: Hayai's decode
-         * graph, its tokenizer, then its position table.
+         * graph, its tokenizer, then its position table; or PP-OCRv6's recognizer and character dictionary.
          */
         internal fun additionalFiles(modelId: String): List<AdditionalFile> = when (modelId) {
             Constants.HAYAI_OCR_MODEL_ID -> listOf(
@@ -380,6 +410,20 @@ class ModelManager internal constructor(
                     url = "$HAYAI_FILES_URL/pos_embedding.npy",
                     checksum = "39f018f1ad06c8183d0eaa1531186b7241706678304f1bf50814604211ac1039",
                     size = 786_560L
+                )
+            )
+            Constants.PP_OCRV6_ZH_MODEL_ID -> listOf(
+                AdditionalFile(
+                    fileName = Constants.PP_OCRV6_ZH_REC_MODEL,
+                    url = "$PP_OCRV6_ZH_FILES_URL/rec.onnx",
+                    checksum = "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634",
+                    size = 21_159_378L
+                ),
+                AdditionalFile(
+                    fileName = Constants.PP_OCRV6_ZH_DICT_FILE,
+                    url = "$PP_OCRV6_ZH_FILES_URL/dict.txt",
+                    checksum = "b5f2bfe2bdd9448429e3e82b51c789775d9b42f2403d082b00662eb77e401c5d",
+                    size = 74_947L
                 )
             )
             else -> emptyList()
@@ -577,6 +621,23 @@ class ModelManager internal constructor(
     fun modelFiles(model: ModelEntity): List<File> {
         val modelDir = getModelDir(model.type)
         return listOf(File(modelDir, model.fileName)) + additionalFiles(model.id).map { File(modelDir, it.fileName) }
+    }
+
+    /** Resolves the on-disk [OcrModelSpec] for [source] when its pack is [ModelStatus.READY] and every file exists, else null. */
+    suspend fun ocrSpecFor(source: SourceLanguage): OcrModelSpec? {
+        val model = modelDao.getModelById(ocrModelIdFor(source)) ?: return null
+        if (model.status != ModelStatus.READY) return null
+        val files = modelFiles(model)
+        if (files.any { !it.exists() }) return null
+        return when (model.id) {
+            Constants.HAYAI_OCR_MODEL_ID -> files.takeIf { it.size == 4 }?.let {
+                OcrModelSpec.Hayai(it[0].absolutePath, it[1].absolutePath, it[2].absolutePath, it[3].absolutePath)
+            }
+            Constants.PP_OCRV6_ZH_MODEL_ID -> files.takeIf { it.size == 3 }?.let {
+                OcrModelSpec.PpOcrV6(it[0].absolutePath, it[1].absolutePath, it[2].absolutePath)
+            }
+            else -> null
+        }
     }
 
     fun getModelFile(model: ModelEntity): File? {

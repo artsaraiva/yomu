@@ -3,6 +3,7 @@ package com.yomu.app.service
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,5 +57,12 @@ class ReadingModelSelectionTest {
         prefs.values[Constants.PREF_DETECTION_MODEL] = 42
 
         assertEquals(Constants.BUBBLE_DETECTION_MODEL_ID, selection.selected(ModelType.DETECTION).id)
+    }
+
+    @Test
+    fun `ocrFor derives the OCR model from SourceLanguage`() {
+        assertEquals(Constants.HAYAI_OCR_MODEL_ID, selection.ocrFor(SourceLanguage.JAPANESE).id)
+        assertEquals(Constants.HAYAI_OCR_MODEL_ID, selection.ocrFor(SourceLanguage.KOREAN).id)
+        assertEquals(Constants.PP_OCRV6_ZH_MODEL_ID, selection.ocrFor(SourceLanguage.CHINESE).id)
     }
 }
