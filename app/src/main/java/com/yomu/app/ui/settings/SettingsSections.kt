@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.ModelManager
 import com.yomu.app.ui.theme.*
 
 /** One on/off setting on its own surface; the whole row toggles it. */
@@ -36,10 +37,14 @@ internal fun SwitchRow(title: String, description: String, checked: Boolean, onC
 /** One reading slot's picker row; the caller supplies the surface it sits on. The translation models have the Translator page (#548). */
 @Composable
 internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, type: ModelType, title: String, description: String) {
+    // On-demand language OCR packs follow SourceLanguage automatically, with no separate picker or delete UI (ADR-0027).
+    val deliverables = state.deliverables[type].orEmpty().let { list ->
+        if (type == ModelType.OCR) list.filter { it.id == ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) } else list
+    }
     SlotPicker(
         title = title,
         description = description,
-        deliverables = state.deliverables[type].orEmpty(),
+        deliverables = deliverables,
         selectedId = state.selectedIds[type],
         pendingId = state.pendingIds[type],
         statuses = state.models.associate { it.id to it.status },

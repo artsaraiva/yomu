@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelType
 import com.yomu.core.Constants
+import com.yomu.core.SourceLanguage
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -19,6 +20,10 @@ class ReadingModelSelection @Inject constructor(private val sharedPreferences: S
         return ModelManager.REGISTRY.firstOrNull { it.type == type && it.id == stored }
             ?: ModelManager.REGISTRY.single { it.id == ModelManager.SLOT_DEFAULTS.getValue(type) }
     }
+
+    /** The OCR model derived from [source]: PP-OCRv6 for Chinese, Hayai for Japanese and Korean (ADR-0027). */
+    fun ocrFor(source: SourceLanguage): ModelEntity =
+        ModelManager.REGISTRY.single { it.id == ModelManager.ocrModelIdFor(source) }
 
     fun select(model: ModelEntity) {
         sharedPreferences.edit().putString(prefKey(model.type), model.id).apply()
