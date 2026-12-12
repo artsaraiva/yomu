@@ -44,7 +44,7 @@ data class SetupModelRow(val type: ModelType, val deliverable: SlotDeliverable, 
     }
 
     private companion object {
-        val SLOT_NAMES = mapOf(ModelType.DETECTION to "Bubble finder", ModelType.OCR to "Japanese reader", ModelType.LLM to "Translator")
+        val SLOT_NAMES = mapOf(ModelType.DETECTION to "Bubble finder", ModelType.OCR to "Text reader", ModelType.LLM to "Translator")
     }
 }
 

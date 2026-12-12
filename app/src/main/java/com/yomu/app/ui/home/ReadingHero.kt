@@ -130,9 +130,9 @@ private fun NotReady(readiness: Readiness, onFinishSetup: () -> Unit) {
         Text("Finish setup to read", style = MaterialTheme.typography.headlineMedium)
     }
     Text(when (readiness) {
-        Readiness.NeedsModels -> "Download the parts that find the speech bubbles, read the Japanese and translate it."
+        Readiness.NeedsModels -> "Download the parts that find the speech bubbles, read the text and translate it."
         Readiness.NeedsPermission -> "Allow Yomu to display translations over your manga app."
-        Readiness.NeedsBoth -> "Download the parts that find the speech bubbles, read the Japanese and translate it, then allow Yomu to display over other apps."
+        Readiness.NeedsBoth -> "Download the parts that find the speech bubbles, read the text and translate it, then allow Yomu to display over other apps."
         Readiness.Ready -> "Finish the short setup, then turn reading on."
     })
     PaperButton("Finish setup", onFinishSetup, Modifier.fillMaxWidth())

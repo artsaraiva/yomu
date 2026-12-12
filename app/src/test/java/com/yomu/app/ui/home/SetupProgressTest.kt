@@ -51,7 +51,7 @@ class SetupProgressTest {
     fun `setup lists each slot's chosen model in download order`() {
         val rows = fresh.setupRows()
 
-        assertEquals(listOf("Bubble finder", "Japanese reader", "Translator"), rows.map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot })
         assertEquals(listOf(detector, reader, translator), rows.map { it.deliverable })
     }
 
@@ -251,7 +251,7 @@ class SetupProgressTest {
     fun `setup that hands the pages to another translator lists only the reading models`() {
         val state = fresh.copy(translatorGroups = listOf(server), setupTranslatorId = server.translatorId)
 
-        assertEquals(listOf("Bubble finder", "Japanese reader"), state.setupRows().map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot })
         assertEquals("140 MB", state.setupKit().progressText())
     }
 
@@ -259,7 +259,7 @@ class SetupProgressTest {
     fun `a translator already taking the pages leaves the phone model out of setup`() {
         val state = fresh.copy(phoneTranslates = false)
 
-        assertEquals(listOf("Bubble finder", "Japanese reader"), state.setupRows().map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot })
     }
 
     @Test

@@ -24,7 +24,9 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.ui.settings.SlotPickerSheet
+import com.yomu.app.ui.settings.languageLabel
 import com.yomu.app.ui.theme.*
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
 private const val PERMISSION_TITLE = "Let Yomu draw over your manga app"
@@ -64,13 +66,13 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             Text(if (state.setupSkipsPhoneModel) "Three steps." else "Three steps. After that, translation runs on this phone.")
         }
         when (phases.getValue(SetupStepId.Language)) {
-            SetupPhase.Done -> DoneStep("Translate into", state.setupLanguage.promptName) {
+            SetupPhase.Done -> DoneStep("Language", languageLabel(state.setupSourceLanguage, state.setupLanguage)) {
                 // Not mid-download: another language can swap the translator being fetched.
                 if (!state.setupRunning) {
                     TextButton(colors = textColors, onClick = viewModel::reopenSetupLanguage, modifier = Modifier.semantics { contentDescription = "Change language" }) { Text("Change") }
                 }
             }
-            else -> LanguageStep(state, viewModel::chooseSetupLanguage, viewModel::confirmSetupLanguage)
+            else -> LanguageStep(state, viewModel::chooseSetupSourceLanguage, viewModel::chooseSetupLanguage, viewModel::confirmSetupLanguage)
         }
         when (phases.getValue(SetupStepId.Kit)) {
             SetupPhase.Done -> DoneStep("Reading kit", state.setupKit().progressText())
@@ -113,7 +115,7 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             downloads = emptyMap(),
             fitGrade = state::fitGrade,
             switchReasons = state::switchReasons,
-            languageBlock = state::languageBlock,
+            languageBlock = state::setupLanguageBlock,
             phoneModelIdle = !state.phoneTranslates,
             onPick = {
                 viewModel.pickSetupModel(ModelType.LLM, it)
@@ -133,27 +135,55 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
     }
 }
 
-/** Setup's open first step: the language comes before the download because it decides which translator the kit carries. */
+/** Setup's open first step: the languages come before the download because they decide which translator the kit carries. */
 @Composable
-private fun LanguageStep(state: HomeUiState, onChoose: (TargetLanguage) -> Unit, onConfirm: () -> Unit) {
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    ActiveStep(1, "Translate into", "Yomu reads Japanese. Pick the language you read in.") {
-        Column {
-            TargetLanguage.entries.forEach { language ->
-                val reason = state.languageUnavailable(language)
-                val selected = language == state.setupLanguage
-                Row(
-                    Modifier.fillMaxWidth().selectable(selected, enabled = reason == null, role = Role.RadioButton) { onChoose(language) }.heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    PaperRadio(selected, enabled = reason == null)
-                    Column {
-                        Text(language.promptName, style = MaterialTheme.typography.titleSmall, color = if (reason == null) LocalContentColor.current else muted)
-                        reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
-                    }
+internal fun LanguageStep(
+    state: HomeUiState,
+    onChooseSource: (SourceLanguage) -> Unit,
+    onChooseTarget: (TargetLanguage) -> Unit,
+    onConfirm: () -> Unit
+) {
+    ActiveStep(1, "Language", "Pick what you read and the language you read in.") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SectionLabel("Read from")
+            Column {
+                SourceLanguage.entries.forEach { language ->
+                    LanguageOptionRow(
+                        label = language.promptName,
+                        reason = state.sourceLanguageUnavailable(language),
+                        selected = language == state.setupSourceLanguage,
+                        onClick = { onChooseSource(language) }
+                    )
+                }
+            }
+            Divider()
+            SectionLabel("Translate into")
+            Column {
+                TargetLanguage.entries.forEach { language ->
+                    LanguageOptionRow(
+                        label = language.promptName,
+                        reason = state.languageUnavailable(language),
+                        selected = language == state.setupLanguage,
+                        onClick = { onChooseTarget(language) }
+                    )
                 }
             }
         }
         PrimaryStepAction("Continue", onConfirm)
+    }
+}
+
+@Composable
+private fun LanguageOptionRow(label: String, reason: String?, selected: Boolean, onClick: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().selectable(selected, enabled = reason == null, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        PaperRadio(selected, enabled = reason == null)
+        Column {
+            Text(label, style = MaterialTheme.typography.titleSmall, color = if (reason == null) LocalContentColor.current else muted)
+            reason?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = muted) }
+        }
     }
 }
