@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.RectF
 import com.yomu.core.GlossaryEntry
 import com.yomu.core.PageTranslation
+import com.yomu.core.ReadingDirection
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
@@ -41,7 +42,8 @@ class TranslationPipelineTest {
     // The fake OCR sees only a crop, so each box above has its own width to be told apart by.
     private val readsByCropWidth = mapOf(
         50 to "12:00", 80 to "こんにちは", 60 to "!?", 70 to "よくラるって", 90 to "御意", 40 to "ぺ。Share", 30 to "GPSのっけて",
-        55 to "안녕하세요", 65 to "반가워요", 45 to "ドーン", 35 to "Share"
+        55 to "안녕하세요", 65 to "반가워요", 45 to "ドーン", 35 to "Share",
+        52 to "你好", 62 to "再见"
     )
     // Emulator scores from #366: a garbled caption, and a clean two-kanji line.
     private val confidenceByCropWidth = mapOf(70 to 0.738f, 90 to 0.898f)
@@ -355,6 +357,51 @@ class TranslationPipelineTest {
         assertEquals(listOf(listOf(1 to "안녕하세요")), slot.pagePairs())
         assertEquals(SourceLanguage.KOREAN, slot.pages.single().sourceLanguage)
         assertEquals(SourceLanguage.KOREAN, result?.page?.translationResult?.sourceLanguage)
+    }
+
+    @Test
+    fun `a Chinese page defaults to left-to-right reading order`() = runTest {
+        val leftChinese = Bubble(20, RectF(20f, 100f, 72f, 200f), 0.9f)
+        val rightChinese = Bubble(21, RectF(200f, 100f, 262f, 200f), 0.9f)
+
+        pipeline(rightChinese, leftChinese).processPage(
+            page(),
+            targetLanguage = TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.CHINESE
+        )
+
+        assertEquals(listOf(listOf(20 to "你好"), listOf(21 to "再见")), slot.pagePairs())
+    }
+
+    @Test
+    fun `a Chinese page obeys an explicit right-to-left reading direction override`() = runTest {
+        val leftChinese = Bubble(20, RectF(20f, 100f, 72f, 200f), 0.9f)
+        val rightChinese = Bubble(21, RectF(200f, 100f, 262f, 200f), 0.9f)
+
+        pipeline(rightChinese, leftChinese).processPage(
+            page(),
+            targetLanguage = TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.CHINESE,
+            readingDirection = ReadingDirection.RIGHT_TO_LEFT
+        )
+
+        assertEquals(listOf(listOf(21 to "再见"), listOf(20 to "你好")), slot.pagePairs())
+    }
+
+    @Test
+    fun `a Chinese region forwards an explicit right-to-left reading direction override`() = runTest {
+        val leftInCrop = Bubble(1, RectF(20f, 0f, 72f, 100f), 0.9f)
+        val rightInCrop = Bubble(2, RectF(200f, 0f, 262f, 100f), 0.9f)
+
+        pipeline(leftInCrop, rightInCrop).processRegion(
+            page(),
+            RectF(0f, 100f, 400f, 220f),
+            targetLanguage = TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.CHINESE,
+            readingDirection = ReadingDirection.RIGHT_TO_LEFT
+        )
+
+        assertEquals(listOf(listOf(2 to "再见"), listOf(1 to "你好")), slot.pagePairs())
     }
 
     @Test
