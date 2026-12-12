@@ -35,6 +35,7 @@ import org.mockito.Mockito.verify
 import java.io.File
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 class ModelManagerDownloadTest {
@@ -47,7 +48,8 @@ class ModelManagerDownloadTest {
     private val endlessDownload = endlessClient()
 
     private val context = mock(Context::class.java)
-    private val manager = ModelManager(context, dao, endlessDownload)
+    // Without the app's logger: a resumed request logs its answer, and android.util.Log throws in a unit test.
+    private val manager = ModelManager(context, dao, ResumableDownload(endlessDownload))
 
     @Test
     fun `a download does not check which network is connected`() = runBlocking<Unit> {
@@ -154,13 +156,20 @@ class ModelManagerDownloadTest {
         val secondStarted = CompletableDeferred<Unit>()
         val first = launch(Dispatchers.IO) { manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 0) firstStarted.complete(Unit) } }
         withTimeout(5_000) { firstStarted.await() }
+        // The endless server ignores the Range and sends the whole file, so the partial restarts from zero. Bytes after
+        // that restart come from the second download's own response, past every step that could fail it.
+        var restarted = false
         val second = launch(Dispatchers.IO) {
-            manager.downloadTasks("model", tasks) { if (it.bytesDownloaded > 1_000) secondStarted.complete(Unit) }
+            manager.downloadTasks("model", tasks) {
+                if (it.bytesDownloaded == 0L) restarted = true
+                if (restarted && it.bytesDownloaded > 0) secondStarted.complete(Unit)
+            }
         }
 
         withTimeout(5_000) { first.cancelAndJoin() }
         withTimeout(5_000) { secondStarted.await() }
 
+        assertTrue(second.isActive)
         assertEquals(ModelStatus.DOWNLOADING, dao.statuses["model"])
         withTimeout(5_000) { second.cancelAndJoin() }
     }
@@ -235,8 +244,9 @@ class ModelManagerDownloadTest {
     }
 
     private class RecordingModelDao : ModelDao {
-        val statuses = mutableMapOf<String, ModelStatus>()
-        val progress = mutableMapOf<String, Int>()
+        // Downloads write these on IO threads while the test reads them.
+        val statuses = ConcurrentHashMap<String, ModelStatus>()
+        val progress = ConcurrentHashMap<String, Int>()
 
         override fun getAllModels(): Flow<List<ModelEntity>> = flowOf(emptyList())
         /** A row for each model a download has given a status, so a waiting download can see one turn READY. */
