@@ -1,0 +1,828 @@
+{
+ "version": "3.6.2",
+ "languages": [
+  "eng"
+ ],
+ "commonOnly": false,
+ "dictDate": "2026-12-07",
+ "dictRevisions": [
+  "1.09",
+  "1.08",
+  "1.07",
+  "1.06",
+  "1.05",
+  "1.04"
+ ],
+ "tags": {
+  "rK": "rarely used kanji form",
+  "abbr": "abbreviation",
+  "exp": "expressions (phrases, clauses, etc.)",
+  "sK": "search-only kanji form",
+  "n": "noun (common) (futsuumeishi)",
+  "v1": "Ichidan verb",
+  "uk": "word usually written using kana alone",
+  "adv": "adverb (fukushi)",
+  "vt": "transitive verb",
+  "v5r": "Godan verb with 'ru' ending",
+  "gikun": "gikun (meaning as reading) or jukujikun (special kanji reading)"
+ },
+ "words": [
+  {
+   "id": "1000390",
+   "kanji": [
+    {
+     "common": true,
+     "text": "あっという間に",
+     "tags": []
+    },
+    {
+     "common": false,
+     "text": "あっと言う間に",
+     "tags": []
+    },
+    {
+     "common": false,
+     "text": "アッという間に",
+     "tags": [
+      "sK"
+     ]
+    },
+    {
+     "common": false,
+     "text": "アッと言う間に",
+     "tags": [
+      "sK"
+     ]
+    },
+    {
+     "common": false,
+     "text": "あっとゆう間に",
+     "tags": [
+      "sK"
+     ]
+    },
+    {
+     "common": false,
+     "text": "アッとゆう間に",
+     "tags": [
+      "sK"
+     ]
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "あっというまに",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "exp",
+      "adv"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "in an instant"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "in a flash"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "in the blink of an eye"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "in no time at all"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "just like that"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1003010",
+   "kanji": [
+    {
+     "common": false,
+     "text": "絡繰り",
+     "tags": [
+      "rK"
+     ]
+    },
+    {
+     "common": false,
+     "text": "絡繰",
+     "tags": [
+      "rK"
+     ]
+    },
+    {
+     "common": false,
+     "text": "機関",
+     "tags": [
+      "rK"
+     ]
+    }
+   ],
+   "kana": [
+    {
+     "common": false,
+     "text": "からくり",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "カラクリ",
+     "tags": [],
+     "appliesToKanji": []
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [
+      "uk"
+     ],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "mechanism"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "machinery"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "contrivance"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "device"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [
+      "uk"
+     ],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "trick"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "dodge"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [
+      [
+       "からくり人形"
+      ]
+     ],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [
+      "uk",
+      "abbr"
+     ],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "mechanical doll"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "string puppet"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1220870",
+   "kanji": [
+    {
+     "common": true,
+     "text": "機関",
+     "tags": []
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "きかん",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "engine"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "agency"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "organisation"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "organization"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "institution"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "organ"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "body"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "system"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "facility"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "facilities"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1221690",
+   "kanji": [
+    {
+     "common": false,
+     "text": "気になる",
+     "tags": []
+    }
+   ],
+   "kana": [
+    {
+     "common": false,
+     "text": "きになる",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "exp",
+      "v5r"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to weigh on one's mind"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to bother one"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to worry about"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be concerned about"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to care about"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to feel uneasy"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be anxious"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "exp",
+      "v5r"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be interested (in)"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be curious (about)"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to wonder (about)"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to catch one's eye"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "exp",
+      "v5r"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [
+      "usu. after a verb"
+     ],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to feel like (doing)"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to feel inclined to"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to bring oneself to (do)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1358280",
+   "kanji": [
+    {
+     "common": true,
+     "text": "食べる",
+     "tags": []
+    },
+    {
+     "common": false,
+     "text": "喰べる",
+     "tags": [
+      "sK"
+     ]
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "たべる",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "v1",
+      "vt"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to eat"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v1",
+      "vt"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to live on (e.g. a salary)"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to live off"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to subsist on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1579110",
+   "kanji": [
+    {
+     "common": true,
+     "text": "今日",
+     "tags": []
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "きょう",
+     "tags": [
+      "gikun"
+     ],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": true,
+     "text": "こんにち",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "こんち",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "こんじつ",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "n",
+      "adv"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "today"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "this day"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "n",
+      "adv"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "こんにち"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "these days"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "recently"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "nowadays"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
