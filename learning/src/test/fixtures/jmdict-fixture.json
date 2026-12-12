@@ -24,7 +24,13 @@
   "adv": "adverb (fukushi)",
   "vt": "transitive verb",
   "v5r": "Godan verb with 'ru' ending",
-  "gikun": "gikun (meaning as reading) or jukujikun (special kanji reading)"
+  "gikun": "gikun (meaning as reading) or jukujikun (special kanji reading)",
+  "food": "food, cooking",
+  "ik": "word containing irregular kana usage",
+  "int": "interjection (kandoushi)",
+  "sk": "search-only kana form",
+  "v5k": "Godan verb with 'ku' ending",
+  "vi": "intransitive verb"
  },
  "words": [
   {
@@ -291,6 +297,50 @@
        "gender": null,
        "type": null,
        "text": "string puppet"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1047860",
+   "kanji": [],
+   "kana": [
+    {
+     "common": true,
+     "text": "ケーキ",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "n"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [
+      "food"
+     ],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "cake"
       }
      ]
     }
@@ -610,6 +660,107 @@
    ]
   },
   {
+   "id": "1289400",
+   "kanji": [
+    {
+     "common": true,
+     "text": "今日は",
+     "tags": []
+    },
+    {
+     "common": false,
+     "text": "今日わ",
+     "tags": [
+      "sK"
+     ]
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "こんにちは",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "こんにちわ",
+     "tags": [
+      "ik"
+     ],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "こにちわ",
+     "tags": [
+      "sk"
+     ],
+     "appliesToKanji": [
+      "*"
+     ]
+    },
+    {
+     "common": false,
+     "text": "こにちは",
+     "tags": [
+      "sk"
+     ],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "int"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [
+      "uk"
+     ],
+     "info": [
+      "は is pronounced as わ"
+     ],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "hello"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "good day"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "good afternoon"
+      }
+     ]
+    }
+   ]
+  },
+  {
    "id": "1358280",
    "kanji": [
     {
@@ -699,6 +850,303 @@
        "gender": null,
        "type": null,
        "text": "to subsist on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "1451210",
+   "kanji": [
+    {
+     "common": true,
+     "text": "動く",
+     "tags": []
+    }
+   ],
+   "kana": [
+    {
+     "common": true,
+     "text": "うごく",
+     "tags": [],
+     "appliesToKanji": [
+      "*"
+     ]
+    }
+   ],
+   "sense": [
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to move"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to stir"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to shift"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to shake"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to swing"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to operate"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to run"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to go"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to work"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to make a move"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to take action"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to act"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to go into action"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be touched"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be influenced"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [
+      "sometimes prenom. as 動かぬ, 動かない, etc. to mean \"certain\""
+     ],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to change"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to vary"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to fluctuate"
+      },
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to waver"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to be transferred"
+      }
+     ]
+    },
+    {
+     "partOfSpeech": [
+      "v5k",
+      "vi"
+     ],
+     "appliesToKanji": [
+      "*"
+     ],
+     "appliesToKana": [
+      "*"
+     ],
+     "related": [],
+     "antonym": [],
+     "field": [],
+     "dialect": [],
+     "misc": [],
+     "info": [],
+     "languageSource": [],
+     "gloss": [
+      {
+       "lang": "eng",
+       "gender": null,
+       "type": null,
+       "text": "to change hands (of money)"
       }
      ]
     }
