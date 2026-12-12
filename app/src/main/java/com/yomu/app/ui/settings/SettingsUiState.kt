@@ -19,6 +19,7 @@ import com.yomu.app.translation.TranslatorPick
 import com.yomu.core.Constants
 import com.yomu.core.GenerationBound
 import com.yomu.core.GenerationParams
+import com.yomu.core.ReadingDirectionPreference
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
@@ -47,6 +48,8 @@ data class SettingsUiState(
     val detectionThreshold: Float = DetectionThresholdStore.DEFAULT,
     /** Whether a page already translated this session is shown again instead of translated afresh (#351). */
     val pageRecall: Boolean = PageRecallStore.DEFAULT,
+    /** The reader's reading-direction override, or Auto to follow the active source language (ADR-0027). */
+    val readingDirection: ReadingDirectionPreference = ReadingDirectionPreference.AUTO,
     /** The reader's caps on the translation model (#79). */
     val resourceLimits: Map<ResourceLimit, Int> = ResourceLimit.entries.associateWith { it.default },
     /** Why the last limit change was refused, or null. */

@@ -4,6 +4,7 @@ import com.yomu.app.overlay.OverlayBounds
 import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.ReadingDirection
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
@@ -153,6 +154,7 @@ class PageRecallTest {
             settings.copy(detectionThreshold = 0.3f),
             settings.copy(fontScale = 1.2f),
             settings.copy(sourceLanguage = SourceLanguage.KOREAN),
+            settings.copy(readingDirection = ReadingDirection.LEFT_TO_RIGHT),
             settings.copy(targetLanguage = TargetLanguage.BRAZILIAN_PORTUGUESE),
             settings.copy(glossary = listOf(GlossaryEntry("ルフィ", "Luffy")))
         )
@@ -171,6 +173,17 @@ class PageRecallTest {
         assertNull("japanese page, now korean", recall.recall(fingerprint(page(0)), korean))
         assertNull("korean page, now japanese", recall.recall(fingerprint(page(1)), settings))
         assertEquals(result("korean page"), recall.recall(fingerprint(page(1)), korean))
+    }
+
+    @Test
+    fun `a page read in one reading direction is not recalled after changing it`() {
+        val recall = PageRecall()
+        val chineseLtr = settings.copy(sourceLanguage = SourceLanguage.CHINESE, readingDirection = ReadingDirection.LEFT_TO_RIGHT)
+        val chineseRtl = chineseLtr.copy(readingDirection = ReadingDirection.RIGHT_TO_LEFT)
+        recall.remember(fingerprint(page(0)), chineseLtr, result("chinese ltr"))
+
+        assertNull("chinese ltr, now rtl", recall.recall(fingerprint(page(0)), chineseRtl))
+        assertEquals(result("chinese ltr"), recall.recall(fingerprint(page(0)), chineseLtr))
     }
 
     @Test

@@ -47,6 +47,7 @@ import com.yomu.app.overlay.stageStep
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.ResourceLimitsStore
 import com.yomu.app.translation.NameGlossaryStore
+import com.yomu.app.translation.ReadingDirectionStore
 import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
@@ -95,6 +96,7 @@ class OverlayService : Service() {
     @Inject lateinit var translationSelection: TranslationModelSelection
     @Inject lateinit var translatorChoice: TranslatorChoice
     @Inject lateinit var sourceLanguageStore: SourceLanguageStore
+    @Inject lateinit var readingDirectionStore: ReadingDirectionStore
     @Inject lateinit var yomuScreens: YomuScreens
 
     private var readingModelFiles: List<File> = emptyList()
@@ -997,7 +999,8 @@ class OverlayService : Service() {
                 ignoredRegions = ignored,
                 targetLanguage = settings.targetLanguage,
                 glossary = settings.glossary,
-                sourceLanguage = settings.sourceLanguage
+                sourceLanguage = settings.sourceLanguage,
+                readingDirection = settings.readingDirection
             )?.let { PageRecord(bitmap, page.fingerprint, it, settings, recalled = false) }
         } else {
             translationPipeline.processRegion(
@@ -1011,7 +1014,8 @@ class OverlayService : Service() {
                 glossary = settings.glossary,
                 drawnGlyphBoxes = joinedTo?.page?.drawnGlyphBoxes().orEmpty(),
                 firstId = joinedTo?.page?.nextBubbleId() ?: 1,
-                sourceLanguage = settings.sourceLanguage
+                sourceLanguage = settings.sourceLanguage,
+                readingDirection = settings.readingDirection
             )?.let { read ->
                 val box = PageBox(floatArrayOf(region.left, region.top, region.right, region.bottom), read.found, read.page)
                 joinedTo?.joined(box) ?: PageRecord(bitmap, page.fingerprint, read.page, settings, recalled = false, boxes = listOf(box))
@@ -1143,6 +1147,7 @@ class OverlayService : Service() {
      */
     private fun pageSettings(): PageSettings {
         val pageTranslator = translatorChoice.forPage()
+        val sourceLanguage = sourceLanguageStore.load()
         return PageSettings(
             translator = pageTranslator.translator,
             serverModel = pageTranslator.serverModel,
@@ -1153,7 +1158,8 @@ class OverlayService : Service() {
             runtime = ResourceLimitsStore(sharedPreferences).runtime(),
             detectionThreshold = translationPipeline.confidenceThreshold,
             fontScale = translationPipeline.fontSizeScale,
-            sourceLanguage = sourceLanguageStore.load(),
+            sourceLanguage = sourceLanguage,
+            readingDirection = readingDirectionStore.load().resolve(sourceLanguage),
             targetLanguage = TargetLanguageStore(sharedPreferences).load(),
             glossary = NameGlossaryStore(sharedPreferences).entriesInUse()
         )

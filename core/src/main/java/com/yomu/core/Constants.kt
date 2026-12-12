@@ -110,6 +110,7 @@ object Constants {
     const val MEDIA_PROJECTION_PERMISSION_REQUEST_CODE = 1002
     
     const val PREF_SOURCE_LANGUAGE = "source_language"
+    const val PREF_READING_DIRECTION = "reading_direction"
     const val PREF_TARGET_LANGUAGE = "target_language"
     const val PREF_THEME = "theme"
     const val PREF_AUTO_DETECT = "auto_detect"

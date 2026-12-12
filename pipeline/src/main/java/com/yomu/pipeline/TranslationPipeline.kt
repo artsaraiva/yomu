@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.RectF
 import android.util.Log
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.ReadingDirection
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.bubble.Bubble
@@ -87,9 +88,10 @@ class TranslationPipeline(
         ignoredRegions: List<RectF> = emptyList(),
         targetLanguage: TargetLanguage,
         glossary: List<GlossaryEntry> = emptyList(),
-        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+        readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection
     ): PipelineResult? = inference.withLock {
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes = emptyList()) { page ->
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes = emptyList()) { page ->
             bubbleDetector.detect(page, confidenceThreshold).centeredOutside(ignoredRegions)
         }
     }
@@ -112,10 +114,11 @@ class TranslationPipeline(
         glossary: List<GlossaryEntry> = emptyList(),
         drawnGlyphBoxes: List<RectF> = emptyList(),
         firstId: Int = 1,
-        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+        readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection
     ): RegionResult? = inference.withLock {
         var found = RegionFound.DETECTED
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes) { page ->
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes) { page ->
             val (crop, box) = cropToRegion(page, region)
             val detected = bubbleDetector.detect(crop, confidenceThreshold)
             regionBubbles(box, detected, ignoredRegions + drawnGlyphBoxes, firstId).also { found = it.found }.bubbles
@@ -140,6 +143,7 @@ class TranslationPipeline(
         onBubble: ((TypesetBubble) -> Unit)?,
         targetLanguage: TargetLanguage,
         sourceLanguage: SourceLanguage,
+        readingDirection: ReadingDirection,
         glossary: List<GlossaryEntry>,
         drawnGlyphBoxes: List<RectF>,
         findBubbles: (Bitmap) -> List<Bubble>
@@ -180,7 +184,7 @@ class TranslationPipeline(
                 return null
             }
             return translateBubbles(
-                bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, glossary, drawnGlyphBoxes
+                bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes
             )
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
@@ -205,6 +209,7 @@ class TranslationPipeline(
         onBubble: ((TypesetBubble) -> Unit)?,
         targetLanguage: TargetLanguage,
         sourceLanguage: SourceLanguage,
+        readingDirection: ReadingDirection,
         glossary: List<GlossaryEntry>,
         drawnGlyphBoxes: List<RectF>
     ): PipelineResult {
@@ -221,7 +226,7 @@ class TranslationPipeline(
 
         currentStage = Stage.CONTEXT_ASSEMBLY
         callback?.onStageProgress(Stage.CONTEXT_ASSEMBLY, 0.5f)
-        val pageContext = contextAssembler.assemble(bubbles, reads.translatable, bitmap, sourceLanguage.defaultReadingDirection)
+        val pageContext = contextAssembler.assemble(bubbles, reads.translatable, bitmap, readingDirection)
         // Typeset into the bubble interior; boundingBox stays the detector's glyph box, which
         // OCR crops and panel grouping are tuned to. Computed before translation so each bubble
         // is typeset the moment it arrives.

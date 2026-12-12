@@ -9,7 +9,9 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.translation.ResourceLimit
+import com.yomu.app.ui.theme.PaperSegments
 import com.yomu.app.ui.theme.PaperSurface
+import com.yomu.core.ReadingDirectionPreference
 
 /**
  * Everything most readers never touch, on one page (#549): the reading models and the detection threshold, the
@@ -26,6 +28,9 @@ fun AdvancedSettings(viewModel: SettingsViewModel, onBack: () -> Unit) {
         Section(which, state, isOpen = which in open, onToggle = { open = if (which in open) open - which else open + which }, onReset, content)
     }
     SettingsPage(SettingsSection.Advanced.title, "The defaults suit most pages. Change these only when something looks off.", onBack) {
+        PaperSurface(Modifier.fillMaxWidth()) {
+            ReadingDirectionRow(state.readingDirection, viewModel::setReadingDirection)
+        }
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
                 section(AdvancedSection.BubbleFinding, viewModel::resetDetectionThreshold) {
@@ -101,5 +106,21 @@ private fun LimitSlider(limit: ResourceLimit, stored: Map<ResourceLimit, Int>, r
         if (options.size > 1) {
             SteppedSlider(index, options.size - 1, onMove = { index = it }, onRelease = { onChange(limit, options[index]) })
         }
+    }
+}
+
+@Composable
+internal fun ReadingDirectionRow(
+    selected: ReadingDirectionPreference,
+    onChange: (ReadingDirectionPreference) -> Unit
+) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Reading direction", style = MaterialTheme.typography.titleSmall)
+        PaperSegments(ReadingDirectionPreference.entries, selected, { it.label }, onSelect = onChange)
+        Text(
+            "Auto reads Japanese right to left and Korean or Chinese left to right. Override for Traditional Chinese print manhua.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }

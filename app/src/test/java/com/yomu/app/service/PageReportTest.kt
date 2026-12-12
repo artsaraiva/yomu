@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
+import com.yomu.core.ReadingDirection
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
@@ -136,6 +137,7 @@ class PageReportTest {
         assertEquals(0.25f, recorded["detectionThreshold"].asFloat)
         assertEquals(1.2f, recorded["fontScale"].asFloat)
         assertEquals("JAPANESE", recorded["sourceLanguage"].asString)
+        assertEquals("RIGHT_TO_LEFT", recorded["readingDirection"].asString)
         assertEquals("SPANISH", recorded["targetLanguage"].asString)
     }
 
@@ -146,6 +148,29 @@ class PageReportTest {
         ).getAsJsonObject("settings")
 
         assertEquals("KOREAN", recorded["sourceLanguage"].asString)
+    }
+
+    @Test
+    fun `a page records its effective reading direction`() {
+        val chineseDefault = PageSettings(
+            translationModel = settings.translationModel,
+            detectionModel = settings.detectionModel,
+            ocrModel = settings.ocrModel,
+            generation = settings.generation,
+            runtime = settings.runtime,
+            detectionThreshold = settings.detectionThreshold,
+            fontScale = settings.fontScale,
+            sourceLanguage = SourceLanguage.CHINESE,
+            targetLanguage = settings.targetLanguage,
+            glossary = settings.glossary
+        )
+        val chineseOverride = chineseDefault.copy(readingDirection = ReadingDirection.RIGHT_TO_LEFT)
+
+        val defaultRecorded = json(pageReportFiles(capture, twoBubblePage, chineseDefault, false, origin)).getAsJsonObject("settings")
+        val overrideRecorded = json(pageReportFiles(capture, twoBubblePage, chineseOverride, false, origin)).getAsJsonObject("settings")
+
+        assertEquals("LEFT_TO_RIGHT", defaultRecorded["readingDirection"].asString)
+        assertEquals("RIGHT_TO_LEFT", overrideRecorded["readingDirection"].asString)
     }
 
     @Test
@@ -176,7 +201,7 @@ class PageReportTest {
         assertEquals(
             setOf(
                 "translator", "serverModel", "translationModel", "detectionModel", "ocrModel", "generation", "runtime",
-                "detectionThreshold", "fontScale", "sourceLanguage", "targetLanguage", "glossary"
+                "detectionThreshold", "fontScale", "sourceLanguage", "readingDirection", "targetLanguage", "glossary"
             ),
             recorded.keySet()
         )
