@@ -67,6 +67,8 @@ class SetupLanguageStepTest {
 
         compose.onNodeWithText("Korean").performClick()
         assertEquals(SourceLanguage.KOREAN, state.setupSourceLanguage)
+        compose.onNodeWithText("Chinese").performClick()
+        assertEquals(SourceLanguage.CHINESE, state.setupSourceLanguage)
         compose.onNodeWithText("Spanish").performClick()
         assertEquals(TargetLanguage.SPANISH, state.setupLanguage)
 

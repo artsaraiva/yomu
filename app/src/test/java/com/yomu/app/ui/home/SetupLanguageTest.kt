@@ -105,4 +105,14 @@ class SetupLanguageTest {
         assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
         assertEquals(SourceLanguage.KOREAN, slots.chosenSourceLanguage())
     }
+
+    @Test
+    fun `choosing Chinese in setup marks Chinese as chosen and replaces a Japanese-only translator`() = runTest {
+        slots.pick(ModelType.LLM, Constants.CAT_TRANSLATION_MODEL_ID, ModelStatus.AVAILABLE, eightGb)
+
+        language.chooseSource(SourceLanguage.CHINESE)
+
+        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(SourceLanguage.CHINESE, slots.chosenSourceLanguage())
+    }
 }
