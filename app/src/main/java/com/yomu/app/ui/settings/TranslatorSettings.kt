@@ -49,7 +49,7 @@ fun TranslatorSettings(
     var side by rememberSaveable { mutableStateOf(openOn?.takeIf { it in sides } ?: openingSide(state.activeTranslator, sides)) }
     // The server's fields decide who translates as they change, so each change re-reads who has the pages.
     LaunchedEffect(serverState) { settings.refreshSlots() }
-    SettingsPage(SettingsSection.Translator.title, "What turns the Japanese into ${state.targetLanguage.promptName}.", onBack) {
+    SettingsPage(SettingsSection.Translator.title, "What turns the ${state.sourceLanguage.promptName} into ${state.targetLanguage.promptName}.", onBack) {
         PaperSegments(sides, side, { sideLabel(it, labels) }) {
             side = it
             settings.useSide(it)

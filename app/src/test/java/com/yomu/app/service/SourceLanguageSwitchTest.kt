@@ -5,6 +5,7 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
+import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.Translator
@@ -298,5 +299,53 @@ class SourceLanguageSwitchTest {
         selection.switchSourceLanguage(SourceLanguage.KOREAN)
 
         assertEquals(qwen, selection.recommendedId(fourGb, japaneseOnlyFloor))
+    }
+
+    @Test
+    fun `source language store constructor persists Korean across instances`() = runTest {
+        val localPrefs = MapSharedPreferences()
+        val llama = Mockito.mock(LlamaTranslationBridge::class.java)
+        val translation = TranslationModelSelection(llama, localPrefs, File("models"))
+        val pipeline = TranslationPipeline(
+            Mockito.mock(BubbleDetector::class.java),
+            Mockito.mock(OcrEngine::class.java),
+            ContextAssembler(),
+            TranslationEngine(translation::current, translation::close),
+            Mockito.mock(Typesetter::class.java)
+        )
+        val models = Mockito.mock(ModelManager::class.java)
+        val first = ModelSlotSelection(
+            translation,
+            ReadingModelSelection(localPrefs),
+            pipeline,
+            models,
+            TargetLanguageStore(localPrefs),
+            SourceLanguageStore(localPrefs)
+        )
+
+        assertEquals(SourceLanguage.JAPANESE, first.sourceLanguage())
+        assertEquals(LanguageSwitch.Done, first.switchSourceLanguage(SourceLanguage.KOREAN))
+
+        val second = ModelSlotSelection(
+            translation,
+            ReadingModelSelection(localPrefs),
+            pipeline,
+            models,
+            TargetLanguageStore(localPrefs),
+            SourceLanguageStore(localPrefs)
+        )
+        assertEquals(SourceLanguage.KOREAN, second.sourceLanguage())
+    }
+
+    @Test
+    fun `combined languageBlock reports source block, target block, or both`() {
+        val catEntry = SlotDeliverable(cat, "CAT-Translate 0.8B", 1L, "MIT", multilingual = false, sourceLanguages = setOf(SourceLanguage.JAPANESE))
+        val qwenEntry = SlotDeliverable(qwen, "Qwen2.5 1.5B", 1L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
+
+        assertNull(ModelSlotSelection.languageBlock(catEntry, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
+        assertEquals("Can't read Korean", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.KOREAN, TargetLanguage.ENGLISH))
+        assertEquals("Can't write French", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.JAPANESE, TargetLanguage.FRENCH))
+        assertEquals("Can't read Korean · Can't write French", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
+        assertNull(ModelSlotSelection.languageBlock(qwenEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
     }
 }

@@ -50,6 +50,12 @@ internal fun targetLanguageUnavailable(
 internal fun sourceLanguageBlockFor(deliverable: SlotDeliverable, source: SourceLanguage): String? =
     "Can't read ${source.promptName}".takeIf { deliverable.sourceLanguages?.let { source !in it } == true }
 
+/** Why [deliverable] can't handle [source] or [target], or null when it can. */
+internal fun combinedLanguageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
+    listOfNotNull(sourceLanguageBlockFor(deliverable, source), targetLanguageBlock(deliverable, target))
+        .joinToString(" · ")
+        .ifEmpty { null }
+
 /**
  * Why [source] can't be chosen, or null: any source but Japanese needs an eligible curated model that [fits].
  * Curated phone-model rules don't apply while an off-device translator takes the pages ([onServer]).

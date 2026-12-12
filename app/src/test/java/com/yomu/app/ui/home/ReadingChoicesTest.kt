@@ -9,6 +9,7 @@ import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.settings.deliverableStatus
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,8 +18,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReadingChoicesTest {
-    private val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", 1L, "Apache-2.0", multilingual = true)
-    private val cat = SlotDeliverable("cat", "CAT-Translate 1.4B", 1L, "MIT", multilingual = false)
+    private val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", 1L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
+    private val cat = SlotDeliverable("cat", "CAT-Translate 1.4B", 1L, "MIT", multilingual = false, sourceLanguages = setOf(SourceLanguage.JAPANESE))
     private val state = HomeUiState(deliverables = mapOf(ModelType.LLM to listOf(qwen, cat)))
 
     @Test
@@ -104,6 +105,34 @@ class ReadingChoicesTest {
         assertEquals(ModelSlotSelection.NO_MULTILINGUAL_FIT, englishOnly.languageUnavailable(TargetLanguage.FRENCH))
         assertNull(englishOnly.languageUnavailable(TargetLanguage.ENGLISH))
         assertNull(state.languageUnavailable(TargetLanguage.FRENCH))
+    }
+
+    @Test
+    fun `a Japanese-only model reports Can't read Korean when source language is Korean`() {
+        val korean = state.copy(sourceLanguage = SourceLanguage.KOREAN)
+
+        assertEquals("Can't read Korean", korean.languageBlock(cat))
+        assertNull(korean.languageBlock(qwen))
+        assertNull(state.languageBlock(cat))
+    }
+
+    @Test
+    fun `a model blocked by both source and target reports both reasons`() {
+        val koreanSpanish = state.copy(sourceLanguage = SourceLanguage.KOREAN, targetLanguage = TargetLanguage.SPANISH)
+
+        assertEquals("Can't read Korean · Can't write Spanish", koreanSpanish.languageBlock(cat))
+        assertNull(koreanSpanish.languageBlock(qwen))
+    }
+
+    @Test
+    fun `sourceLanguageUnavailable disables Korean only when no eligible phone model fits`() {
+        val japaneseOnly = state.copy(deliverables = mapOf(ModelType.LLM to listOf(cat)))
+        val onServer = japaneseOnly.copy(translatorGroups = listOf(server(checked = "gemma3:4b")))
+
+        assertEquals("No model for Korean fits this phone", japaneseOnly.sourceLanguageUnavailable(SourceLanguage.KOREAN))
+        assertNull(japaneseOnly.sourceLanguageUnavailable(SourceLanguage.JAPANESE))
+        assertNull(state.sourceLanguageUnavailable(SourceLanguage.KOREAN))
+        assertNull(onServer.sourceLanguageUnavailable(SourceLanguage.KOREAN))
     }
 
     private fun entity(id: String, status: ModelStatus) =

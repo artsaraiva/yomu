@@ -19,12 +19,16 @@ import com.yomu.app.translation.TranslatorPick
 import com.yomu.core.Constants
 import com.yomu.core.GenerationBound
 import com.yomu.core.GenerationParams
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
 data class SettingsUiState(
+    val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
+    /** The model switch a source language choice is waiting on the reader to accept or dismiss (ADR-0027), or null. */
+    val sourceLanguageOffer: LanguageSwitch.SourceOffer? = null,
     val deliverables: Map<ModelType, List<SlotDeliverable>> = emptyMap(),
     val selectedIds: Map<ModelType, String> = emptyMap(),
     val pendingIds: Map<ModelType, String> = emptyMap(),
@@ -99,10 +103,14 @@ data class SettingsUiState(
 
     fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget())
 
-    fun languageBlock(deliverable: SlotDeliverable): String? = ModelSlotSelection.languageBlock(deliverable, targetLanguage)
+    fun languageBlock(deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(deliverable, sourceLanguage, targetLanguage)
 
     fun languageUnavailable(language: TargetLanguage): String? =
-        ModelSlotSelection.languageUnavailable(language, deliverables[ModelType.LLM].orEmpty(), translatesOnServer, ::fits)
+        ModelSlotSelection.languageUnavailable(language, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits)
+
+    fun sourceLanguageUnavailable(source: SourceLanguage): String? =
+        ModelSlotSelection.sourceLanguageUnavailable(source, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits)
 
     private fun fitBudget() = FitBudget(
         deviceTotalMemBytes,

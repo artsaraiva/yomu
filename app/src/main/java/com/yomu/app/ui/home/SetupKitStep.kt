@@ -30,7 +30,7 @@ import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
 
 internal const val KIT_TITLE = "Download the reading kit"
-internal const val KIT_CAPTION = "Finds the speech bubbles, reads the Japanese and translates it."
+internal const val KIT_CAPTION = "Finds the speech bubbles, reads the text and translates it."
 
 // Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
 private const val DATA_LIMIT_WARNING = "This connection may have a data limit."

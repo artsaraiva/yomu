@@ -11,13 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelStatus
-import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.Recommendation
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.*
-import com.yomu.core.TargetLanguage
 import com.yomu.core.toFileSizeString
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -181,18 +179,6 @@ internal fun BeforeYouSwitchDialog(reasons: Set<SwitchReason>, onConfirm: () -> 
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { reasons.forEach { Text(switchReasonText(it)) } }
     }
-}
-
-/** Every surface that chooses a language asks the same thing when the model in use writes English only (#338). */
-@Composable
-internal fun LanguageOfferDialog(offer: LanguageSwitch.Offer, keep: TargetLanguage, onAccept: () -> Unit, onDecline: () -> Unit) {
-    val download = if (offer.downloadBytes > 0) " It downloads ${offer.downloadBytes.toFileSizeString()} first." else ""
-    PaperDialog(
-        title = "Switch to ${offer.model.name}?",
-        onDismissRequest = onDecline,
-        confirm = DialogAction("Switch", onClick = onAccept),
-        dismiss = listOf(DialogAction("Keep ${keep.promptName}", onClick = onDecline))
-    ) { Text("${offer.current.name} writes English only. ${offer.model.name} can translate into ${offer.language.promptName}.$download") }
 }
 
 internal fun deliverableStatus(status: ModelStatus?, progress: Int?, selected: Boolean, pending: Boolean): String = when {

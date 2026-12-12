@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
-import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.PageRecallStore
@@ -21,6 +20,7 @@ import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.core.Constants
 import com.yomu.core.GenerationBound
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.TranslationPipeline
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -57,6 +57,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
+    private val language = SettingsLanguage(slotSelection, _uiState, { it.withSlots() }, ::downloadModel)
 
     init {
         if (sharedPreferences.getString(Constants.PREF_THEME, "system") == "dark") {
@@ -177,12 +178,9 @@ class SettingsViewModel @Inject constructor(
         _uiState.update { it.copy(detectionThreshold = detectionThresholdStore.load()) }
     }
 
-    fun setTargetLanguage(language: TargetLanguage) {
-        viewModelScope.launch {
-            val switch = slotSelection.switchLanguage(language)
-            _uiState.update { it.copy(languageOffer = switch as? LanguageSwitch.Offer).withSlots() }
-        }
-    }
+    fun setTargetLanguage(language: TargetLanguage) { viewModelScope.launch { this@SettingsViewModel.language.setTarget(language) } }
+
+    fun setSourceLanguage(source: SourceLanguage) { viewModelScope.launch { language.setSource(source) } }
 
     /** "Use recommended for this phone" (#591); a recommended model that isn't downloaded starts downloading. */
     fun useRecommended() {
@@ -193,17 +191,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun acceptLanguageOffer() {
-        val offer = _uiState.value.languageOffer ?: return
-        _uiState.update { it.copy(languageOffer = null) }
-        viewModelScope.launch {
-            if (!slotSelection.accept(offer, _uiState.value.deviceTotalMemBytes)) return@launch
-            _uiState.update { it.withSlots() }
-            if (slotSelection.pendingId(ModelType.LLM) == offer.model.id) downloadModel(offer.model.id)
-        }
-    }
+    fun acceptLanguageOffer() { viewModelScope.launch { language.acceptTargetOffer() } }
 
-    fun declineLanguageOffer() = _uiState.update { it.copy(languageOffer = null) }
+    fun declineLanguageOffer() = language.declineTargetOffer()
+
+    fun acceptSourceLanguageOffer() { viewModelScope.launch { language.acceptSourceOffer() } }
+
+    fun dismissSourceLanguageOffer() = language.dismissSourceOffer()
 
     fun setPageRecall(enabled: Boolean) {
         pageRecallStore.save(enabled)
@@ -258,7 +252,8 @@ class SettingsViewModel @Inject constructor(
      * resource limits come along, since the recommended setup (#591) depends on both.
      */
     private fun SettingsUiState.withSlots(): SettingsUiState = copy(
-        // With the slots, since a download that never completes can return the language to English.
+        // With the slots, since a download that never completes can return the language to its default.
+        sourceLanguage = slotSelection.sourceLanguage(),
         targetLanguage = slotSelection.targetLanguage(),
         serverModel = translatorChoice.activeServerModel(),
         activeTranslator = translatorChoice.forPage().translator,
