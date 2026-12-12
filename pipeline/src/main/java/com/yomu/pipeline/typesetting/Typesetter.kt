@@ -25,9 +25,10 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         private const val PADDING = 0.1f
         // An ellipse is the interior itself, not a box inside it, so its lines need less margin.
         private const val ELLIPSE_PADDING = 0.06f
-        // Fixed growth budget, take page bounds into the Typesetter if bubbles need
-        // to grow against real page room rather than a multiple of their own box.
+        // Fixed growth budget, in width and height alike; take page bounds into the Typesetter if bubbles
+        // need to grow against real page room rather than a multiple of their own box.
         private const val MAX_BOX_GROWTH = 3f
+        private const val GROWTH_STEP = 0.05f
         private const val ELLIPSIS = "\u2026"
         private val OCR_TOKEN_REGEX = Regex("""\[(CLS|SEP|PAD)\]""")
         private val WHITESPACE_REGEX = Regex("""\s+""")
@@ -76,8 +77,10 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         val searchWidth = maxOf(boxWidth, longestWordWidth(cleaned, minFontSize))
         val fontSize = calculateFontSize(cleaned, searchWidth, maxHeight, ceiling) * readerScale
         // The reader's scale can push a word past the searched width, so widen to the final size too.
-        val maxWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
-        val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
+        val fitWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
+        val growth = growthFor(cleaned, fontSize, fitWidth, maxHeight)
+        val maxWidth = fitWidth * growth
+        val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight * growth)
         val textHeight = lineHeight(fontSize) * lines.size
         val box = grownBounds(bounds, maxWidth, textHeight)
 
@@ -244,6 +247,20 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         return lines
     }
 
+    /**
+     * How much a box grows, in width and height alike, for [text] to fit at [fontSize]: 1 when it already fits, at
+     * most [MAX_BOX_GROWTH]. Growing both keeps the bubble's shape: a wide, short Korean or Chinese bubble grows wider
+     * instead of into a tall column over the bubbles below it, and a tall Japanese one stays tall.
+     */
+    private fun growthFor(text: String, fontSize: Float, width: Float, height: Float): Float {
+        var growth = 1f
+        while (growth < MAX_BOX_GROWTH) {
+            if (lineHeight(fontSize) * wrapText(text, width * growth, fontSize).size <= height * growth) return growth
+            growth += GROWTH_STEP
+        }
+        return MAX_BOX_GROWTH
+    }
+
     // Past the growth budget the cut is marked, so lost text is visible instead of silently dropped.
     private fun fitLines(
         lines: List<String>,
@@ -251,7 +268,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         maxWidth: Float,
         maxHeight: Float
     ): List<String> {
-        val maxLines = maxOf(1, (maxHeight * MAX_BOX_GROWTH / lineHeight(fontSize)).toInt())
+        val maxLines = maxOf(1, (maxHeight / lineHeight(fontSize)).toInt())
         if (lines.size <= maxLines) return lines
         return lines.take(maxLines).toMutableList().also {
             it[it.lastIndex] = ellipsize(it.last(), fontSize, maxWidth)

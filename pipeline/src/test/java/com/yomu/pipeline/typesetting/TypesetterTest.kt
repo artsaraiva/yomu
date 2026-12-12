@@ -155,10 +155,8 @@ class TypesetterTest {
         ).first()
 
         assertTrue("Scale must still enlarge tight bubbles", scaled.fontSize > plain.fontSize)
-        assertTrue(
-            "Box absorbs the larger text",
-            scaled.boundingBox[3] - scaled.boundingBox[1] > plain.boundingBox[3] - plain.boundingBox[1]
-        )
+        fun area(b: TypesetBubble) = (b.boundingBox[2] - b.boundingBox[0]) * (b.boundingBox[3] - b.boundingBox[1])
+        assertTrue("Box absorbs the larger text", scaled.grown && area(scaled) > area(plain))
         assertFitsDrawnBox(scaled)
     }
 
@@ -193,7 +191,8 @@ class TypesetterTest {
             mapOf(1 to floatArrayOf(100f, 0f, 103f, 40f))
         ).first()
 
-        assertEquals(103f - 100f, b.boundingBox[2] - b.boundingBox[0], 0.01f)
+        // It may grow with its bubble, but never out to one line as wide as the whole text.
+        assertTrue(b.boundingBox[2] - b.boundingBox[0] < "ジュンの適当発言".length)
         assertTrue("Wraps onto several lines", b.textLines.size > 1)
     }
 }
