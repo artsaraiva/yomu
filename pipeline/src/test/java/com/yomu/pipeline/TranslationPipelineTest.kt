@@ -13,12 +13,19 @@ import com.yomu.pipeline.bubble.BubbleDetector
 import com.yomu.pipeline.bubble.RegionFound
 import com.yomu.pipeline.context.ContextAssembler
 import com.yomu.pipeline.ocr.OcrEngine
+import com.yomu.pipeline.ocr.OcrReader
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.FakeTranslationSlot
 import com.yomu.pipeline.translation.TranslationEngine
 import com.yomu.pipeline.typesetting.Typesetter
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -434,5 +441,134 @@ class TranslationPipelineTest {
         assertTrue(pipeline.loadModels(legacyPaths))
         assertEquals("det.onnx", loadedBubblePath)
         assertEquals(OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy"), loadedSpec)
+    }
+
+    private fun trackingReader(label: String, events: MutableList<String>, text: String = "你好"): OcrReader = object : OcrReader {
+        private var loaded = true
+        override fun extractText(region: Bitmap): OcrResult? = if (loaded) OcrResult(text, 0.99f, floatArrayOf()) else null
+        override fun isLoaded(): Boolean = loaded
+        override fun release() {
+            loaded = false
+            events += "release:$label"
+        }
+    }
+
+    @Test
+    fun `ensureOcr skips reload when the same spec is already loaded and swaps cleanly between Hayai and PpOcrV6`() = runTest {
+        val events = mutableListOf<String>()
+        val hayai = OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy")
+        val ppOcr = OcrModelSpec.PpOcrV6("det.onnx", "rec.onnx", "dict.txt")
+        val engine = OcrEngine { spec ->
+            val label = when (spec) {
+                is OcrModelSpec.Hayai -> "hayai"
+                is OcrModelSpec.PpOcrV6 -> "ppocr"
+            }
+            events += "open:$label"
+            trackingReader(label, events)
+        }
+        val pipeline = TranslationPipeline(detector(emptyList()), engine, ContextAssembler(), TranslationEngine { slot }, Typesetter())
+        pipeline.modelPaths = ModelPaths("bubble.onnx", hayai)
+
+        assertTrue(pipeline.ensureOcr(hayai))
+        assertTrue(pipeline.ensureOcr(hayai))
+        assertTrue(pipeline.ensureOcr(ppOcr))
+        assertTrue(pipeline.ensureOcr(ppOcr))
+        assertTrue(pipeline.ensureOcr(hayai))
+
+        assertEquals(
+            listOf("open:hayai", "release:hayai", "open:ppocr", "release:ppocr", "open:hayai"),
+            events
+        )
+        assertEquals(hayai, pipeline.modelPaths?.ocr)
+    }
+
+    @Test
+    fun `ensureOcr reloads after unloadOcr clears the active reader`() = runTest {
+        val events = mutableListOf<String>()
+        val ppOcr = OcrModelSpec.PpOcrV6("det.onnx", "rec.onnx", "dict.txt")
+        val engine = OcrEngine {
+            events += "open:ppocr"
+            trackingReader("ppocr", events)
+        }
+        val pipeline = TranslationPipeline(detector(emptyList()), engine, ContextAssembler(), TranslationEngine { slot }, Typesetter())
+
+        assertTrue(pipeline.ensureOcr(ppOcr))
+        pipeline.unloadOcr()
+        assertFalse(engine.isModelLoaded())
+        assertTrue(pipeline.ensureOcr(ppOcr))
+
+        assertEquals(listOf("open:ppocr", "release:ppocr", "open:ppocr"), events)
+    }
+
+    @Test
+    fun `ensureOcr waits for an in-flight page run before releasing the active reader`() = runTest {
+        val events = mutableListOf<String>()
+        val inDetect = CompletableDeferred<Unit>()
+        val allowFinish = CompletableDeferred<Unit>()
+        val hayai = OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy")
+        val ppOcr = OcrModelSpec.PpOcrV6("det.onnx", "rec.onnx", "dict.txt")
+        val blockingDetector = Mockito.mock(BubbleDetector::class.java) { invocation ->
+            when (invocation.method.name) {
+                "isModelLoaded" -> true
+                "detect" -> {
+                    inDetect.complete(Unit)
+                    while (!allowFinish.isCompleted) Thread.sleep(5)
+                    emptyList<Bubble>()
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val engine = OcrEngine { spec ->
+            val label = if (spec is OcrModelSpec.Hayai) "hayai" else "ppocr"
+            events += "open:$label"
+            trackingReader(label, events)
+        }
+        val pipeline = TranslationPipeline(blockingDetector, engine, ContextAssembler(), TranslationEngine { slot }, Typesetter())
+        assertTrue(pipeline.ensureOcr(hayai))
+
+        val pageJob = async(Dispatchers.IO) {
+            pipeline.processPage(page(), targetLanguage = TargetLanguage.ENGLISH)
+        }
+        inDetect.await()
+        val swapJob = launch(Dispatchers.IO) {
+            assertTrue(pipeline.ensureOcr(ppOcr))
+        }
+        withContext(Dispatchers.IO) { Thread.sleep(30) }
+        assertEquals(listOf("open:hayai"), events)
+
+        allowFinish.complete(Unit)
+        pageJob.await()
+        swapJob.join()
+
+        assertEquals(listOf("open:hayai", "release:hayai", "open:ppocr"), events)
+    }
+
+    @Test
+    fun `loadModels keeps an OCR spec already loaded by ensureOcr without reloading it`() = runTest {
+        val events = mutableListOf<String>()
+        val ppOcr = OcrModelSpec.PpOcrV6("det.onnx", "rec.onnx", "dict.txt")
+        var detectorLoaded = false
+        val mockDetector = Mockito.mock(BubbleDetector::class.java) { invocation ->
+            when (invocation.method.name) {
+                "isModelLoaded" -> detectorLoaded
+                "loadModel" -> {
+                    events += "load:detector"
+                    detectorLoaded = true
+                    true
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val engine = OcrEngine {
+            events += "open:ppocr"
+            trackingReader("ppocr", events)
+        }
+        val pipeline = TranslationPipeline(mockDetector, engine, ContextAssembler(), TranslationEngine { slot }, Typesetter())
+        pipeline.modelPaths = ModelPaths("bubble.onnx", OcrModelSpec.Hayai("pre.onnx", "dec.onnx", "tok.json", "pos.npy"))
+
+        assertTrue(pipeline.ensureOcr(ppOcr))
+        assertTrue(pipeline.loadModels(checkNotNull(pipeline.modelPaths)))
+
+        assertEquals(listOf("open:ppocr", "load:detector"), events)
     }
 }

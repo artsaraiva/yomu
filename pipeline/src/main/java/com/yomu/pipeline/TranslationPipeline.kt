@@ -49,15 +49,13 @@ class TranslationPipeline(
     }
 
     private var currentStage = Stage.ERROR
-
+    private var loadedOcrSpec: OcrModelSpec? = null
     var modelPaths: ModelPaths? = null
     var fontSizeScale: Float = 1.0f
     /** Read at the start of every page, so a Settings change applies on the next capture (#227). */
     @Volatile var confidenceThreshold: Float = BubbleDetector.DEFAULT_CONFIDENCE_THRESHOLD
-
     /** Capture-to-typeset time of the most recent finished page, for the in-app resource readout (#422); null before any. */
-    @Volatile
-    var lastPageTotalMs: Long? = null
+    @Volatile var lastPageTotalMs: Long? = null
         private set
 
     fun getCurrentStage(): Stage = currentStage
@@ -65,13 +63,24 @@ class TranslationPipeline(
     fun isModelLoaded(): Boolean = bubbleDetector.isModelLoaded() && ocrEngine.isModelLoaded()
 
     suspend fun loadModels(paths: ModelPaths): Boolean = withContext(Dispatchers.IO) {
-        val bubbleLoaded = bubbleDetector.loadModel(paths.bubbleDetectionPath)
-        val ocrLoaded = ocrEngine.load(paths.ocr)
+        val bubbleLoaded = bubbleDetector.isModelLoaded() || bubbleDetector.loadModel(paths.bubbleDetectionPath)
+        val ocrLoaded = loadOcr(paths.ocr)
         bubbleLoaded && ocrLoaded
     }
 
     /** Held by a page run, so a model is never unloaded while a native session is still using it. */
     private val inference = Mutex()
+
+    /** Swaps OCR to [spec] under [inference] when needed, skipping reload when [spec] is already active (#687). */
+    suspend fun ensureOcr(spec: OcrModelSpec): Boolean = inference.withLock {
+        modelPaths = modelPaths?.copy(ocr = spec)
+        withContext(Dispatchers.IO) { loadOcr(spec) }
+    }
+
+    private fun loadOcr(spec: OcrModelSpec): Boolean {
+        if (loadedOcrSpec == spec && ocrEngine.isModelLoaded()) return true
+        return ocrEngine.load(spec).also { loaded -> loadedOcrSpec = spec.takeIf { loaded } }
+    }
 
     /**
      * Serializes page processing with model unloading and emits OCR previews followed by typeset bubbles.
@@ -127,9 +136,7 @@ class TranslationPipeline(
 
     /** Releases the detector after any active page finishes using its native session. */
     suspend fun unloadDetection() = inference.withLock { bubbleDetector.release() }
-
-    suspend fun unloadOcr() = inference.withLock { ocrEngine.release() }
-
+    suspend fun unloadOcr() = inference.withLock { loadedOcrSpec = null; ocrEngine.release() }
     suspend fun unloadTranslation() = inference.withLock { translationEngine.close() }
 
     /**
@@ -183,9 +190,7 @@ class TranslationPipeline(
                 currentStage = Stage.ERROR
                 return null
             }
-            return translateBubbles(
-                bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes
-            )
+            return translateBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes)
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
             throw e
@@ -216,9 +221,7 @@ class TranslationPipeline(
         currentStage = Stage.OCR
         callback?.onStageProgress(Stage.OCR, 0.2f)
         val reads = ocrEngine.readBubbles(
-            bitmap,
-            bubbles,
-            sourceLanguage = sourceLanguage,
+            bitmap, bubbles, sourceLanguage = sourceLanguage,
             onRead = { bubble, read -> onOcrComplete?.invoke(bubble.id, read.text, bubble.boundingBox) },
             onProgress = { share -> callback?.onStageProgress(Stage.OCR, 0.2f + share * 0.3f) }
         )
@@ -267,29 +270,21 @@ class TranslationPipeline(
         currentStage = Stage.DONE
 
         val result = PipelineResult(
-            typesetBubbles = typesetBubbles,
-            translationResult = translationResult,
-            pageWidth = bitmap.width,
-            pageHeight = bitmap.height,
+            typesetBubbles, translationResult, bitmap.width, bitmap.height,
             totalTimeMs = System.currentTimeMillis() - clock.startTime,
             timeToFirstBubbleMs = firstBubbleAt?.let { it - clock.startTime },
-            stageTimesMs = clock.stageTimesMs,
-            bubbleBounds = detectedBounds,
-            reads = reads.all,
-            droppedReads = reads.dropped,
-            typesetMs = typesetNanos / 1_000_000
+            stageTimesMs = clock.stageTimesMs, bubbleBounds = detectedBounds,
+            reads = reads.all, droppedReads = reads.dropped, typesetMs = typesetNanos / 1_000_000
         )
-
         lastPageTotalMs = result.totalTimeMs
         callback?.onComplete(result)
         return result
     }
 
-    fun release() {
-        translationEngine.endSession()
-    }
+    fun release() = translationEngine.endSession()
 
     fun close() {
+        loadedOcrSpec = null
         bubbleDetector.release()
         ocrEngine.release()
         translationEngine.close()
