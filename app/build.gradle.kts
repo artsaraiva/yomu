@@ -63,6 +63,7 @@ dependencies {
     implementation(project(":pipeline"))
     implementation(project(":ml"))
     implementation(project(":core"))
+    implementation(project(":learning"))
 
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.6.2")

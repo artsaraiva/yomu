@@ -11,7 +11,8 @@ plugins {
 
 detekt {
     source.setFrom(fileTree(rootDir) {
-        include("app/src/**/*.kt", "core/src/**/*.kt", "ml/src/**/*.kt", "pipeline/src/**/*.kt")
+        include("app/src/**/*.kt", "core/src/**/*.kt", "ml/src/**/*.kt", "pipeline/src/**/*.kt",
+            "learning/src/**/*.kt", "dictionary-builder/src/**/*.kt")
     })
     config.setFrom("config/detekt/detekt.yml")
 }
