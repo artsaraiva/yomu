@@ -2,10 +2,10 @@
 
 # 読む Yomu
 
-**Read any manga. Offline by default. In one tap.**
+**Read any manga, manhwa or manhua. Offline by default. In one tap.**
 
-On-device Japanese manga translation for Android, into English, Brazilian Portuguese, Spanish, French, German or Russian.
-Tap once over any manga page, in any app, and read it in your language. Translation stays on your phone unless you point Yomu at your own server.
+On-device comic translation for Android, from Japanese, Korean or Chinese into English, Brazilian Portuguese, Spanish, French, German or Russian.
+Tap once over any page, in any app, and read it in your language. Translation stays on your phone unless you point Yomu at your own server.
 
 ![Platform](https://img.shields.io/badge/platform-Android%208.0%2B-3DDC84?logo=android&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
@@ -21,9 +21,9 @@ Tap once over any manga page, in any app, and read it in your language. Translat
 > [!IMPORTANT]
 > **Before you install**
 > - **Android 8.0 or newer on a 64-bit ARM phone.** Tested on an 8 GB phone (Galaxy S23), where the default model peaks at about 2 GB of RAM. Phones with less RAM are untested; [tell us how yours does](https://github.com/artsaraiva/yomu/issues/new?template=bug_report.yml).
-> - **About 1.1 GB of models download on first launch, over Wi-Fi or mobile data.** Keep about 1.5 GB free. After that, Yomu uses the network only if you point it at your own server.
+> - **About 1.1 GB of models download on first launch, over Wi-Fi or mobile data.** Keep about 1.5 GB free. Reading Chinese adds a 22 MB reader, downloaded when you first pick it. After that, Yomu uses the network only if you point it at your own server.
 > - **A page takes seconds, not milliseconds:** about 15 s on a Galaxy S23 with the default model.
-> - **Japanese source only**, read from the screen. Machine translation from a small on-device model makes mistakes.
+> - **Japanese, Korean or Chinese source**, read from the screen and chosen in *Read from*. Machine translation from a small on-device model makes mistakes, and the smallest models can garble dense Korean dialogue.
 
 ---
 
@@ -62,12 +62,13 @@ Tap once over any manga page, in any app, and read it in your language. Translat
 ## Features
 
 - **Works over any app.** A floating button sits on top of your reader, browser or gallery. Yomu captures the screen only when you tap it, or while auto mode is on; frames never leave the phone.
+- **Three source languages.** Japanese manga, Korean manhwa and webtoons, and Chinese manhua in Simplified or Traditional script. Each reads in its usual direction, which Settings › Advanced can override for a page laid out the other way.
 - **Six target languages.** English, Brazilian Portuguese, Spanish, French, German or Russian. Switch from settings or the floating button.
 - **On-device by default.** Bubble detection, OCR and translation all run locally, with no account and no network use after the model download.
 - **Your own server, if you want one.** Point Yomu at an OpenAI-compatible server you run, or a hosted API you have a key for, to translate with a model too big for a phone. Only the page's text is sent, and only after you agree to it.
 - **Page-level context.** Every bubble on the page goes to the LLM in one call, in reading order, so pronouns and tone hold across a conversation.
 - **Manga-aware typesetting.** Font size and line wrapping are fitted to each bubble's bounds.
-- **Choice of model.** Pick from a curated list of GGUF translation models. Models that won't fit your device's RAM are hidden.
+- **Choice of model.** Pick from a curated list of GGUF translation models. Models that won't fit your device's RAM, or don't read the source language you picked, are hidden.
 - **Cancel any time.** Tap the floating button again to stop a translation that's still running.
 - **Tunable.** Bubble confidence threshold, font scale, generation profile, resource limits, and a live resource readout.
 
@@ -150,12 +151,12 @@ echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 2. **Grant permissions** when asked: *Display over other apps* for the floating button, and *Screen capture* for reading the page.
 3. **Start the overlay** from the Home screen.
 4. **Open a manga page** in any app.
-5. **Tap the floating button.** Status appears while it runs, then translated bubbles cover the Japanese ones.
+5. **Tap the floating button.** Status appears while it runs, then translated bubbles cover the original ones.
 6. **Tap again** to cancel. To stop the overlay, hold the button and tap *Stop service*.
 
 To translate part of the screen, hold the button, tap *Translate part of the screen* and drag a box over it. A box with no bubble found in it is read as one bubble, which also works for a sign or a bubble Yomu missed. A box drawn on the page you just translated adds to that page, so its translations stay on screen.
 
-Settings let you pick the target language, switch translation models, adjust the bubble confidence threshold and font scale, and cap the CPU and memory the model uses.
+Settings let you pick the source and target languages, switch translation models, adjust the bubble confidence threshold and font scale, and cap the CPU and memory the model uses.
 
 ## Project structure
 
