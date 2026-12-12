@@ -19,6 +19,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yomu.app.overlay.FontSizeSteps
 import com.yomu.app.service.AutoModeStore
+import com.yomu.app.service.LearningModeStore
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.Translator
 import com.yomu.app.ui.home.Minus
@@ -31,14 +32,15 @@ enum class SettingsSection(val route: String, val title: String, val description
 }
 
 /**
- * The Settings root (#550): the everyday reading choices set in place, then Translator and Names, then Advanced and
- * About. Rows registered translators add (#534) sit under Translation, their summaries read on opening.
+ * The Settings root (#550): the everyday reading choices set in place, then learning mode (#713), then Translator and
+ * Names, then Advanced and About. Rows registered translators add (#534) sit under Translation, their summaries read on opening.
  */
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     saveToRecent: SaveToRecentViewModel,
     autoMode: AutoModeViewModel,
+    learningMode: LearningModeViewModel,
     onBack: () -> Unit,
     onOpen: (SettingsSection) -> Unit,
     onOpenDestination: (AppDestination) -> Unit
@@ -46,6 +48,7 @@ fun SettingsScreen(
     val state by viewModel.uiState.collectAsState()
     val saving by saveToRecent.enabled.collectAsState()
     val autoModeOn by autoMode.enabled.collectAsState()
+    val learningOn by learningMode.enabled.collectAsState()
     val translatorRows = remember(viewModel) { viewModel.translatorRows() }
     val summaries = remember(translatorRows) { translatorRows.map { it.summary() } }
     var languageOpen by rememberSaveable { mutableStateOf(false) }
@@ -64,6 +67,9 @@ fun SettingsScreen(
             SwitchRow("Auto mode", AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID), autoModeOn, autoMode::setEnabled)
             GroupDivider()
             SwitchRow("Keep pages in Recent", "Saved on this phone only. When off, new pages aren't saved.", saving, saveToRecent::setEnabled)
+        }
+        SettingsGroup("Learning") {
+            SwitchRow("Learning mode", LearningModeStore.DESCRIPTION, learningOn, learningMode::setEnabled)
         }
         SettingsGroup("Translation") {
             SettingsEntry(SettingsSection.Translator.title, state.translatorSummary(), onClick = { onOpen(SettingsSection.Translator) })

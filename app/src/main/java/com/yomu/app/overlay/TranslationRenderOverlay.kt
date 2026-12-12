@@ -18,6 +18,7 @@ class TranslationRenderOverlay(
     private val windowManager: WindowManager,
     /** Saves a name a bubble card adds to the glossary; false when it was refused. */
     private val saveName: (term: String, rendering: String) -> Boolean,
+    private val learning: CardLearning? = null,
     /** The display's current size in pixels, which a captured page is stretched over; while null, a page is drawn at its captured size. */
     private val displaySize: () -> Size?
 ) {
@@ -105,7 +106,7 @@ class TranslationRenderOverlay(
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) },
                             closePage = ::remove
                         )
-                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage).also(::addView)
+                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage, learning = learning).also(::addView)
                         windowManager.setInput(this, params, input)
                     }
                 }

@@ -40,6 +40,7 @@ import com.yomu.app.overlay.ReadingPanel
 import com.yomu.app.overlay.RegionBox
 import com.yomu.app.overlay.RegionBoxLayer
 import com.yomu.app.overlay.TranslationRenderOverlay
+import com.yomu.app.overlay.CardLearning
 import com.yomu.app.overlay.TranslationStatusOverlay
 import com.yomu.app.overlay.boundsOnScreen
 import com.yomu.app.overlay.stageMessage
@@ -64,6 +65,7 @@ import com.yomu.core.ReadingDirection
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
+import com.yomu.core.learning.WordBreakdown
 import com.yomu.core.toFileSizeString
 import com.yomu.pipeline.ModelPaths
 import com.yomu.pipeline.OcrModelSpec
@@ -105,6 +107,7 @@ class OverlayService : Service() {
     @Inject lateinit var sourceLanguageStore: SourceLanguageStore
     @Inject lateinit var readingDirectionStore: ReadingDirectionStore
     @Inject lateinit var yomuScreens: YomuScreens
+    @Inject lateinit var wordBreakdown: WordBreakdown
 
     private var readingModelFiles: List<File> = emptyList()
     private val pageRecall = PageRecall()
@@ -238,8 +241,10 @@ class OverlayService : Service() {
             }
         }
         pageAside = HideableWindows(pageWindows)
+        // Read as each card opens, so a flip in Settings reaches the next card with no listener.
+        val learning = CardLearning({ LearningModeStore(sharedPreferences).load() }, wordBreakdown, mainScope)
         translationRenderOverlay = TranslationRenderOverlay(
-            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, displayProbe::size
+            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, learning, displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)
         regionBoxLayer = RegionBoxLayer(this, pageWindows)

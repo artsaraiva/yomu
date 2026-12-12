@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Looper
+import android.text.Spanned
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -16,8 +17,13 @@ import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
+import com.yomu.core.learning.Word
+import com.yomu.core.learning.WordBreakdown
 import com.yomu.pipeline.bubble.BalloonShape
 import com.yomu.pipeline.typesetting.TypesetBubble
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -283,6 +289,22 @@ class TranslationRenderOverlayTest {
         assertEquals(null, drawn.finishedPagePaint)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `a bubble card shows furigana while learning mode is on`() {
+        val dispatcher = UnconfinedTestDispatcher()
+        val words = object : WordBreakdown {
+            override suspend fun breakDown(text: String, source: SourceLanguage) = listOf(Word("日本", 0, 2, "にほん", "日本", emptyList()))
+        }
+        val learning = CardLearning({ true }, words, CoroutineScope(dispatcher), dispatcher)
+        val page = finishedPage(mock(WindowManager::class.java), learning = learning, original = "日本")
+
+        tap(page, 60f, 40f)
+
+        val original = views(page).filterIsInstance<TextView>().first { it.text.toString() == "日本" }.text as Spanned
+        assertEquals(listOf("にほん"), original.getSpans(0, original.length, FuriganaSpan::class.java).map { it.reading })
+    }
+
     @Test
     fun `a preview still arriving is no finished page`() {
         val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), mock(WindowManager::class.java), { _, _ -> true }) { null }
@@ -292,11 +314,16 @@ class TranslationRenderOverlayTest {
         assertEquals(null, overlay.finishedPagePaint)
     }
 
-    private fun finishedPage(windowManager: WindowManager, sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE): ViewGroup {
-        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }) { null }
+    private fun finishedPage(
+        windowManager: WindowManager,
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+        learning: CardLearning? = null,
+        original: String = "OCR"
+    ): ViewGroup {
+        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }, learning) { null }
         drawn = overlay
         overlay.show(
-            listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))),
+            listOf(TypesetBubble(1, "Hola", original, 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))),
             120,
             80,
             TargetLanguage.SPANISH,
