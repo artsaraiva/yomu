@@ -28,6 +28,7 @@ class OverlayLanguageSwitch(
     private val onChosen: (TargetLanguage) -> Unit,
     private val sourceLanguage: () -> SourceLanguage = { SourceLanguage.JAPANESE },
     private val sourceUnavailable: (SourceLanguage) -> String? = { null },
+    private val sourceHint: (SourceLanguage) -> String? = { null },
     private val onSourceChosen: (SourceLanguage) -> Unit = {}
 ) {
     private var chip: TextView? = null
@@ -122,7 +123,10 @@ class OverlayLanguageSwitch(
         val current = sourceLanguage()
         SourceLanguage.entries.forEach { language ->
             val reason = sourceUnavailable(language)
-            addView(optionRadio(language.promptName, reason, language == current) { onSourceChosen(language) }.also {
+            val detail = reason ?: sourceHint(language)
+            addView(optionRadio(language.promptName, detail, enabled = reason == null, checked = language == current) {
+                onSourceChosen(language)
+            }.also {
                 sourceButtons[language] = it
             })
         }
@@ -132,19 +136,21 @@ class OverlayLanguageSwitch(
         val current = targetLanguage()
         TargetLanguage.entries.forEach { language ->
             val reason = unavailable(language)
-            addView(optionRadio(language.promptName, reason, language == current) { onChosen(language) }.also {
+            addView(optionRadio(language.promptName, reason, enabled = reason == null, checked = language == current) {
+                onChosen(language)
+            }.also {
                 targetButtons[language] = it
             })
         }
     }
 
-    private fun optionRadio(label: String, reason: String?, checked: Boolean, onTap: () -> Unit): RadioButton =
+    private fun optionRadio(label: String, detail: String?, enabled: Boolean, checked: Boolean, onTap: () -> Unit): RadioButton =
         RadioButton(context).apply {
-            text = listOfNotNull(label, reason).joinToString(" · ")
+            text = listOfNotNull(label, detail).joinToString(" · ")
             textSize = 14f
             minHeight = dp(48)
             isChecked = checked
-            isEnabled = reason == null
+            isEnabled = enabled
             setOnClickListener { onTap() }
             radioButtons.add(this)
         }

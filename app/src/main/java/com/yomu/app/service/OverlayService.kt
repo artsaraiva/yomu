@@ -44,6 +44,7 @@ import com.yomu.app.overlay.TranslationStatusOverlay
 import com.yomu.app.overlay.boundsOnScreen
 import com.yomu.app.overlay.stageMessage
 import com.yomu.app.overlay.stageStep
+import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.ResourceLimitsStore
 import com.yomu.app.translation.NameGlossaryStore
@@ -57,9 +58,15 @@ import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.translation.Translator
 import com.yomu.core.Constants
+import com.yomu.core.GenerationParams
+import com.yomu.core.GlossaryEntry
+import com.yomu.core.ReadingDirection
+import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
+import com.yomu.core.toFileSizeString
 import com.yomu.pipeline.ModelPaths
+import com.yomu.pipeline.OcrModelSpec
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.TranslationPipeline
 import com.yomu.pipeline.translation.untranslatedNotice
@@ -137,6 +144,11 @@ class OverlayService : Service() {
             DetectionThresholdStore.KEY -> translationPipeline.confidenceThreshold = DetectionThresholdStore(preferences).load()
             PageRecallStore.KEY -> pageRecall.enabled = PageRecallStore(preferences).load()
             AutoModeStore.KEY -> applyAutoMode()
+            Constants.PREF_SOURCE_LANGUAGE -> {
+                clearDrawnPage()
+                languageSwitch.update()
+                syncOcr(sourceLanguageStore.load())
+            }
         }
     }
 
@@ -144,6 +156,9 @@ class OverlayService : Service() {
     private var buttonPositionY: Int = 0
 
     private var translationJob: Job? = null
+    private var ocrSwapJob: Job? = null
+    private var requestedOcrSource: SourceLanguage? = null
+    @Volatile private var downloadedModels: Set<String> = emptySet()
 
     private val autoModeStore by lazy { AutoModeStore(sharedPreferences) }
     private val boxEditHintStore by lazy { BoxEditHintStore(sharedPreferences) }
@@ -238,11 +253,19 @@ class OverlayService : Service() {
         readingModelFiles = detectionFiles + ocrFiles
         translationPipeline.modelPaths = ModelPaths(
             bubbleDetectionPath = detectionFiles[0].absolutePath,
-            ocrPrefillPath = ocrFiles[0].absolutePath,
-            ocrDecodePath = ocrFiles[1].absolutePath,
-            ocrTokenizerPath = ocrFiles[2].absolutePath,
-            ocrPositionsPath = ocrFiles[3].absolutePath
+            ocr = OcrModelSpec.Hayai(
+                ocrFiles[0].absolutePath,
+                ocrFiles[1].absolutePath,
+                ocrFiles[2].absolutePath,
+                ocrFiles[3].absolutePath
+            )
         )
+        scope.launch {
+            modelManager.getAllModels().collect { models ->
+                downloadedModels = models.filter { it.status == ModelStatus.READY }.map { it.id }.toSet()
+            }
+        }
+        syncOcr(sourceLanguageStore.load())
         translationPipeline.fontSizeScale = sharedPreferences.getFloat(
             Constants.PREF_FONT_SIZE_SCALE,
             Constants.DEFAULT_FONT_SIZE_SCALE
@@ -326,6 +349,10 @@ class OverlayService : Service() {
         autoMode.on = false
         translationJob?.let { job ->
             // The models are freed below: let an in-flight native call take the abort first (#76).
+            job.cancel()
+            runBlocking { withTimeoutOrNull(RELEASE_WAIT_MS) { job.join() } }
+        }
+        ocrSwapJob?.let { job ->
             job.cancel()
             runBlocking { withTimeoutOrNull(RELEASE_WAIT_MS) { job.join() } }
         }
@@ -449,6 +476,7 @@ class OverlayService : Service() {
             onChosen = ::chooseLanguage,
             sourceLanguage = sourceLanguageStore::load,
             sourceUnavailable = { slotSelection.sourceLanguageUnavailable(it, modelManager.deviceTotalMemBytes()) },
+            sourceHint = { sourceOcrHint(it, downloadedModels) },
             onSourceChosen = ::chooseSourceLanguage
         )
     }
@@ -579,8 +607,21 @@ class OverlayService : Service() {
                 openOffer = {
                     removeReadingPanel()
                     openApp(sourceLanguage = it)
-                }
+                },
+                onSourceReady = ::syncOcr
             )
+        }
+    }
+
+    /** Hot-swaps the pipeline's OCR reader to match [source] under the pipeline mutex (#687). */
+    private fun syncOcr(source: SourceLanguage) {
+        if (ocrSwapJob?.isActive == true && requestedOcrSource == source) return
+        requestedOcrSource = source
+        ocrSwapJob?.cancel()
+        ocrSwapJob = scope.launch {
+            val spec = modelManager.ocrSpecFor(source) ?: return@launch
+            Log.i(TAG, "Sync OCR source=$source spec=${spec.javaClass.simpleName}")
+            translationPipeline.ensureOcr(spec)
         }
     }
 
@@ -831,8 +872,10 @@ class OverlayService : Service() {
      */
     private suspend fun captureToTranslate(job: Job, autoModeOn: Boolean, byAutoMode: Boolean): CapturedPage? {
         val statuses = modelManager.getAllModels().first().associate { it.id to it.status }
+        val activeOcrSpec = modelManager.ocrSpecFor(sourceLanguageStore.load())
         val failure = when {
-            !slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() } -> "Part of the reading kit is missing. Open Yomu to finish setup."
+            !slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() } || activeOcrSpec == null ->
+                "Part of the reading kit is missing. Open Yomu to finish setup."
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
             !screenCaptureManager.isProjectionActive -> "Screen sharing stopped. Stop and start reading again."
             else -> null
@@ -989,6 +1032,11 @@ class OverlayService : Service() {
             }
         }
         val ignored = page.ignored.map { RectF(it.left, it.top, it.right, it.bottom) }
+        val ocrSpec = modelManager.ocrSpecFor(settings.sourceLanguage)
+        if (ocrSpec == null || !translationPipeline.ensureOcr(ocrSpec)) {
+            failTranslation(job, stoppedPage("Couldn't load the reading kit. Try again.", autoModeOn, byAutoMode))
+            return
+        }
 
         val record = if (region == null) {
             translationPipeline.processPage(
@@ -1146,14 +1194,11 @@ class OverlayService : Service() {
      * languages, and name glossary used as the recall key. The server's model is in it, its address is not (ADR-0023).
      */
     private fun pageSettings(): PageSettings {
-        val pageTranslator = translatorChoice.forPage()
         val sourceLanguage = sourceLanguageStore.load()
-        return PageSettings(
-            translator = pageTranslator.translator,
-            serverModel = pageTranslator.serverModel,
+        return overlayPageSettings(
+            pageTranslator = translatorChoice.forPage(),
             translationModel = slotSelection.selectedId(ModelType.LLM),
             detectionModel = slotSelection.selectedId(ModelType.DETECTION),
-            ocrModel = slotSelection.selectedId(ModelType.OCR),
             generation = translationSelection.generationProfile().params,
             runtime = ResourceLimitsStore(sharedPreferences).runtime(),
             detectionThreshold = translationPipeline.confidenceThreshold,
@@ -1234,14 +1279,15 @@ internal fun openAppIntent(
     .apply { sourceLanguage?.let { putExtra(Constants.PREF_SOURCE_LANGUAGE, it.code) } }
     .apply { destination?.let { putExtra(MainActivity.EXTRA_ROUTE, it.route) } }
 
-/** Applies a source-language choice from the reading panel: either deep-links an offer or saves, clears drawn bubbles, and updates the chip (#679). */
+/** Applies a source-language choice from the reading panel: either deep-links an offer or saves, clears drawn bubbles, and updates the chip (#679, #687). */
 internal suspend fun applySourceChoice(
     source: SourceLanguage,
     switchSource: suspend (SourceLanguage) -> LanguageSwitch,
     saveSource: (SourceLanguage) -> Unit,
     clearDrawnPage: () -> Unit,
     updateSwitch: () -> Unit,
-    openOffer: (SourceLanguage) -> Unit
+    openOffer: (SourceLanguage) -> Unit,
+    onSourceReady: (SourceLanguage) -> Unit = {}
 ) {
     if (switchSource(source) is LanguageSwitch.SourceOffer) {
         openOffer(source)
@@ -1249,5 +1295,42 @@ internal suspend fun applySourceChoice(
         saveSource(source)
         clearDrawnPage()
         updateSwitch()
+        onSourceReady(source)
     }
 }
+
+/** Download hint shown beside an on-demand OCR pack in the reading panel until its model is READY (#687). */
+internal fun sourceOcrHint(source: SourceLanguage, readyModelIds: Set<String>): String? {
+    val ocrId = ModelManager.ocrModelIdFor(source)
+    if (ocrId == ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) || ocrId in readyModelIds) return null
+    return "${ModelManager.totalSizeBytes(ocrId).toFileSizeString()} download (open Yomu)"
+}
+
+/** Builds a [PageSettings] snapshot whose [PageSettings.ocrModel] matches [sourceLanguage]'s active OCR pack (#687). */
+internal fun overlayPageSettings(
+    pageTranslator: PageTranslator,
+    translationModel: String?,
+    detectionModel: String?,
+    generation: GenerationParams,
+    runtime: RuntimeLimits,
+    detectionThreshold: Float,
+    fontScale: Float,
+    sourceLanguage: SourceLanguage,
+    readingDirection: ReadingDirection,
+    targetLanguage: TargetLanguage,
+    glossary: List<GlossaryEntry>
+): PageSettings = PageSettings(
+    translator = pageTranslator.translator,
+    serverModel = pageTranslator.serverModel,
+    translationModel = translationModel,
+    detectionModel = detectionModel,
+    ocrModel = ModelManager.ocrModelIdFor(sourceLanguage),
+    generation = generation,
+    runtime = runtime,
+    detectionThreshold = detectionThreshold,
+    fontScale = fontScale,
+    sourceLanguage = sourceLanguage,
+    readingDirection = readingDirection,
+    targetLanguage = targetLanguage,
+    glossary = glossary
+)
