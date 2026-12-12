@@ -32,6 +32,7 @@ class OcrEngine internal constructor(
 
         private fun loadReader(onnxRuntime: OnnxRuntime, spec: OcrModelSpec): OcrReader? = when (spec) {
             is OcrModelSpec.Hayai -> HayaiOcrReader(onnxRuntime).takeIf { it.load(spec) }
+            is OcrModelSpec.PpOcrV6 -> CtcLineOcrReader(onnxRuntime).takeIf { it.load(spec) }
         }
     }
 

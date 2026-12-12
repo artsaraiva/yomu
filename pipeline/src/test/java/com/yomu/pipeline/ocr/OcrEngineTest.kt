@@ -233,4 +233,48 @@ class OcrEngineTest {
             events
         )
     }
+
+    @Test
+    fun `swapping between Hayai and PpOcrV6 specs through OnnxRuntime releases old graphs before loading new ones`() {
+        val events = mutableListOf<String>()
+        val loaded = mutableSetOf<String>()
+        val onnx = Mockito.mock(OnnxRuntime::class.java) { invocation ->
+            when (invocation.method.name) {
+                "loadModel" -> {
+                    val path = invocation.getArgument<String>(0)
+                    events += "load:$path"
+                    loaded += path
+                    true
+                }
+                "isModelLoaded" -> invocation.getArgument<String>(0) in loaded
+                "releaseModel" -> {
+                    val path = invocation.getArgument<String>(0)
+                    events += "release:$path"
+                    loaded -= path
+                    null
+                }
+                else -> Mockito.RETURNS_DEFAULTS.answer(invocation)
+            }
+        }
+        val engine = OcrEngine(onnx)
+        val tok = tokenizer().path
+        val pos = positions().path
+        val dict = tmp.newFile().apply { writeText("你\n好\n", Charsets.UTF_8) }.path
+
+        assertTrue(engine.load(OcrModelSpec.Hayai("pre.onnx", "dec.onnx", tok, pos)))
+        assertTrue(engine.load(OcrModelSpec.PpOcrV6("det.onnx", "rec.onnx", dict)))
+        assertTrue(engine.isModelLoaded())
+
+        engine.release()
+
+        assertEquals(
+            listOf(
+                "load:pre.onnx", "load:dec.onnx",
+                "release:pre.onnx", "release:dec.onnx",
+                "load:det.onnx", "load:rec.onnx",
+                "release:det.onnx", "release:rec.onnx"
+            ),
+            events
+        )
+    }
 }

@@ -9,6 +9,12 @@ sealed interface OcrModelSpec {
         val tokenizerPath: String,
         val positionsPath: String
     ) : OcrModelSpec
+
+    data class PpOcrV6(
+        val detPath: String,
+        val recPath: String,
+        val dictPath: String
+    ) : OcrModelSpec
 }
 
 data class ModelPaths(
