@@ -2,7 +2,9 @@ package com.yomu.app.ui.settings
 
 import androidx.lifecycle.ViewModel
 import com.yomu.app.translation.NameGlossaryStore
+import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.SourceLanguage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,13 +13,19 @@ import javax.inject.Inject
 
 /** The Name glossary screen's switch and entries, written through to [NameGlossaryStore] as the reader edits them. */
 @HiltViewModel
-class NameGlossaryViewModel @Inject constructor(private val store: NameGlossaryStore) : ViewModel() {
+class NameGlossaryViewModel @Inject constructor(
+    private val store: NameGlossaryStore,
+    private val sourceLanguages: SourceLanguageStore
+) : ViewModel() {
 
     private val _enabled = MutableStateFlow(store.isEnabled())
     val enabled: StateFlow<Boolean> = _enabled.asStateFlow()
 
     private val _entries = MutableStateFlow(store.load())
     val entries: StateFlow<List<GlossaryEntry>> = _entries.asStateFlow()
+
+    private val _sourceLanguage = MutableStateFlow(sourceLanguages.load())
+    val sourceLanguage: StateFlow<SourceLanguage> = _sourceLanguage.asStateFlow()
 
     fun setEnabled(enabled: Boolean) {
         store.setEnabled(enabled)
@@ -33,8 +41,9 @@ class NameGlossaryViewModel @Inject constructor(private val store: NameGlossaryS
         refresh()
     }
 
-    /** Rereads the entries, which a bubble card may have added to while the screen was away (#553). */
+    /** Rereads the entries and active source language, which the overlay may have changed while away (#553, ADR-0027). */
     fun refresh() {
         _entries.value = store.load()
+        _sourceLanguage.value = sourceLanguages.load()
     }
 }
