@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.shadow
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.After
@@ -47,6 +48,21 @@ class BubbleCardTest {
         assertEquals(listOf("Japanese", "Spanish"), texts(card).filter { it in LANGUAGES })
         assertTrue(described(card, "Copy Spanish").isClickable)
         assertTrue(described(card, "Copy Japanese").isClickable)
+    }
+
+    @Test
+    fun `a Korean bubble labels the original text, copy button, and name field Korean`() {
+        val card = card(TargetLanguage.ENGLISH, SourceLanguage.KOREAN, originalText = "철수가 온다")
+
+        assertEquals(listOf("Korean", "English"), texts(card).filter { it in LANGUAGES })
+        assertTrue(described(card, "Copy Korean").isClickable)
+        assertTrue(described(card, "Copy English").isClickable)
+
+        labelled(card, "Add a name from this bubble").performClick()
+
+        assertTrue("Korean" in texts(card))
+        assertFalse("Japanese" in texts(card))
+        assertEquals(listOf("철수가 온다", ""), fields(card).map { it.text.toString() })
     }
 
     /** Android's elevation blurs; the card is paper at the overlay-control level instead (#632). */
@@ -178,14 +194,18 @@ class BubbleCardTest {
         assertTrue("Luffy is coming" in texts(card))
     }
 
-    private fun card(language: TargetLanguage = TargetLanguage.ENGLISH): ViewGroup {
-        val bubble = TypesetBubble(1, "Luffy is coming", "ルフィは来る", 16f, listOf("Luffy is coming"), floatArrayOf(0f, 0f, 100f, 100f))
+    private fun card(
+        language: TargetLanguage = TargetLanguage.ENGLISH,
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+        originalText: String = "ルフィは来る"
+    ): ViewGroup {
+        val bubble = TypesetBubble(1, "Luffy is coming", originalText, 16f, listOf("Luffy is coming"), floatArrayOf(0f, 0f, 100f, 100f))
         val host = BubbleCardHost(
             saveName = { term, rendering -> accepts.also { if (it) saved += term to rendering } },
             setTyping = { typing += it },
             close = { closes++ }
         )
-        return (bubbleCard(activity.get(), bubble, atTop = false, language, host) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
+        return (bubbleCard(activity.get(), bubble, atTop = false, language, host, sourceLanguage) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
     }
 
     /** The insets of a keyboard covering [height] pixels of the page's bottom. */
@@ -208,6 +228,6 @@ class BubbleCardTest {
     }
 
     private companion object {
-        val LANGUAGES = setOf("Japanese") + TargetLanguage.entries.map { it.promptName }
+        val LANGUAGES = SourceLanguage.entries.map { it.promptName }.toSet() + TargetLanguage.entries.map { it.promptName }
     }
 }

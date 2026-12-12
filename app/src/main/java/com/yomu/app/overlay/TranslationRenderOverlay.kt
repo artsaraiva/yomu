@@ -9,6 +9,7 @@ import android.util.Log
 import android.util.Size
 import android.view.WindowManager
 import android.widget.FrameLayout
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 
@@ -47,13 +48,14 @@ class TranslationRenderOverlay(
 
     /**
      * Replaces the preview with the finished page in the supplied bubble order, enabling dismissal gestures.
-     * [language] is the one the page was translated into, which its bubble cards name.
+     * [language] and [sourceLanguage] are the languages the page was translated into and read from, which its bubble cards name.
      */
     fun show(
         bubbles: List<TypesetBubble>,
         pageWidth: Int,
         pageHeight: Int,
-        language: TargetLanguage
+        language: TargetLanguage,
+        sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
     ) {
         remove()
         finished = true
@@ -102,7 +104,7 @@ class TranslationRenderOverlay(
                             },
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) }
                         )
-                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host).also(::addView)
+                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage).also(::addView)
                         windowManager.setInput(this, params, input)
                     }
                 }

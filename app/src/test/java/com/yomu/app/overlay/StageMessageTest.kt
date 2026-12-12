@@ -1,5 +1,6 @@
 package com.yomu.app.overlay
 
+import com.yomu.core.SourceLanguage
 import com.yomu.pipeline.TranslationPipeline.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -23,6 +24,12 @@ class StageMessageTest {
             assertEquals(stage.name, stageMessage(stage, onServer = false), stageMessage(stage, onServer = true))
         }
         assertEquals("Finding speech bubbles", stageMessage(Stage.BUBBLE_DETECTION, onServer = true))
+    }
+
+    @Test
+    fun `the reading stage names the page's source language`() {
+        assertEquals("Reading Japanese text", stageMessage(Stage.OCR, onServer = false, SourceLanguage.JAPANESE))
+        assertEquals("Reading Korean text", stageMessage(Stage.OCR, onServer = false, SourceLanguage.KOREAN))
     }
 
     @Test

@@ -8,6 +8,7 @@ import android.os.Build
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.TextView
+import com.yomu.core.SourceLanguage
 import com.yomu.pipeline.TranslationPipeline
 
 class TranslationStatusOverlay(
@@ -89,9 +90,13 @@ class TranslationStatusOverlay(
  * The reader-facing status message for a pipeline stage. While [onServer], the translation stage is marked,
  * since that is when the page's text is sent to the reader's server (ADR-0023); every other stage runs on the phone.
  */
-fun stageMessage(stage: TranslationPipeline.Stage, onServer: Boolean): String = when (stage) {
+fun stageMessage(
+    stage: TranslationPipeline.Stage,
+    onServer: Boolean,
+    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+): String = when (stage) {
     TranslationPipeline.Stage.BUBBLE_DETECTION -> "Finding speech bubbles"
-    TranslationPipeline.Stage.OCR -> "Reading Japanese text"
+    TranslationPipeline.Stage.OCR -> "Reading ${sourceLanguage.promptName} text"
     TranslationPipeline.Stage.CONTEXT_ASSEMBLY -> "Laying out the page"
     TranslationPipeline.Stage.TRANSLATION -> if (onServer) "Translating on your server" else "Translating"
     TranslationPipeline.Stage.DONE -> "Drawing translation"

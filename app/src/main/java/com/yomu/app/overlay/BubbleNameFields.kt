@@ -17,10 +17,16 @@ import com.yomu.app.ui.theme.paperColors
 
 /**
  * The fields a bubble card swaps its texts for to add a name (#553), the same two as the glossary's own
- * dialog. [japanese] is the bubble's text, there to be cut down to the name. [save] returns false for a
+ * dialog. [original] is the bubble's text in [sourceLabel], there to be cut down to the name. [save] returns false for a
  * name it refuses, which leaves the fields open; [onDone] runs after a save or a cancel.
  */
-internal fun bubbleNameFields(context: Context, japanese: String, save: (term: String, rendering: String) -> Boolean, onDone: () -> Unit): View {
+internal fun bubbleNameFields(
+    context: Context,
+    original: String,
+    sourceLabel: String = "Original",
+    save: (term: String, rendering: String) -> Boolean,
+    onDone: () -> Unit
+): View {
     val colors = context.paperColors()
     val density = context.resources.displayMetrics.density
     fun dp(value: Int): Int = (value * density).toInt()
@@ -43,7 +49,7 @@ internal fun bubbleNameFields(context: Context, japanese: String, save: (term: S
         setPadding(dp(16), 0, dp(16), 0)
         setOnClickListener { action() }
     }
-    val term = field(japanese)
+    val term = field(original)
     val rendering = field("")
     val saveButton = button("Save") { if (save(term.text.toString(), rendering.text.toString())) onDone() }.apply {
         background = context.paperButtonBackground()
@@ -56,7 +62,7 @@ internal fun bubbleNameFields(context: Context, japanese: String, save: (term: S
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(0, dp(8), dp(8), 0)
-        addView(cardLabel(context, "Japanese").apply { labelFor = term.id })
+        addView(cardLabel(context, sourceLabel).apply { labelFor = term.id })
         addView(term)
         addView(cardLabel(context, "Always translate as").apply { labelFor = rendering.id })
         addView(rendering)

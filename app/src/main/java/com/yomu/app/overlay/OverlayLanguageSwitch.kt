@@ -13,27 +13,38 @@ import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.yomu.app.ui.theme.YomuColors
 import com.yomu.app.ui.theme.paperButtonBackground
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
 /**
- * The reading panel's language button; tapping it unfolds the languages below it (#338), and a screen reader hears whether
- * they are shown. [onChosen] decides what a choice does, then calls [update] once a language is set.
+ * The reading panel's language button; tapping it unfolds Read from above Translate into (#338, #679), and a screen
+ * reader hears whether they are shown. [onSourceChosen] and [onChosen] decide what each choice does, then call
+ * [update] once a language is set.
  */
 class OverlayLanguageSwitch(
     private val context: Context,
     private val targetLanguage: () -> TargetLanguage,
     private val unavailable: (TargetLanguage) -> String?,
-    private val onChosen: (TargetLanguage) -> Unit
+    private val onChosen: (TargetLanguage) -> Unit,
+    private val sourceLanguage: () -> SourceLanguage = { SourceLanguage.JAPANESE },
+    private val sourceUnavailable: (SourceLanguage) -> String? = { null },
+    private val onSourceChosen: (SourceLanguage) -> Unit = {}
 ) {
     private var chip: TextView? = null
-    private var options: RadioGroup? = null
+    private var options: LinearLayout? = null
+    private val headings = mutableListOf<TextView>()
     private val radioButtons = mutableListOf<RadioButton>()
+    private val sourceButtons = mutableMapOf<SourceLanguage, RadioButton>()
+    private val targetButtons = mutableMapOf<TargetLanguage, RadioButton>()
     private val density = context.resources.displayMetrics.density
 
-    /** Built afresh each time the panel opens, so it shows the language as it is now. */
+    /** Built afresh each time the panel opens, so it shows the languages as they are now. */
     fun createView(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
+        headings.clear()
         radioButtons.clear()
+        sourceButtons.clear()
+        targetButtons.clear()
         val languages = languageOptions()
         addView(Button(context).apply {
             text = chipText()
@@ -57,15 +68,20 @@ class OverlayLanguageSwitch(
         showLanguages(false)
     }
 
-    /** Shows the language now in use and folds the languages away. */
+    /** Shows the languages now in use and folds the lists away. */
     fun update() {
         chip?.text = chipText()
+        val currentSource = sourceLanguage()
+        sourceButtons.forEach { (language, button) -> button.isChecked = language == currentSource }
+        val currentTarget = targetLanguage()
+        targetButtons.forEach { (language, button) -> button.isChecked = language == currentTarget }
         showLanguages(false)
     }
 
     fun applyColors(colors: YomuColors) {
         chip?.setTextColor(colors.ink)
         chip?.background = context.paperButtonBackground(colors)
+        headings.forEach { it.setTextColor(colors.inkMuted) }
         val text = ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink))
         radioButtons.forEach {
             it.setTextColor(text)
@@ -73,30 +89,65 @@ class OverlayLanguageSwitch(
         }
     }
 
-    private fun chipText(): String = "Japanese → ${targetLanguage().promptName}"
+    private fun chipText(): String = "${sourceLanguage().promptName} → ${targetLanguage().promptName}"
 
     private fun showLanguages(shown: Boolean) {
         options?.visibility = if (shown) View.VISIBLE else View.GONE
         chip?.let { ViewCompat.setStateDescription(it, if (shown) "Expanded" else "Collapsed") }
     }
 
-    private fun languageOptions(): RadioGroup = RadioGroup(context).apply {
+    private fun languageOptions(): LinearLayout = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
         visibility = View.GONE
+        addView(sectionHeading("Read from", topMarginDp = 4))
+        addView(sourceOptions())
+        addView(sectionHeading("Translate into", topMarginDp = 8))
+        addView(targetOptions())
+        options = this
+    }
+
+    private fun sectionHeading(title: String, topMarginDp: Int): TextView = TextView(context).apply {
+        text = title
+        textSize = 13f
+        typeface = Typeface.DEFAULT_BOLD
+        ViewCompat.setAccessibilityHeading(this, true)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(topMarginDp) }
+        headings.add(this)
+    }
+
+    private fun sourceOptions(): RadioGroup = RadioGroup(context).apply {
+        val current = sourceLanguage()
+        SourceLanguage.entries.forEach { language ->
+            val reason = sourceUnavailable(language)
+            addView(optionRadio(language.promptName, reason, language == current) { onSourceChosen(language) }.also {
+                sourceButtons[language] = it
+            })
+        }
+    }
+
+    private fun targetOptions(): RadioGroup = RadioGroup(context).apply {
         val current = targetLanguage()
         TargetLanguage.entries.forEach { language ->
             val reason = unavailable(language)
-            addView(RadioButton(context).apply {
-                text = listOfNotNull(language.promptName, reason).joinToString(" · ")
-                textSize = 14f
-                minHeight = dp(48)
-                isChecked = language == current
-                isEnabled = reason == null
-                setOnClickListener { onChosen(language) }
-                radioButtons.add(this)
+            addView(optionRadio(language.promptName, reason, language == current) { onChosen(language) }.also {
+                targetButtons[language] = it
             })
         }
-        options = this
     }
+
+    private fun optionRadio(label: String, reason: String?, checked: Boolean, onTap: () -> Unit): RadioButton =
+        RadioButton(context).apply {
+            text = listOfNotNull(label, reason).joinToString(" · ")
+            textSize = 14f
+            minHeight = dp(48)
+            isChecked = checked
+            isEnabled = reason == null
+            setOnClickListener { onTap() }
+            radioButtons.add(this)
+        }
 
     private fun dp(value: Int): Int = (value * density).toInt()
 }
