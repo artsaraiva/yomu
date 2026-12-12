@@ -12,8 +12,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -31,8 +29,6 @@ enum class SettingsSection(val route: String, val title: String, val description
     NameGlossary("settings/name-glossary", "Names", "Names Yomu always translates the same way."),
     Advanced("settings/advanced", "Advanced", "Bubble finding, text reading, speed and memory.")
 }
-
-private const val REPOSITORY = "https://github.com/artsaraiva/yomu"
 
 /**
  * The Settings root (#550): the everyday reading choices set in place, then Translator and Names, then Advanced and
@@ -106,12 +102,6 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun appVersion(): String {
-    val context = LocalContext.current
-    return remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty() }
-}
-
-@Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     SectionLabel(title, Modifier.padding(start = 4.dp, top = 8.dp))
     PaperSurface(Modifier.fillMaxWidth()) { Column(content = content) }
@@ -169,20 +159,6 @@ private fun ThemeRow(theme: String, onChange: (String) -> Unit) {
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Theme", style = MaterialTheme.typography.titleSmall)
         PaperSegments(labels.keys.toList(), theme, { labels.getValue(it) }, onSelect = onChange)
-    }
-}
-
-@Composable
-private fun AboutSheet(onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
-    PaperSheet("About", onDismiss) {
-        Text(
-            "Yomu v${appVersion()}",
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-        )
-        PaperLinkRow("Source code and licence", "Free software under the GNU AGPL-3.0") { uri.openUri(REPOSITORY) }
-        PaperLinkRow("Report a problem", "Opens a new issue on GitHub") { uri.openUri("$REPOSITORY/issues/new") }
     }
 }
 
