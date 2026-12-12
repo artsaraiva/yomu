@@ -53,7 +53,13 @@ android {
     buildFeatures { compose = true }
 
     packaging {
-        resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            // Kuromoji's notice carries the IPADIC licence: keep it beside the other notices. Its two jars ship
+            // the same contributors list.
+            merges += "/META-INF/{NOTICE.md,LICENSE.md}"
+            pickFirsts += "/META-INF/CONTRIBUTORS.md"
+        }
         // ggml finds its CPU backend variants by listing the native lib dir, which is empty unless extracted.
         jniLibs { useLegacyPackaging = true }
     }
