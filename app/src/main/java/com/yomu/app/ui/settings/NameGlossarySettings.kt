@@ -20,7 +20,7 @@ import com.yomu.core.SourceLanguage
 /** Hint for entering source-language names, shown when [sourceLanguage] needs base stems without particles (ADR-0027). */
 internal fun glossaryTermTip(sourceLanguage: SourceLanguage): String? = when (sourceLanguage) {
     SourceLanguage.KOREAN -> "For Korean, enter the base name without particles (e.g., 철수, not 철수가)."
-    SourceLanguage.JAPANESE -> null
+    SourceLanguage.JAPANESE, SourceLanguage.CHINESE -> null
 }
 
 @Composable
