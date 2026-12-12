@@ -30,6 +30,8 @@ android {
 dependencies {
     api(project(":core"))
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // IPADIC tokenizer at a pinned master commit: the 0.9.0 jar fails to load its dictionary on Android.
+    implementation("com.github.atilika.kuromoji:kuromoji-ipadic:e18ff911fd")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.robolectric:robolectric:4.18")

@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Kuromoji's last release crashes on Android; JitPack builds the fixed commit (ADR-0028).
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.atilika.kuromoji") }
+        }
     }
 }
 
