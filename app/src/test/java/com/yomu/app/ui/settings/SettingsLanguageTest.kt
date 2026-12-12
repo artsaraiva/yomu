@@ -98,7 +98,7 @@ class SettingsLanguageTest {
         slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(SettingsUiState(deviceTotalMemBytes = eightGb))
         val downloads = mutableListOf<String>()
-        val language = SettingsLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { downloads += it }
+        val language = SettingsLanguage(slots, state, { it.copy(sourceLanguage = slots.sourceLanguage()) }) { downloads += it; true }
 
         language.setSource(SourceLanguage.KOREAN)
         assertNotNull(state.value.sourceLanguageOffer)
@@ -113,6 +113,30 @@ class SettingsLanguageTest {
         assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
         assertEquals(qwen, slots.selectedId(ModelType.LLM))
         assertTrue(downloads.isEmpty())
+    }
+
+    @Test
+    fun `switching to Chinese in Settings downloads pp_ocrv6_zh and LLM and reports metered network`() = runTest {
+        val prefs = MapSharedPreferences()
+        val slots = newSlots(prefs, ready = setOf(cat))
+        slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
+        val state = MutableStateFlow(SettingsUiState(deviceTotalMemBytes = eightGb))
+        val downloads = mutableListOf<String>()
+        val language = SettingsLanguage(
+            slots,
+            state,
+            { it.copy(sourceLanguage = slots.sourceLanguage()) },
+            isMetered = { true }
+        ) { downloads += it; true }
+
+        language.setSource(SourceLanguage.CHINESE)
+
+        assertNotNull(state.value.sourceLanguageOffer)
+        assertTrue(state.value.onMeteredNetwork)
+
+        language.acceptSourceOffer()
+
+        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, qwen), downloads)
     }
 
     private fun assertTrue(condition: Boolean) = org.junit.Assert.assertTrue(condition)

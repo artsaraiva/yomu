@@ -32,9 +32,6 @@ import com.yomu.app.ui.theme.PaperButton
 internal const val KIT_TITLE = "Download the reading kit"
 internal const val KIT_CAPTION = "Finds the speech bubbles, reads the text and translates it."
 
-// Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data.
-private const val DATA_LIMIT_WARNING = "This connection may have a data limit."
-
 /**
  * Setup's open second step (#547): the three models as one download, with what is inside behind a disclosure. Only the
  * translator can be changed here, since it is the one a reader has a reason to choose; the other two change in Settings.

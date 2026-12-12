@@ -24,7 +24,10 @@ import com.yomu.core.TargetLanguage
 
 data class SettingsUiState(
     val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+    /** Source language waiting on an accepted download offer, or null when none is pending (ADR-0027). */
+    val pendingSourceLanguage: SourceLanguage? = null,
     val targetLanguage: TargetLanguage = TargetLanguage.ENGLISH,
+    val onMeteredNetwork: Boolean = false,
     /** The model switch a language choice is waiting on the reader to accept or decline (#338), or null. */
     val languageOffer: LanguageSwitch.Offer? = null,
     /** The model switch a source language choice is waiting on the reader to accept or dismiss (ADR-0027), or null. */

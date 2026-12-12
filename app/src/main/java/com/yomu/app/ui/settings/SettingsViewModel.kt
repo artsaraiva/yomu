@@ -57,7 +57,7 @@ class SettingsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SettingsUiState())
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-    private val language = SettingsLanguage(slotSelection, _uiState, { it.withSlots() }, ::downloadModel)
+    private val language = SettingsLanguage(slotSelection, _uiState, { it.withSlots() }, modelManager::isOnMeteredNetwork, ::runDownload)
 
     init {
         if (sharedPreferences.getString(Constants.PREF_THEME, "system") == "dark") {
@@ -254,7 +254,9 @@ class SettingsViewModel @Inject constructor(
     private fun SettingsUiState.withSlots(): SettingsUiState = copy(
         // With the slots, since a download that never completes can return the language to its default.
         sourceLanguage = slotSelection.sourceLanguage(),
+        pendingSourceLanguage = slotSelection.chosenSourceLanguage().takeIf { it != slotSelection.sourceLanguage() },
         targetLanguage = slotSelection.targetLanguage(),
+        onMeteredNetwork = modelManager.isOnMeteredNetwork(),
         serverModel = translatorChoice.activeServerModel(),
         activeTranslator = translatorChoice.forPage().translator,
         otherTranslator = translatorChoice.activeOtherTranslator(),
@@ -274,12 +276,10 @@ class SettingsViewModel @Inject constructor(
         _uiState.value = _uiState.value.copy(fontSizeScale = scale)
     }
 
-    fun downloadModel(modelId: String) {
-        viewModelScope.launch {
-            slotSelection.download(modelId)
-            _uiState.update { it.withSlots() }
-        }
-    }
+    private suspend fun runDownload(modelId: String): Boolean =
+        slotSelection.download(modelId).also { _uiState.update { it.withSlots() } }
+
+    fun downloadModel(modelId: String) { viewModelScope.launch { runDownload(modelId) } }
 
     fun cancelDownload(modelId: String) {
         slotSelection.cancel(modelId)
