@@ -122,6 +122,24 @@ _Avoid_: output language, destination language, locale
 How long a page takes from being handed to the pipeline until its first bubble's translation is ready to draw; capture time is excluded. Report-only, like every speed number (ADR-0015).
 _Avoid_: latency, TTFB, first-token time
 
+### Learning
+
+**Learning mode**:
+A switch in Settings, off by default, that turns the bubble card of a Japanese page into a study aid: furigana over the original, a tap on a word for its reading and meanings, and a way to save it. Works without the [[translator]] (ADR-0028).
+_Avoid_: study mode, learner mode, dictionary mode
+
+**Word breakdown**:
+A bubble's original text split into words, each with its reading, dictionary form and JMdict senses. Made on the phone by the tokenizer and the bundled dictionary, never by the LLM.
+_Avoid_: parse, analysis, tokenization (in UI and issues)
+
+**Saved word**:
+A word the reader saved from the bubble card, kept with its reading, the meanings shown and the bubble's text as its sentence, and exported to Anki or Yomitan from the Saved words screen.
+_Avoid_: flashcard, vocabulary item, bookmark
+
+**Card action**:
+One button the bubble card draws, such as copy, add a name or read aloud, which says whether it applies to the bubble and what it does.
+_Avoid_: card button, bubble menu item
+
 ## Visual system
 
 **Chrome**:
