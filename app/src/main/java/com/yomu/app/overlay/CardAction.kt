@@ -26,6 +26,9 @@ internal interface CardAction {
 
     /** Does what the button is for. */
     fun run(scope: CardActionScope)
+
+    /** Lets go of anything [run] started, such as speech; called when the card it ran on closes. */
+    fun cardClosed() = Unit
 }
 
 /** Where a card action's button goes. */
@@ -55,4 +58,4 @@ internal class CardActionScope(
 )
 
 /** The actions every bubble card draws, in the order it draws them. */
-internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, CopyTranslation, AddName)
+internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, ReadAloud(), CopyTranslation, AddName)
