@@ -3,6 +3,7 @@ package com.yomu.app.service
 import com.yomu.app.translation.Translator
 import com.yomu.core.GenerationParams
 import com.yomu.core.GlossaryEntry
+import com.yomu.core.ReadingDirection
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
@@ -27,6 +28,7 @@ data class PageSettings(
     val detectionThreshold: Float,
     val fontScale: Float,
     val sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+    val readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection,
     val targetLanguage: TargetLanguage,
     val glossary: List<GlossaryEntry>
 )
