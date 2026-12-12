@@ -102,7 +102,8 @@ class TranslationRenderOverlay(
                                 typing = it
                                 windowManager.setInput(this, params, input)
                             },
-                            close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) }
+                            close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) },
+                            closePage = ::remove
                         )
                         card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage).also(::addView)
                         windowManager.setInput(this, params, input)

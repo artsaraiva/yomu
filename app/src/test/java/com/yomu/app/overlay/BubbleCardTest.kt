@@ -134,6 +134,27 @@ class BubbleCardTest {
     }
 
     @Test
+    fun `each action hears when the card closes, not when a panel swaps its texts`() {
+        var closed = 0
+        val action = object : CardAction {
+            override val place = CardActionPlace.BELOW
+            override val icon = R.drawable.ic_copy
+            override fun label(card: CardBubble) = "Panel"
+            override fun run(scope: CardActionScope) = scope.open(TextView(scope.context), false)
+            override fun cardClosed() {
+                closed++
+            }
+        }
+        val card = card(actions = listOf(action))
+
+        labelled(card, "Panel").performClick()
+        assertEquals(0, closed)
+
+        (card.parent as ViewGroup).removeView(card)
+        assertEquals(1, closed)
+    }
+
+    @Test
     fun `adding a name opens the fields with the bubble's Japanese ready to edit`() {
         val card = card()
 
@@ -255,7 +276,8 @@ class BubbleCardTest {
         val host = BubbleCardHost(
             saveName = { term, rendering -> accepts.also { if (it) saved += term to rendering } },
             setTyping = { typing += it },
-            close = { closes++ }
+            close = { closes++ },
+            closePage = {}
         )
         return (bubbleCard(activity.get(), bubble, atTop = false, language, host, sourceLanguage, actions) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
     }

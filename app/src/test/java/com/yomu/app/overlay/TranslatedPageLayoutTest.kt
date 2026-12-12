@@ -166,7 +166,7 @@ class TranslatedPageLayoutTest {
         val text = if (longText) "Long bubble text\n".repeat(300) else "Text"
         val bubble = TypesetBubble(1, text, text, 16f, listOf(text), floatArrayOf(0f, 0f, 100f, 100f))
         return TranslatedPageLayout(context).apply {
-            card = bubbleCard(context, bubble, atTop, TargetLanguage.ENGLISH, BubbleCardHost({ _, _ -> true }, {}, {})).also(::addView)
+            card = bubbleCard(context, bubble, atTop, TargetLanguage.ENGLISH, BubbleCardHost({ _, _ -> true }, {}, {}, {})).also(::addView)
             activity.get().setContentView(this)
             shadowOf(Looper.getMainLooper()).idle()
             measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),

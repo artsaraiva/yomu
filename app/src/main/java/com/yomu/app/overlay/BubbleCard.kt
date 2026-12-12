@@ -30,7 +30,9 @@ internal class BubbleCardHost(
     val saveName: (term: String, rendering: String) -> Boolean,
     /** Tells the page whether the card's fields need the keyboard. */
     val setTyping: (Boolean) -> Unit,
-    val close: () -> Unit
+    val close: () -> Unit,
+    /** Closes the whole page, card and all, as when the reader leaves it for another screen. */
+    val closePage: () -> Unit
 )
 
 /**
@@ -87,6 +89,10 @@ internal fun bubbleCard(
         texts = bubbleTexts(context, card, actions.filter { it.appliesTo(card) }, host.close) { it.run(scope) }
         addView(texts)
         layoutParams = dock(atTop)
+        addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(view: View) = Unit
+            override fun onViewDetachedFromWindow(view: View) = actions.forEach { it.cardClosed() }
+        })
     }
 }
 
