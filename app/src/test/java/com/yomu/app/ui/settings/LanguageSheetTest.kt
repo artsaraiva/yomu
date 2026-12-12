@@ -41,8 +41,8 @@ class LanguageSheetTest {
 
     @Test
     fun `sourceLanguageOfferText names the download size or says already on this phone`() {
-        val withDownload = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 1_073_741_824L)
-        val alreadyOnPhone = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 0L)
+        val withDownload = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 1_073_741_824L)
+        val alreadyOnPhone = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 0L)
 
         assertEquals(
             "CAT-Translate 1.4B can't read Korean. Qwen2.5 1.5B Instruct can read Korean. It downloads 1.0 GB first.",
@@ -95,7 +95,7 @@ class LanguageSheetTest {
 
     @Test
     fun `SourceLanguageOfferDialog renders blocked model, offered model, and Switch or Keep actions`() {
-        val offer = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, downloadBytes = 0L)
+        val offer = LanguageSwitch.SourceOffer(SourceLanguage.KOREAN, cat, qwen, llmDownloadBytes = 0L)
         var accepted = false
         var declined = false
 

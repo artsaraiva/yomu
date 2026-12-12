@@ -1,5 +1,6 @@
 package com.yomu.app.service
 
+import com.yomu.app.db.entities.ModelStatus
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
@@ -16,15 +17,21 @@ sealed interface LanguageSwitch {
         LanguageSwitch
 
     /**
-     * [current] cannot read [language], so the source language stays as it is unless the reader switches to [model].
-     * [downloadBytes] is what that switch downloads, 0 when [model] is already downloaded.
+     * Switching to [language] needs a translation model switch ([current] → [model]), an on-demand OCR pack
+     * ([ocrModelId]), or both (ADR-0027). Nothing changes until accepted; [downloadBytes] is the total to fetch.
      */
     data class SourceOffer(
         val language: SourceLanguage,
-        val current: SlotDeliverable,
-        val model: SlotDeliverable,
-        val downloadBytes: Long
-    ) : LanguageSwitch
+        val current: SlotDeliverable? = null,
+        val model: SlotDeliverable? = null,
+        val llmDownloadBytes: Long = 0L,
+        val ocrModelId: String? = null,
+        val ocrDownloadBytes: Long = 0L
+    ) : LanguageSwitch {
+        val downloadBytes: Long get() = llmDownloadBytes + ocrDownloadBytes
+        val switchesModel: Boolean get() = current != null && model != null
+        val downloadsOcr: Boolean get() = ocrModelId != null
+    }
 }
 
 internal const val NO_MULTILINGUAL_FIT_MESSAGE = "No model for other languages fits this phone"
@@ -71,35 +78,51 @@ internal fun sourceLanguageUnavailableFor(
     }
 }
 
-/** Tracks target and source languages waiting on an accepted model switch offer. */
+/** Tracks target and source languages waiting on an accepted model switch or on-demand OCR pack download. */
 internal class PendingLanguages(
     private val saveTarget: (TargetLanguage) -> Unit,
     private val saveSource: (SourceLanguage) -> Unit
 ) {
+    private data class PendingSource(val language: SourceLanguage, val requiredIds: Set<String>, val llmModelId: String?)
+
     private var target: Pair<String, TargetLanguage>? = null
-    private var source: Pair<String, SourceLanguage>? = null
+    private var source: PendingSource? = null
 
     fun targetOr(current: TargetLanguage): TargetLanguage = target?.second ?: current
-    fun sourceOr(current: SourceLanguage): SourceLanguage = source?.second ?: current
+    fun sourceOr(current: SourceLanguage): SourceLanguage = source?.language ?: current
     fun waitTarget(modelId: String, language: TargetLanguage) { target = modelId to language }
-    fun waitSource(modelId: String, language: SourceLanguage) { source = modelId to language }
+    fun waitSource(language: SourceLanguage, requiredIds: Set<String>, llmModelId: String? = null) {
+        source = PendingSource(language, requiredIds, llmModelId)
+    }
+    fun isWaitingOnSource(modelId: String): Boolean = source?.let { modelId in it.requiredIds } == true
     fun clearTarget() { target = null }
     fun clearSource() { source = null }
 
-    fun dropUnless(modelId: String) {
+    fun dropUnless(modelId: String, allowsSource: (SourceLanguage) -> Boolean = { true }) {
         if (target?.first != modelId) target = null
-        if (source?.first != modelId) source = null
+        val pending = source ?: return
+        if ((pending.llmModelId != null && pending.llmModelId != modelId) || !allowsSource(pending.language)) source = null
     }
 
-    fun drop(modelId: String) {
+    /** Drops any pending language waiting on [modelId], returning a coupled pending LLM id if an OCR pack failed. */
+    fun drop(modelId: String): String? {
         if (target?.first == modelId) target = null
-        if (source?.first == modelId) source = null
+        val pending = source ?: return null
+        if (modelId !in pending.requiredIds) return null
+        source = null
+        return pending.llmModelId?.takeIf { it != modelId }
     }
 
-    fun commit(modelId: String) {
+    fun commitLlm(modelId: String) {
         target?.takeIf { it.first == modelId }?.let { saveTarget(it.second) }
-        source?.takeIf { it.first == modelId }?.let { saveSource(it.second) }
-        target = null
-        source = null
+        if (target?.first == modelId) target = null
+    }
+
+    fun commitSourceIfReady(statuses: Map<String, ModelStatus>) {
+        val pending = source ?: return
+        if (pending.requiredIds.all { statuses[it] == ModelStatus.READY }) {
+            source = null
+            saveSource(pending.language)
+        }
     }
 }

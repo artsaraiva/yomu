@@ -71,12 +71,18 @@ internal fun LanguageOfferDialog(offer: LanguageSwitch.Offer, keep: TargetLangua
 
 /** What the source-language offer dialog explains when the model in use cannot read the chosen source (ADR-0027). */
 internal fun sourceLanguageOfferText(offer: LanguageSwitch.SourceOffer): String {
+    val current = offer.current
+    val model = offer.model
     val download = if (offer.downloadBytes > 0) {
         " It downloads ${offer.downloadBytes.toFileSizeString()} first."
     } else {
         " It's already on this phone."
     }
-    return "${offer.current.name} can't read ${offer.language.promptName}. ${offer.model.name} can read ${offer.language.promptName}.$download"
+    return if (current != null && model != null) {
+        "${current.name} can't read ${offer.language.promptName}. ${model.name} can read ${offer.language.promptName}.$download"
+    } else {
+        "Reading ${offer.language.promptName} needs the ${offer.language.promptName} text reader.$download"
+    }
 }
 
 /** Every surface that chooses a source language asks the same thing when the model in use cannot read it (ADR-0027). */
@@ -87,8 +93,9 @@ internal fun SourceLanguageOfferDialog(
     onAccept: () -> Unit,
     onDecline: () -> Unit
 ) {
+    val title = offer.model?.let { "Switch to ${it.name}?" } ?: "Download ${offer.language.promptName} text reader?"
     PaperDialog(
-        title = "Switch to ${offer.model.name}?",
+        title = title,
         onDismissRequest = onDecline,
         confirm = DialogAction("Switch", onClick = onAccept),
         dismiss = listOf(DialogAction("Keep ${keep.promptName}", onClick = onDecline))

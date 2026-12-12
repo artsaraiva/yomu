@@ -40,7 +40,8 @@ internal class SettingsLanguage(
         state.update { it.copy(sourceLanguageOffer = null) }
         if (!slotSelection.accept(offer, state.value.deviceTotalMemBytes)) return
         state.update(withSlots)
-        if (slotSelection.pendingId(ModelType.LLM) == offer.model.id) downloadModel(offer.model.id)
+        val llmId = offer.model?.id
+        if (llmId != null && slotSelection.pendingId(ModelType.LLM) == llmId) downloadModel(llmId)
     }
 
     fun dismissSourceOffer() = state.update { it.copy(sourceLanguageOffer = null) }

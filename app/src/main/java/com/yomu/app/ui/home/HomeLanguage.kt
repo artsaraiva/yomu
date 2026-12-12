@@ -35,7 +35,9 @@ internal class HomeLanguage(
     suspend fun acceptSourceOffer() {
         val offer = state.value.sourceLanguageOffer ?: return
         state.update { it.copy(sourceLanguageOffer = null) }
-        if (slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) downloadIfPending(offer.model.id)
+        if (!slotSelection.accept(offer, state.value.fitBudget.totalMemBytes)) return
+        state.update(withSlots)
+        offer.model?.let { downloadIfPending(it.id) }
     }
 
     fun dismissSourceOffer() = state.update { it.copy(sourceLanguageOffer = null) }

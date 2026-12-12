@@ -106,8 +106,8 @@ class SourceLanguageSwitchTest {
             val offer = selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer
 
             assertEquals(id, SourceLanguage.KOREAN, offer.language)
-            assertEquals(id, id, offer.current.id)
-            assertEquals(id, LlmModelCatalog.recommended(eightGb, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id, offer.model.id)
+            assertEquals(id, id, offer.current?.id)
+            assertEquals(id, LlmModelCatalog.recommended(eightGb, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id, offer.model?.id)
             assertEquals(id, LlmModelCatalog.DEFAULT.sizeBytes, offer.downloadBytes)
             assertEquals(id, SourceLanguage.JAPANESE, selection.sourceLanguage())
         }

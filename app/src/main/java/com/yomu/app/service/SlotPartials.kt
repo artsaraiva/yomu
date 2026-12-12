@@ -11,5 +11,6 @@ suspend fun ModelSlotSelection.partialsToKeep(type: ModelType, models: ModelMana
     val selected = selectedId(type)
     val statuses = selected?.let { id -> models.getModel(id)?.status?.let { mapOf(id to it) } }.orEmpty()
     val recommended = recommendedId(models.deviceTotalMemBytes())
-    return setOfNotNull(selected, pendingId(type), chosenId(type, recommended, statuses), recommended.takeIf { type == ModelType.LLM })
+    val sourceOcr = ocrModelId(chosenSourceLanguage()).takeIf { type == ModelType.OCR }
+    return setOfNotNull(selected, pendingId(type), chosenId(type, recommended, statuses), recommended.takeIf { type == ModelType.LLM }, sourceOcr)
 }
