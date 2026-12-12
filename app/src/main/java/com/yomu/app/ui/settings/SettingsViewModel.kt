@@ -16,10 +16,12 @@ import com.yomu.app.service.TranslatorChoice
 import com.yomu.app.translation.Translator
 import com.yomu.app.translation.TranslatorPick
 import com.yomu.app.translation.TranslatorSettingsRow
+import com.yomu.app.translation.ReadingDirectionStore
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.core.Constants
 import com.yomu.core.GenerationBound
+import com.yomu.core.ReadingDirectionPreference
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.TranslationPipeline
@@ -48,6 +50,7 @@ class SettingsViewModel @Inject constructor(
 
     private val detectionThresholdStore = DetectionThresholdStore(sharedPreferences)
     private val pageRecallStore = PageRecallStore(sharedPreferences)
+    private val readingDirectionStore = ReadingDirectionStore(sharedPreferences)
     private val showAllModelsStore = ShowAllModelsStore(sharedPreferences)
     private val resourceMonitor = ResourceMonitor(context)
     // Held in a field: SharedPreferences keeps listeners weakly. The overlay's reading panel flips recall while this screen may be open (#401).
@@ -69,26 +72,21 @@ class SettingsViewModel @Inject constructor(
             fontSizeScale = sharedPreferences.getFloat(Constants.PREF_FONT_SIZE_SCALE, Constants.DEFAULT_FONT_SIZE_SCALE),
             theme = sharedPreferences.getString(Constants.PREF_THEME, "system") ?: "system",
             detectionThreshold = detectionThresholdStore.load(),
-            pageRecall = pageRecallStore.load()
+            pageRecall = pageRecallStore.load(),
+            readingDirection = readingDirectionStore.load()
         ).withSlots().withRecoveryWarnings()
         // The warnings are held in the state now; forget the bad values so they do not return on every visit.
         if (_uiState.value.run { generationRecoveryWarning ?: modelRecoveryWarning } != null) modelSelection.clearRecovered()
         sharedPreferences.registerOnSharedPreferenceChangeListener(preferenceListener)
 
-        viewModelScope.launch {
-            modelManager.refreshModelList()
-        }
-
+        viewModelScope.launch { modelManager.refreshModelList() }
         viewModelScope.launch {
             modelManager.getAllModels().collect { models ->
                 slotSelection.commitPending(models.associate { it.id to it.status })
                 _uiState.update { it.copy(models = models).withSlots() }
             }
         }
-
-        viewModelScope.launch {
-            slotSelection.progress.collect { progress -> _uiState.update { it.copy(downloads = progress) } }
-        }
+        viewModelScope.launch { slotSelection.progress.collect { progress -> _uiState.update { it.copy(downloads = progress) } } }
     }
 
     override fun onCleared() = sharedPreferences.unregisterOnSharedPreferenceChangeListener(preferenceListener)
@@ -202,6 +200,11 @@ class SettingsViewModel @Inject constructor(
     fun setPageRecall(enabled: Boolean) {
         pageRecallStore.save(enabled)
         _uiState.update { it.copy(pageRecall = pageRecallStore.load()) }
+    }
+
+    fun setReadingDirection(preference: ReadingDirectionPreference) {
+        readingDirectionStore.save(preference)
+        _uiState.update { it.copy(readingDirection = readingDirectionStore.load()) }
     }
 
     fun setResourceLimit(limit: ResourceLimit, value: Int) =
