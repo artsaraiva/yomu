@@ -30,8 +30,10 @@ import com.yomu.app.ui.theme.PaperSheet
 private const val REPOSITORY = "https://github.com/artsaraiva/yomu"
 internal const val EDRDG_LICENCE = "https://www.edrdg.org/edrdg/licence.html"
 internal const val JMDICT_PROJECT = "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project"
+internal const val KUROMOJI_PROJECT = "https://github.com/atilika/kuromoji"
+internal const val IPADIC_NOTICE = "https://github.com/atilika/kuromoji/blob/e18ff911fd/kuromoji-ipadic/NOTICE.md"
 
-/** About: the version, the source and licence, reporting a problem, and the dictionary's acknowledgement. */
+/** About: the version, the source and licence, reporting a problem, and the dictionary's acknowledgements. */
 @Composable
 internal fun AboutSheet(onDismiss: () -> Unit) {
     var dictionaryOpen by rememberSaveable { mutableStateOf(false) }
@@ -48,13 +50,14 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
         )
         PaperLinkRow("Source code and licence", "Free software under the GNU AGPL-3.0") { uri.openUri(REPOSITORY) }
         PaperLinkRow("Report a problem", "Opens a new issue on GitHub") { uri.openUri("$REPOSITORY/issues/new") }
-        PaperEntryRow("Dictionary", "JMdict, from EDRDG") { dictionaryOpen = true }
+        PaperEntryRow("Dictionary", "JMdict, Kuromoji and IPADIC") { dictionaryOpen = true }
     }
 }
 
 /**
  * The JMdict acknowledgement, on a screen of its own reached from About, as EDRDG's licence asks of phone apps
- * (ADR-0028). The wording follows EDRDG's sample statement.
+ * (ADR-0028), followed by the credits of the tokenizer that splits Japanese into words and its dictionary. The
+ * JMdict wording follows EDRDG's sample statement.
  */
 @Composable
 private fun DictionarySheet(onDismiss: () -> Unit) {
@@ -69,6 +72,14 @@ private fun DictionarySheet(onDismiss: () -> Unit) {
         )
         PaperLinkRow("JMdict project", "The dictionary and its documentation") { uri.openUri(JMDICT_PROJECT) }
         PaperLinkRow("Licence", "EDRDG's licence statement") { uri.openUri(EDRDG_LICENCE) }
+        Text(
+            "Japanese is split into words by Kuromoji, under the Apache License 2.0, with the IPADIC dictionary " +
+                "(mecab-ipadic 2.7.0), copyright Nara Institute of Science and Technology, under its own licence.",
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+        )
+        PaperLinkRow("Kuromoji", "Japanese tokenizer, Apache License 2.0") { uri.openUri(KUROMOJI_PROJECT) }
+        PaperLinkRow("IPADIC notice", "The dictionary's copyright and licence") { uri.openUri(IPADIC_NOTICE) }
     }
 }
 

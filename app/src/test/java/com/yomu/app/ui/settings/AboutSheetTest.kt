@@ -16,7 +16,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** About reaches the JMdict acknowledgement on a screen of its own, as EDRDG asks (#710). */
+/** About reaches the JMdict acknowledgement on a screen of its own, as EDRDG asks (#710), with the tokenizer's credits. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w360dp-h640dp")
 class AboutSheetTest {
@@ -41,6 +41,17 @@ class AboutSheetTest {
         compose.onNodeWithText("JMdict project").performScrollTo().performClick()
 
         assertEquals(listOf(EDRDG_LICENCE, JMDICT_PROJECT), opened)
+    }
+
+    @Test
+    fun `the acknowledgement credits the tokenizer and its dictionary`() {
+        show()
+        compose.onNodeWithText("Dictionary").performClick()
+
+        compose.onNodeWithText("Kuromoji").performScrollTo().performClick()
+        compose.onNodeWithText("IPADIC notice").performScrollTo().performClick()
+
+        assertEquals(listOf(KUROMOJI_PROJECT, IPADIC_NOTICE), opened)
     }
 
     private fun show() {
