@@ -40,9 +40,26 @@ private val CJK = Regex("[぀-ヺヽ-ヿ㐀-䶿一-鿿豈-﫿ｦ-ﾟ]")
 // Hangul syllables, Jamo, and Compatibility Jamo (ADR-0027).
 private val HANGUL = Regex("[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]")
 
-private fun SourceLanguage.scriptPattern(): Regex = when (this) {
-    SourceLanguage.JAPANESE -> CJK
-    SourceLanguage.KOREAN -> HANGUL
+// Iterates Unicode code points so surrogate-pair CJK Extension B Traditional Hanzi are counted (ADR-0027).
+private fun String.countHanCodePoints(): Int {
+    var count = 0
+    var index = 0
+    while (index < length) {
+        val codePoint = codePointAt(index)
+        if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) count++
+        index += Character.charCount(codePoint)
+    }
+    return count
+}
+
+private fun String.hasHanCodePoint(): Boolean {
+    var index = 0
+    while (index < length) {
+        val codePoint = codePointAt(index)
+        if (Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN) return true
+        index += Character.charCount(codePoint)
+    }
+    return false
 }
 
 /**
@@ -60,20 +77,29 @@ fun deadTranslationReason(
 }
 
 /** Whether the text has any character of [sourceLanguage]'s script. */
-internal fun String.hasSourceScript(sourceLanguage: SourceLanguage): Boolean =
-    sourceLanguage.scriptPattern().containsMatchIn(this)
+internal fun String.hasSourceScript(sourceLanguage: SourceLanguage): Boolean = when (sourceLanguage) {
+    SourceLanguage.JAPANESE -> CJK.containsMatchIn(this)
+    SourceLanguage.KOREAN -> HANGUL.containsMatchIn(this)
+    SourceLanguage.CHINESE -> hasHanCodePoint()
+}
 
 /** Whether the text has any kana or kanji, which reader-app labels, dates and a lone "!?" never do. */
 internal fun String.hasJapaneseScript(): Boolean = hasSourceScript(SourceLanguage.JAPANESE)
 
 private val LATIN = Regex("[A-Za-zＡ-Ｚａ-ｚ]")
 
+private fun String.scriptCharCount(sourceLanguage: SourceLanguage): Int = when (sourceLanguage) {
+    SourceLanguage.JAPANESE -> CJK.findAll(this).count()
+    SourceLanguage.KOREAN -> HANGUL.findAll(this).count()
+    SourceLanguage.CHINESE -> countHanCodePoints()
+}
+
 /**
  * Whether an OCR read belongs to [sourceLanguage]: it has characters of that script and no more Latin letters than
  * those, so a reader app's label read with its icon as a stray glyph, such as `ぺ。Share`, is left out (#442).
  */
 internal fun String.readsAs(sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE): Boolean {
-    val scriptCount = sourceLanguage.scriptPattern().findAll(this).count()
+    val scriptCount = scriptCharCount(sourceLanguage)
     return scriptCount > 0 && LATIN.findAll(this).count() <= scriptCount
 }
 

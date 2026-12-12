@@ -17,7 +17,8 @@ enum class SourceLanguage(
     val defaultReadingDirection: ReadingDirection
 ) {
     JAPANESE("ja", "Japanese", ReadingDirection.RIGHT_TO_LEFT),
-    KOREAN("ko", "Korean", ReadingDirection.LEFT_TO_RIGHT);
+    KOREAN("ko", "Korean", ReadingDirection.LEFT_TO_RIGHT),
+    CHINESE("zh", "Chinese", ReadingDirection.LEFT_TO_RIGHT);
 
     companion object {
         /** The source language stored as [code], defaulting to [JAPANESE] when unknown or absent. */

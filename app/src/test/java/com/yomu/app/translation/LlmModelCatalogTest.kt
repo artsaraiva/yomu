@@ -378,6 +378,7 @@ class LlmModelCatalogTest {
         )
 
         assertEquals(koreanEligible, LlmModelCatalog.ALL.filter { SourceLanguage.KOREAN in it.sourceLanguages }.map { it.id }.toSet())
+        assertEquals(koreanEligible, LlmModelCatalog.ALL.filter { SourceLanguage.CHINESE in it.sourceLanguages }.map { it.id }.toSet())
         assertEquals(japaneseOnly, LlmModelCatalog.ALL.filter { it.sourceLanguages == setOf(SourceLanguage.JAPANESE) }.map { it.id }.toSet())
         LlmModelCatalog.ALL.forEach { assertTrue(it.displayName, SourceLanguage.JAPANESE in it.sourceLanguages) }
     }
@@ -442,6 +443,11 @@ class LlmModelCatalogTest {
                 id,
                 "You are a manga translator. You translate Korean into natural Brazilian Portuguese.",
                 profile.systemMessageFor(SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE)
+            )
+            assertEquals(
+                id,
+                "You are a manga translator. You translate Chinese into natural French.",
+                profile.systemMessageFor(SourceLanguage.CHINESE, TargetLanguage.FRENCH)
             )
         }
     }
@@ -606,6 +612,8 @@ class LlmModelCatalogTest {
         assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH).id)
         assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
         assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
+        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH, SourceLanguage.CHINESE).id)
+        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH, SourceLanguage.CHINESE).id)
     }
 
     @Test
@@ -619,6 +627,10 @@ class LlmModelCatalogTest {
         assertEquals(
             Constants.QWEN25_15B_MODEL_ID,
             LlmModelCatalog.recommended(fourGb, TargetLanguage.ENGLISH, SourceLanguage.KOREAN, japaneseOnlyFloor).id
+        )
+        assertEquals(
+            Constants.QWEN25_15B_MODEL_ID,
+            LlmModelCatalog.recommended(fourGb, TargetLanguage.ENGLISH, SourceLanguage.CHINESE, japaneseOnlyFloor).id
         )
     }
 

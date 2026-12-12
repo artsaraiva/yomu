@@ -522,6 +522,53 @@ class TranslationEngineTest {
         assertEquals(SourceLanguage.JAPANESE, result.sourceLanguage)
     }
 
+    @Test
+    fun readsAs_chineseAcceptsSimplifiedTraditionalAndExtensionBHanzi() {
+        // \uD840\uDC00 (U+20000) is a surrogate-pair CJK Unified Ideographs Extension B character.
+        listOf("你好世界", "歡迎光臨", "快点?!", "123号出口", "OK 好的", "\uD840\uDC00", "A\uD840\uDC00").forEach { text ->
+            assertTrue(text, text.readsAs(SourceLanguage.CHINESE))
+        }
+    }
+
+    @Test
+    fun readsAs_chineseRejectsLatinUiLabelsAndNonHanScripts() {
+        listOf("Share", "Settings", "12:00", "!?", "……", "中Share", "好。Settings", "こんにちは", "カタカナ", "안녕하세요").forEach { text ->
+            assertFalse(text, text.readsAs(SourceLanguage.CHINESE))
+        }
+    }
+
+    @Test
+    fun deadTranslationReason_chineseFlagsHanziResidueIncludingExtensionB() {
+        assertNull(deadTranslationReason("Good morning!", SourceLanguage.CHINESE))
+        assertEquals("empty", deadTranslationReason(null, SourceLanguage.CHINESE))
+        assertEquals("empty", deadTranslationReason("   ", SourceLanguage.CHINESE))
+        assertEquals("chinese residue", deadTranslationReason("你好, everyone", SourceLanguage.CHINESE))
+        assertEquals("chinese residue", deadTranslationReason("Welcome 歡迎", SourceLanguage.CHINESE))
+        assertEquals("chinese residue", deadTranslationReason("Rare \uD840\uDC00 glyph", SourceLanguage.CHINESE))
+        assertEquals("non-translation", deadTranslationReason("Translate these Chinese lines:", SourceLanguage.CHINESE))
+    }
+
+    @Test
+    fun translate_passesChineseSourceLanguageAndFiltersChineseResidue() = runTest {
+        val slot = FakeTranslationSlot(
+            PageTranslation(mapOf(1 to "你好, everyone", 2 to "Hello!"), "", 1L),
+            reports = listOf(1 to "你好, everyone", 2 to "Hello!")
+        )
+        val forwarded = mutableListOf<TranslatedBubble>()
+
+        val result = TranslationEngine { slot }.translate(
+            listOf(block(1 to "你好", 2 to "早安")),
+            TargetLanguage.ENGLISH,
+            sourceLanguage = SourceLanguage.CHINESE
+        ) { forwarded += it }
+
+        assertEquals(SourceLanguage.CHINESE, slot.pages.single().sourceLanguage)
+        assertEquals(SourceLanguage.CHINESE, result.sourceLanguage)
+        assertEquals(listOf(2 to "Hello!"), forwarded.map { it.bubbleId to it.translatedText })
+        assertEquals(listOf(false, true), result.translations.map { it.answered })
+        assertEquals(listOf("你好", "Hello!"), result.translations.map { it.translatedText })
+    }
+
     /** Builds a panel with synthetic bounds, OCR text keyed by bubble ID, and the requested reading order. */
     private fun block(
         vararg bubbleTexts: Pair<Int, String>,

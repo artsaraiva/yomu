@@ -260,6 +260,61 @@ class LlamaTranslationBridgeTest {
         model.delete()
     }
 
+    /** Chinese packs more meaning per character, so batch grammar uses 4.0x growth while Japanese and Korean keep 3.1x (ADR-0027). */
+    @Test
+    fun translatePage_batchLineLimitUsesFourTimesGrowthForChineseAndKeepsThreePointOneForJapaneseAndKorean() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("[1] Long\n", 1L) }
+        val slot = LlamaTranslationBridge(native, profile(model, idKeyedBatch = true, multilingual = true))
+
+        slot.translatePage(page(1 to "汉".repeat(100), source = SourceLanguage.CHINESE))
+        slot.translatePage(page(1 to "汉".repeat(25), source = SourceLanguage.CHINESE))
+        slot.translatePage(page(1 to "가".repeat(100), source = SourceLanguage.KOREAN))
+        slot.translatePage(page(1 to "あ".repeat(100), source = SourceLanguage.JAPANESE))
+
+        assertEquals(
+            "root ::= \"[1] \" line-800 \"\\n\"?\nline-800 ::= [^\\r\\n\\[]{1,800}\n",
+            native.grammars[0]
+        )
+        assertEquals(
+            "root ::= \"[1] \" line-200 \"\\n\"?\nline-200 ::= [^\\r\\n\\[]{1,200}\n",
+            native.grammars[1]
+        )
+        assertEquals(
+            "root ::= \"[1] \" line-620 \"\\n\"?\nline-620 ::= [^\\r\\n\\[]{1,620}\n",
+            native.grammars[2]
+        )
+        assertEquals(
+            "root ::= \"[1] \" line-620 \"\\n\"?\nline-620 ::= [^\\r\\n\\[]{1,620}\n",
+            native.grammars[3]
+        )
+        model.delete()
+    }
+
+    @Test
+    fun translatePage_chinesePromptsNameChineseAsTheSource() = runTest {
+        val model = File.createTempFile("model", ".gguf")
+        val native = FakeLlamaBridge { GenerationResult.Success("[1] Bonjour\n", 1L) }
+        val batchSlot = LlamaTranslationBridge(native, profile(model, idKeyedBatch = true, multilingual = true))
+        val perLineSlot = LlamaTranslationBridge(native, profile(model, TranslationPromptMode.TRANSLATION_ONLY, multilingual = true))
+
+        batchSlot.translatePage(page(1 to "你好", language = TargetLanguage.FRENCH, source = SourceLanguage.CHINESE))
+        perLineSlot.translatePage(page(1 to "你好", language = TargetLanguage.ENGLISH, source = SourceLanguage.CHINESE))
+
+        assertEquals(
+            "Translate each Chinese line to French. Keep the [id] tag before each line. " +
+                "Panels are separated by ---.\n[1] 你好\n",
+            native.prompts[0]
+        )
+        assertEquals(
+            "Translate the target Chinese comic text into natural English. Return only the translation.\n" +
+                "No introductions, explanations, labels, or added quotes. Preserve meaning and tone.\n" +
+                "Target text (translate this only):\n你好",
+            native.prompts[1]
+        )
+        model.delete()
+    }
+
     @Test
     fun translatePage_batchLineAdmitsIdBracketWhenOptedOut() = runTest {
         val model = File.createTempFile("model", ".gguf")
