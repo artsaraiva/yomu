@@ -1,5 +1,6 @@
 package com.yomu.ml
 
+import com.yomu.core.SourceLanguage
 import com.yomu.core.TranslatablePage
 import kotlin.math.ceil
 
@@ -12,9 +13,11 @@ private const val LINE_LIMIT_FLOOR = 160
 /**
  * Translation characters to expect per source character, for the target that runs longest: English
  * references ran 2.39x their Japanese source on ADR-0013's pages, and French runs 1.29x English on
- * long strings (ADR-0013, amendment #451).
+ * long strings (ADR-0013, amendment #451). Chinese packs more meaning per character, so Hanzi
+ * narration boxes use [CHINESE_TRANSLATION_GROWTH] (ADR-0027).
  */
 private const val TRANSLATION_GROWTH = 3.1
+private const val CHINESE_TRANSLATION_GROWTH = 4.0
 
 /**
  * Mirrors `MAX_REPETITION_THRESHOLD` in llama.cpp's `src/llama-grammar.cpp`, which reads a repetition
@@ -40,7 +43,8 @@ private const val LLAMA_MAX_REPETITION = 2000
  */
 internal fun batchReplyGrammar(page: TranslatablePage, excludeIdBracket: Boolean): String {
     val bubbles = page.panels.flatten()
-    val limits = bubbles.map { lineLimit(it.sourceText) }
+    val growth = translationGrowth(page.sourceLanguage)
+    val limits = bubbles.map { lineLimit(it.sourceText, growth) }
     val root = bubbles.zip(limits).joinToString(" ") { (bubble, limit) ->
         "\"[${bubble.bubbleId}] \" ${lineRule(limit)} \"\\n\""
     } + "?"
@@ -48,11 +52,16 @@ internal fun batchReplyGrammar(page: TranslatablePage, excludeIdBracket: Boolean
     return "root ::= $root\n" + limits.distinct().joinToString("") { "${lineRule(it)} ::= [^$excluded]{1,$it}\n" }
 }
 
+private fun translationGrowth(sourceLanguage: SourceLanguage): Double = when (sourceLanguage) {
+    SourceLanguage.CHINESE -> CHINESE_TRANSLATION_GROWTH
+    SourceLanguage.JAPANESE, SourceLanguage.KOREAN -> TRANSLATION_GROWTH
+}
+
 /**
  * [LINE_LIMIT_FLOOR], or twice the line's expected translation when that is longer, so a long line
  * isn't cut off mid-sentence. Never past [LLAMA_MAX_REPETITION], so every line keeps a bound.
  */
-private fun lineLimit(source: String): Int =
-    maxOf(LINE_LIMIT_FLOOR, ceil(2 * TRANSLATION_GROWTH * source.length).toInt()).coerceAtMost(LLAMA_MAX_REPETITION)
+private fun lineLimit(source: String, growth: Double): Int =
+    maxOf(LINE_LIMIT_FLOOR, ceil(2 * growth * source.length).toInt()).coerceAtMost(LLAMA_MAX_REPETITION)
 
 private fun lineRule(limit: Int): String = if (limit == LINE_LIMIT_FLOOR) "line" else "line-$limit"
