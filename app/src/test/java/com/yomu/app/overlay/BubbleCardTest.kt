@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.content.ClipboardManager
 import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.drawable.GradientDrawable
@@ -9,9 +10,11 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.TextView
+import com.yomu.app.R
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.shadow
 import com.yomu.core.SourceLanguage
@@ -20,6 +23,7 @@ import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +77,53 @@ class BubbleCardTest {
         assertEquals(0f, card.elevation)
         val shadow = (card.background as LayerDrawable).getDrawable(0) as GradientDrawable
         assertEquals(DayPaper.shadow, shadow.color?.defaultColor)
+    }
+
+    @Test
+    fun `each copy button copies its own text`() {
+        val card = card()
+        val clipboard = activity.get().getSystemService(ClipboardManager::class.java)
+
+        described(card, "Copy Japanese").performClick()
+        assertEquals("ルフィは来る", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+
+        described(card, "Copy English").performClick()
+        assertEquals("Luffy is coming", clipboard.primaryClip?.getItemAt(0)?.text.toString())
+    }
+
+    @Test
+    fun `a screen reader announces add a name as a button`() {
+        val row = labelled(card(), "Add a name from this bubble")
+
+        assertEquals(Button::class.java.name, row.createAccessibilityNodeInfo().className)
+    }
+
+    @Test
+    fun `the card draws only the actions that apply to the bubble and runs the one tapped`() {
+        val ran = mutableListOf<String>()
+        fun action(label: String, place: CardActionPlace, applies: Boolean) = object : CardAction {
+            override val place = place
+            override val icon = R.drawable.ic_copy
+            override fun label(card: CardBubble) = label
+            override fun appliesTo(card: CardBubble) = applies
+            override fun run(scope: CardActionScope) {
+                ran += "$label ${scope.card.bubble.originalText}"
+            }
+        }
+        val card = card(
+            actions = listOf(
+                action("Beside", CardActionPlace.BESIDE_ORIGINAL, applies = true),
+                action("Hidden", CardActionPlace.BESIDE_TRANSLATION, applies = false),
+                action("Below", CardActionPlace.BELOW, applies = true)
+            )
+        )
+
+        described(card, "Beside").performClick()
+        labelled(card, "Below").performClick()
+
+        assertNull(views(card).firstOrNull { it.contentDescription == "Hidden" })
+        assertFalse("Hidden" in texts(card))
+        assertEquals(listOf("Beside ルフィは来る", "Below ルフィは来る"), ran)
     }
 
     @Test
@@ -197,7 +248,8 @@ class BubbleCardTest {
     private fun card(
         language: TargetLanguage = TargetLanguage.ENGLISH,
         sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
-        originalText: String = "ルフィは来る"
+        originalText: String = "ルフィは来る",
+        actions: List<CardAction> = bubbleCardActions
     ): ViewGroup {
         val bubble = TypesetBubble(1, "Luffy is coming", originalText, 16f, listOf("Luffy is coming"), floatArrayOf(0f, 0f, 100f, 100f))
         val host = BubbleCardHost(
@@ -205,7 +257,7 @@ class BubbleCardTest {
             setTyping = { typing += it },
             close = { closes++ }
         )
-        return (bubbleCard(activity.get(), bubble, atTop = false, language, host, sourceLanguage) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
+        return (bubbleCard(activity.get(), bubble, atTop = false, language, host, sourceLanguage, actions) as ViewGroup).also { FrameLayout(activity.get()).apply { addView(it); activity.get().setContentView(this) } }
     }
 
     /** The insets of a keyboard covering [height] pixels of the page's bottom. */

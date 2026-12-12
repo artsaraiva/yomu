@@ -1,7 +1,5 @@
 package com.yomu.app.overlay
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Typeface
@@ -17,7 +15,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import com.yomu.app.R
 import com.yomu.app.ui.theme.overlayControlPaper
@@ -37,9 +34,9 @@ internal class BubbleCardHost(
 )
 
 /**
- * The card a tapped bubble opens (#553): both texts with a copy each, and the way to add a name from the
- * bubble without leaving the manga. [language] and [sourceLanguage] are the languages the page was translated into
- * and read from.
+ * The card a tapped bubble opens (#553): both texts and a button for each of [actions] that applies to the bubble, such as
+ * a copy for each text and the way to add a name without leaving the manga. [language] and [sourceLanguage] are the
+ * languages the page was translated into and read from.
  */
 internal fun bubbleCard(
     context: Context,
@@ -47,7 +44,8 @@ internal fun bubbleCard(
     atTop: Boolean,
     language: TargetLanguage,
     host: BubbleCardHost,
-    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
+    sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
+    actions: List<CardAction> = bubbleCardActions
 ): View {
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()
@@ -84,10 +82,9 @@ internal fun bubbleCard(
             layoutParams = dock(docksTop)
             if (typing) content.requestFocus()
         }
-        val source = sourceLanguage.promptName
-        texts = bubbleTexts(context, bubble, source, language.promptName, host.close) {
-            show(bubbleNameFields(context, bubble.originalText, source, host.saveName) { show(texts, typing = false) }, typing = true)
-        }
+        val card = CardBubble(bubble, sourceLanguage, language)
+        val scope = CardActionScope(context, card, host, ::show) { show(texts, typing = false) }
+        texts = bubbleTexts(context, card, actions.filter { it.appliesTo(card) }, host.close) { it.run(scope) }
         addView(texts)
         layoutParams = dock(atTop)
     }
@@ -95,65 +92,72 @@ internal fun bubbleCard(
 
 private fun bubbleTexts(
     context: Context,
-    bubble: TypesetBubble,
-    sourceLanguage: String,
-    language: String,
+    card: CardBubble,
+    actions: List<CardAction>,
     onClose: () -> Unit,
-    onAddName: () -> Unit
+    onAction: (CardAction) -> Unit
 ): View {
     val colors = context.paperColors()
     val density = context.resources.displayMetrics.density
     fun dp(value: Int): Int = (value * density).toInt()
-    fun textRow(label: String, text: String, size: Float): LinearLayout = cardRow(context).apply {
+    fun placed(place: CardActionPlace) = actions.filter { it.place == place }
+    fun textRow(text: String, size: Float, place: CardActionPlace): LinearLayout = cardRow(context).apply {
         addView(TextView(context).apply {
             this.text = text
             textSize = size
             setTextColor(colors.ink)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
         })
-        addView(iconButton(context, R.drawable.ic_copy, "Copy $label") { copyToClipboard(context, label, text) })
+        placed(place).forEach { action -> addView(iconButton(context, action.icon, action.label(card)) { onAction(action) }) }
     }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         addView(cardRow(context).apply {
-            addView(cardLabel(context, sourceLanguage).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            addView(cardLabel(context, card.source.promptName).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
             addView(iconButton(context, R.drawable.ic_close, "Close", onClose))
         })
-        addView(textRow(sourceLanguage, bubble.originalText, 20f))
+        addView(textRow(card.bubble.originalText, 20f, CardActionPlace.BESIDE_ORIGINAL))
         addView(View(context).apply {
             setBackgroundColor(colors.edge)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(8), dp(8), dp(12)) }
         })
-        addView(cardLabel(context, language))
-        addView(textRow(language, bubble.translatedText, 16f))
-        addView(cardRow(context).apply {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(48)
-            background = context.paperButtonBackground()
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                .apply { setMargins(0, dp(12), dp(8), 0) }
-            setOnClickListener { onAddName() }
-            accessibilityDelegate = object : View.AccessibilityDelegate() {
-                override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
-                    super.onInitializeAccessibilityNodeInfo(host, info)
-                    // A row of icon and text, so a screen reader has to be told it is a button.
-                    info.className = Button::class.java.name
-                }
-            }
-            addView(ImageView(context).apply {
-                setImageResource(R.drawable.ic_glossary)
-                imageTintList = ColorStateList.valueOf(colors.ink)
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
-            })
-            addView(TextView(context).apply {
-                text = "Add a name from this bubble"
-                textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(colors.ink)
-            })
-        })
+        addView(cardLabel(context, card.target.promptName))
+        addView(textRow(card.bubble.translatedText, 16f, CardActionPlace.BESIDE_TRANSLATION))
+        placed(CardActionPlace.BELOW).forEach { action -> addView(wideButton(context, action.icon, action.label(card)) { onAction(action) }) }
     }
 }
+
+/** A full-width paper button with an icon and a label. */
+private fun wideButton(context: Context, @DrawableRes icon: Int, label: String, action: () -> Unit): LinearLayout =
+    cardRow(context).apply {
+        val colors = context.paperColors()
+        val density = context.resources.displayMetrics.density
+        fun dp(value: Int): Int = (value * density).toInt()
+        gravity = Gravity.CENTER
+        minimumHeight = dp(48)
+        background = context.paperButtonBackground()
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            .apply { setMargins(0, dp(12), dp(8), 0) }
+        setOnClickListener { action() }
+        accessibilityDelegate = object : View.AccessibilityDelegate() {
+            override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
+                super.onInitializeAccessibilityNodeInfo(host, info)
+                // A row of icon and text, so a screen reader has to be told it is a button.
+                info.className = Button::class.java.name
+            }
+        }
+        addView(ImageView(context).apply {
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(colors.ink)
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
+        })
+        addView(TextView(context).apply {
+            text = label
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(colors.ink)
+        })
+    }
 
 internal fun cardRow(context: Context): LinearLayout = LinearLayout(context).apply {
     orientation = LinearLayout.HORIZONTAL
@@ -180,11 +184,3 @@ private fun iconButton(context: Context, @DrawableRes icon: Int, description: St
         layoutParams = LinearLayout.LayoutParams(size, size)
         setOnClickListener { action() }
     }
-
-private fun copyToClipboard(context: Context, label: String, text: String) {
-    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text))
-    // Android 13 and later confirm a copy themselves.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
-    }
-}
