@@ -23,9 +23,9 @@ internal interface WordAction {
 
 /**
  * What a running word action can reach: the [card] it runs on, the selected [word], and the [sentence] it was found in,
- * the bubble's original text as the card shows it.
+ * the bubble's original text as the card shows it. [refresh] draws the word's panel again, so a label that changed shows.
  */
-internal class WordActionScope(val card: CardActionScope, val word: Word, val sentence: String)
+internal class WordActionScope(val card: CardActionScope, val word: Word, val sentence: String, val refresh: () -> Unit = {})
 
 /** The actions every word panel draws, in the order it draws them. */
 internal val wordPanelActions: List<WordAction> = emptyList()

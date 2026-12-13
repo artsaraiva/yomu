@@ -50,7 +50,7 @@ internal fun bubbleCard(
     sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     actions: List<CardAction> = bubbleCardActions,
     learning: CardLearning? = null,
-    wordActions: List<WordAction> = wordPanelActions
+    wordActions: List<WordAction> = learning?.wordActions ?: wordPanelActions
 ): View {
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()

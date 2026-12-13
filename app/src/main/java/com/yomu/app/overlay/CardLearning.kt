@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.util.Log
+import com.yomu.app.db.SavedWordDao
 import com.yomu.core.SourceLanguage
 import com.yomu.core.learning.Word
 import com.yomu.core.learning.WordBreakdown
@@ -16,14 +17,21 @@ import kotlin.coroutines.CoroutineContext
  * What learning mode adds to a bubble card (#713, ADR-0028), while [isOn] says it is switched on. Only a Japanese page's
  * card asks [breakdown] for its words, so with learning mode off, or on another page, the tokenizer and dictionary never
  * load. The breakdown runs on [worker], since its first call builds the tokenizer, and its words come back on [scope],
- * the card's thread.
+ * the card's thread. With [savedWords], the word panel offers to save a word there, stamped by [now] (#716).
  */
 class CardLearning(
     private val isOn: () -> Boolean,
     private val breakdown: WordBreakdown,
     private val scope: CoroutineScope,
-    private val worker: CoroutineContext = Dispatchers.Default
+    private val worker: CoroutineContext = Dispatchers.Default,
+    private val savedWords: SavedWordDao? = null,
+    private val now: () -> Long = System::currentTimeMillis
 ) {
+    /** The buttons a word panel draws under the meanings; made at the first card, so no card means no database read. */
+    internal val wordActions: List<WordAction> by lazy {
+        wordPanelActions + listOfNotNull(savedWords?.let { SaveWord(it, scope, now) })
+    }
+
     /** Whether a card of a [source] page shows furigana now. */
     internal fun appliesTo(source: SourceLanguage): Boolean = source == SourceLanguage.JAPANESE && isOn()
 

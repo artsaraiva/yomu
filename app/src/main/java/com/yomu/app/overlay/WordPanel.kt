@@ -42,7 +42,9 @@ internal fun wordPanel(scope: CardActionScope, original: OriginalText, word: Wor
         addView(cardDivider(context))
         addMeanings(context, word)
         actions.filter { it.appliesTo(word) }.forEach { action ->
-            addView(wideButton(context, action.icon, action.label(word)) { action.run(WordActionScope(scope, word, original.text)) })
+            addView(wideButton(context, action.icon, action.label(word)) {
+                action.run(WordActionScope(scope, word, original.text) { scope.open(wordPanel(scope, original, word, actions), false) })
+            })
         }
     }
 }
