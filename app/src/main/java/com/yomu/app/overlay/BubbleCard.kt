@@ -38,7 +38,8 @@ internal class BubbleCardHost(
 /**
  * The card a tapped bubble opens (#553): both texts and a button for each of [actions] that applies to the bubble, such as
  * a copy for each text and the way to add a name without leaving the manga. [language] and [sourceLanguage] are the
- * languages the page was translated into and read from. With [learning], the original text gains furigana once ready.
+ * languages the page was translated into and read from. With [learning], the original text gains furigana once ready,
+ * and a tap on one of its words opens the word panel, with a button for each of [wordActions].
  */
 internal fun bubbleCard(
     context: Context,
@@ -48,7 +49,8 @@ internal fun bubbleCard(
     host: BubbleCardHost,
     sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
     actions: List<CardAction> = bubbleCardActions,
-    learning: CardLearning? = null
+    learning: CardLearning? = null,
+    wordActions: List<WordAction> = wordPanelActions
 ): View {
     val density = context.resources.displayMetrics.density
     val margin = (8 * density).toInt()
@@ -87,7 +89,10 @@ internal fun bubbleCard(
         }
         val card = CardBubble(bubble, sourceLanguage, language)
         val scope = CardActionScope(context, card, host, ::show) { show(texts, typing = false) }
-        val original = OriginalText(TextView(context), sourceLanguage, learning)
+        lateinit var original: OriginalText
+        original = OriginalText(TextView(context), sourceLanguage, learning) { word ->
+            scope.open(wordPanel(scope, original, word, wordActions), false)
+        }
         texts = bubbleTexts(context, card, original.view, actions.filter { it.appliesTo(card) }, host.close) { it.run(scope) }
         original.show(bubble.originalText)
         addView(texts)
@@ -129,18 +134,23 @@ private fun bubbleTexts(
             addView(iconButton(context, R.drawable.ic_close, "Close", onClose))
         })
         addView(textRow(original, 20f, CardActionPlace.BESIDE_ORIGINAL))
-        addView(View(context).apply {
-            setBackgroundColor(colors.edge)
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(8), dp(8), dp(12)) }
-        })
+        addView(cardDivider(context))
         addView(cardLabel(context, card.target.promptName))
         addView(textRow(TextView(context).apply { text = card.bubble.translatedText }, 16f, CardActionPlace.BESIDE_TRANSLATION))
         placed(CardActionPlace.BELOW).forEach { action -> addView(wideButton(context, action.icon, action.label(card)) { onAction(action) }) }
     }
 }
 
+/** The rule between the card's two texts. */
+internal fun cardDivider(context: Context): View = View(context).apply {
+    val density = context.resources.displayMetrics.density
+    fun dp(value: Int): Int = (value * density).toInt()
+    setBackgroundColor(context.paperColors().edge)
+    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply { setMargins(0, dp(8), dp(8), dp(12)) }
+}
+
 /** A full-width paper button with an icon and a label. */
-private fun wideButton(context: Context, @DrawableRes icon: Int, label: String, action: () -> Unit): LinearLayout =
+internal fun wideButton(context: Context, @DrawableRes icon: Int, label: String, action: () -> Unit): LinearLayout =
     cardRow(context).apply {
         val colors = context.paperColors()
         val density = context.resources.displayMetrics.density
@@ -186,7 +196,8 @@ internal fun cardLabel(context: Context, label: String): TextView = TextView(con
     setTextColor(context.paperColors().inkMuted)
 }
 
-private fun iconButton(context: Context, @DrawableRes icon: Int, description: String, action: () -> Unit): ImageButton =
+/** A 48dp icon button that a screen reader names by [description]. */
+internal fun iconButton(context: Context, @DrawableRes icon: Int, description: String, action: () -> Unit): ImageButton =
     ImageButton(context).apply {
         val size = (48 * context.resources.displayMetrics.density).toInt()
         setImageResource(icon)

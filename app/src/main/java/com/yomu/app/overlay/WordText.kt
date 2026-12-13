@@ -22,16 +22,21 @@ internal class WordText(val view: TextView) {
 
     /**
      * Shows [text], broken into [words], with [selected] marked; a tap on a word, or its accessibility action, hands it
-     * to [onWord]. Punctuation and spaces aren't tappable.
+     * to [onWord]. Punctuation and spaces aren't tappable; with no [words] the text is plain, as before any breakdown.
      */
     fun show(text: String, words: List<Word>, selected: Word?, onWord: (Word) -> Unit) {
         val tappable = words.filter { it.canLookUp }
-        val spans = SpannableString(withFurigana(text, furigana(words), view.paint))
-        tappable.forEach { spans.setSpan(WordTap(it, onWord), it.start, it.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        if (selected != null) mark(spans, selected)
-        view.highlightColor = Color.TRANSPARENT
-        view.movementMethod = LinkMovementMethod.getInstance()
-        view.text = spans
+        val withFurigana = withFurigana(text, furigana(words), view.paint)
+        if (tappable.isEmpty()) {
+            view.text = withFurigana
+        } else {
+            val spans = SpannableString(withFurigana)
+            tappable.forEach { spans.setSpan(WordTap(it, onWord), it.start, it.end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE) }
+            if (selected != null) mark(spans, selected)
+            view.highlightColor = Color.TRANSPARENT
+            view.movementMethod = LinkMovementMethod.getInstance()
+            view.text = spans
+        }
         lookUps.forEach { ViewCompat.removeAccessibilityAction(view, it) }
         lookUps = tappable.map { word ->
             ViewCompat.addAccessibilityAction(view, "Look up ${word.surface}") { _, _ ->
