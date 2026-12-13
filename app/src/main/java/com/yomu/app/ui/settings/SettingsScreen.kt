@@ -26,6 +26,7 @@ import com.yomu.app.service.AutoModeStore
 import com.yomu.app.service.LearningModeStore
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.Translator
+import com.yomu.app.ui.AppLocale
 import com.yomu.app.ui.home.Minus
 import com.yomu.app.ui.theme.*
 
@@ -57,8 +58,11 @@ fun SettingsScreen(
     val translatorRows = remember(viewModel) { viewModel.translatorRows() }
     val summaries = remember(translatorRows) { translatorRows.map { it.summary() } }
     var languageOpen by rememberSaveable { mutableStateOf(false) }
+    var appLanguageOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
-    val resources = LocalContext.current.resources
+    val context = LocalContext.current
+    val resources = context.resources
+    var appLanguage by remember { mutableStateOf(AppLocale.current(context)) }
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
     SettingsPage(stringResource(R.string.settings_title), onBack = onBack) {
         SettingsGroup(stringResource(R.string.settings_group_reading)) {
@@ -89,6 +93,8 @@ fun SettingsScreen(
             }
         }
         SettingsGroup(stringResource(R.string.settings_group_more)) {
+            SettingsEntry(stringResource(R.string.settings_app_language), appLanguageLabel(resources, appLanguage), onClick = { appLanguageOpen = true })
+            GroupDivider()
             SettingsEntry(stringResource(SettingsSection.Advanced.title), stringResource(SettingsSection.Advanced.description), onClick = { onOpen(SettingsSection.Advanced) })
             GroupDivider()
             SettingsEntry(stringResource(R.string.settings_about), stringResource(R.string.settings_about_summary, appVersion()), onClick = { aboutOpen = true })
@@ -111,6 +117,16 @@ fun SettingsScreen(
     }
     state.sourceLanguageOffer?.let {
         SourceLanguageOfferDialog(it, state.sourceLanguage, viewModel::acceptSourceLanguageOffer, viewModel::dismissSourceLanguageOffer, state.onMeteredNetwork)
+    }
+    if (appLanguageOpen) {
+        AppLanguageSheet(
+            selected = appLanguage,
+            onChoose = { chosen ->
+                appLanguage = chosen
+                AppLocale.apply(context, chosen)
+            },
+            onDismiss = { appLanguageOpen = false }
+        )
     }
     if (aboutOpen) AboutSheet { aboutOpen = false }
 }

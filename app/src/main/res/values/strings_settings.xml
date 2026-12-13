@@ -8,6 +8,8 @@
     <string name="settings_group_translation">Translation</string>
     <string name="settings_group_more">More</string>
     <string name="settings_language">Language</string>
+    <string name="settings_app_language">App language</string>
+    <string name="settings_app_language_system">System default</string>
     <string name="settings_text_size">Text size</string>
     <string name="settings_text_smaller">Smaller text</string>
     <string name="settings_text_larger">Larger text</string>

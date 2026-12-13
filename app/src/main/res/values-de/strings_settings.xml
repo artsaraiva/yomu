@@ -6,6 +6,8 @@
     <string name="settings_group_translation">Übersetzung</string>
     <string name="settings_group_more">Mehr</string>
     <string name="settings_language">Sprache</string>
+    <string name="settings_app_language">App-Sprache</string>
+    <string name="settings_app_language_system">Systemstandard</string>
     <string name="settings_text_size">Textgröße</string>
     <string name="settings_text_smaller">Kleinerer Text</string>
     <string name="settings_text_larger">Größerer Text</string>

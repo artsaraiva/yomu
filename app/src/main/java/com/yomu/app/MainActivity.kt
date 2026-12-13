@@ -8,6 +8,7 @@ import com.yomu.core.Constants
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.app.ui.theme.*
+import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -23,6 +24,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.yomu.app.service.OverlayService
+import com.yomu.app.ui.AppLocale
 import com.yomu.app.ui.navigation.AppNavigation
 import com.yomu.app.ui.navigation.GlossarySection
 import com.yomu.app.ui.navigation.TranslatorPageSide
@@ -90,6 +92,10 @@ class MainActivity : ComponentActivity() {
 
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         screenCaptureLauncher.launch(manager.createScreenCaptureIntent())
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
