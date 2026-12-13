@@ -5,6 +5,7 @@ import androidx.room.Room
 import com.yomu.app.db.AppDatabase
 import com.yomu.app.db.HistoryDao
 import com.yomu.app.db.ModelDao
+import com.yomu.app.db.SavedWordDao
 import com.yomu.app.db.TranslationSessionDao
 import com.yomu.core.Constants
 import dagger.Module
@@ -25,7 +26,7 @@ object DatabaseModule {
             context,
             AppDatabase::class.java,
             Constants.DATABASE_NAME
-        ).addMigrations(AppDatabase.MIGRATION_3_4).fallbackToDestructiveMigration().build()
+        ).addMigrations(AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5).fallbackToDestructiveMigration().build()
     }
 
     @Provides
@@ -41,5 +42,10 @@ object DatabaseModule {
     @Provides
     fun provideTranslationSessionDao(database: AppDatabase): TranslationSessionDao {
         return database.translationSessionDao()
+    }
+
+    @Provides
+    fun provideSavedWordDao(database: AppDatabase): SavedWordDao {
+        return database.savedWordDao()
     }
 }

@@ -47,5 +47,16 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("DELETE FROM models WHERE type NOT IN ('DETECTION', 'OCR', 'LLM')")
             }
         }
+
+        /** #716 adds the saved words table; every other table, Recent's pages included, stays as it was. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `saved_words` (`dictionaryForm` TEXT NOT NULL, `reading` TEXT NOT NULL, " +
+                        "`senses` TEXT NOT NULL, `entryId` INTEGER NOT NULL, `sentence` TEXT NOT NULL, `translation` TEXT NOT NULL, " +
+                        "`sourceLanguage` TEXT NOT NULL, `savedAt` INTEGER NOT NULL, PRIMARY KEY(`dictionaryForm`, `reading`))"
+                )
+            }
+        }
     }
 }
