@@ -97,4 +97,4 @@ private fun EditText.inkFocus(colors: YomuColors, cursorWidth: Int) {
 }
 
 /** The same quarter-ink highlight as the app's own fields: ink text on it keeps more than 4.5:1, day and night. */
-private const val SELECTION_ALPHA = 64
+internal const val SELECTION_ALPHA = 64
