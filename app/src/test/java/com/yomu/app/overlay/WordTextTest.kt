@@ -6,6 +6,8 @@ import android.text.Spanned
 import android.text.TextPaint
 import android.text.style.BackgroundColorSpan
 import android.text.style.ClickableSpan
+import android.view.MotionEvent
+import android.view.View
 import android.widget.TextView
 import com.yomu.core.learning.DictionaryEntry
 import com.yomu.core.learning.Sense
@@ -18,8 +20,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WordTextTest {
     private val activity = Robolectric.buildActivity(Activity::class.java).setup()
     private val view = TextView(activity.get())
@@ -39,6 +43,21 @@ class WordTextTest {
         assertEquals(listOf("日本語", "を", "読む"), taps.map { shown.subSequence(shown.getSpanStart(it), shown.getSpanEnd(it)).toString() })
 
         taps.last().onClick(view)
+
+        assertEquals(listOf(WORDS[2]), tapped)
+    }
+
+    @Test
+    fun `a touch just inside a word's first character opens that word, not the one before`() {
+        WordText(view).show(TEXT, WORDS, null) { tapped += it }
+        view.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY), View.MeasureSpec.UNSPECIFIED)
+        view.layout(0, 0, 1000, view.measuredHeight)
+        val x = view.layout.getPrimaryHorizontal(4) + 2f
+        val y = view.layout.getLineBaseline(0).toFloat()
+
+        listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
+            view.dispatchTouchEvent(MotionEvent.obtain(0, 0, action, x, y, 0))
+        }
 
         assertEquals(listOf(WORDS[2]), tapped)
     }
