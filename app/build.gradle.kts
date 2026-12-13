@@ -99,6 +99,9 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
 
+    // LGPL-3.0, used unmodified as a separate library (ADR-0028).
+    implementation("com.github.ankidroid:Anki-Android:api-v1.1.0")
+
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")

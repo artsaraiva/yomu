@@ -7,16 +7,21 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Adds saved words to AnkiDroid as notes (#717). AnkiDroid makes it a runtime permission, asked on Send to Anki. -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
     <!-- From Android 11 an app sees the phone's text-to-speech engine only when it says it looks for one (#712). -->
     <queries>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Saved words checks whether AnkiDroid is there before sending it notes (#717). -->
+        <package android:name="com.ichi2.anki" />
     </queries>
 
     <!-- Cleartext is allowed app-wide because Android can't limit it to local addresses. ServerHttpClient lets
-         plain http reach only nearby addresses, and the model download uses https (ADR-0023, #488). -->
+         plain http reach only nearby addresses, and the model download uses https (ADR-0023, #488).
+         The AnkiDroid API library ships a placeholder app label, which Yomu's replaces. -->
     <application
         android:name=".YomuApplication"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -25,7 +30,8 @@
         android:label="Yomu"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="true"
+        tools:replace="android:label">
         
         <activity
             android:name=".MainActivity"
