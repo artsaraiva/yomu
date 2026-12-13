@@ -2,9 +2,11 @@ package com.yomu.app.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.yomu.app.db.entities.ModelEntity
+import com.yomu.app.db.entities.SavedWordEntity
 import com.yomu.app.db.entities.TranslationCacheEntity
 import com.yomu.app.db.entities.TranslationEntity
 import com.yomu.app.db.entities.TranslationSessionEntity
@@ -17,15 +19,18 @@ import com.yomu.app.db.entities.TranslationSessionEntity
         ModelEntity::class,
         TranslationEntity::class,
         TranslationSessionEntity::class,
-        TranslationCacheEntity::class
+        TranslationCacheEntity::class,
+        SavedWordEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
+@TypeConverters(SensesConverter::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun modelDao(): ModelDao
     abstract fun historyDao(): HistoryDao
     abstract fun translationSessionDao(): TranslationSessionDao
+    abstract fun savedWordDao(): SavedWordDao
 
     companion object {
         /**
