@@ -3,6 +3,7 @@ package com.yomu.app.overlay
 import android.app.Activity
 import android.content.ClipboardManager
 import android.text.Spanned
+import android.text.style.ClickableSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -104,6 +105,21 @@ class BubbleCardEditTest {
 
         click(card, EDIT)
         assertEquals(FIXED, fields(card).single().text.toString())
+    }
+
+    @Test
+    fun `after a fix, word lookups use the fixed text`() {
+        val card = card()
+        click(card, EDIT)
+        fields(card).single().setText(FIXED)
+        click(card, "Save")
+
+        val original = views(card).filterIsInstance<TextView>().first { it.text.toString() == FIXED }
+        val text = original.text as Spanned
+        text.getSpans(0, 1, ClickableSpan::class.java).single().onClick(original)
+
+        assertTrue("No dictionary entry for 本" in texts(card))
+        assertTrue(FIXED in texts(card))
     }
 
     @Test
