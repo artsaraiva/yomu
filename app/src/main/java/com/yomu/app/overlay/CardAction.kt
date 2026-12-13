@@ -55,16 +55,30 @@ internal data class CardBubble(
     val originalText: String = bubble.originalText
 )
 
-/** What a running card action can reach. */
+/** What a running card action can reach. [showOriginal] shows a fixed original text on the card. */
 internal class CardActionScope(
     val context: Context,
-    val card: CardBubble,
+    card: CardBubble,
     val host: BubbleCardHost,
     /** Swaps the card's texts for [content]; [typing] says whether it needs the keyboard. */
     val open: (content: View, typing: Boolean) -> Unit,
     /** Puts the card's texts back. */
-    val back: () -> Unit
-)
+    val back: () -> Unit,
+    private val showOriginal: (String) -> Unit = {}
+) {
+    /** What the card shows now, its original text fixed if the reader has fixed it. */
+    var card: CardBubble = card
+        private set
+
+    /**
+     * Shows [text] as the bubble's original text from now on while the card is open, as when the reader fixes an OCR
+     * misread (#715). Only the card changes: the bubble on the page and its translation stay as they are.
+     */
+    fun fixOriginal(text: String) {
+        card = card.copy(originalText = text)
+        showOriginal(text)
+    }
+}
 
 /** The actions every bubble card draws, in the order it draws them. */
 internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, ReadAloud(), CopyTranslation, EditOriginal, AddName)

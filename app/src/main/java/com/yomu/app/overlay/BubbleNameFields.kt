@@ -39,23 +39,10 @@ internal fun bubbleNameFields(
         setTextColor(colors.ink)
         inkFocus(colors, dp(2))
     }
-    fun button(label: String, action: () -> Unit): Button = Button(context).apply {
-        text = label
-        textSize = 14f
-        typeface = Typeface.DEFAULT_BOLD
-        isAllCaps = false
-        minHeight = dp(48)
-        stateListAnimator = null
-        setPadding(dp(16), 0, dp(16), 0)
-        setOnClickListener { action() }
-    }
     val term = field(original)
     val rendering = field("")
-    val saveButton = button("Save") { if (save(term.text.toString(), rendering.text.toString())) onDone() }.apply {
-        background = context.paperButtonBackground()
-        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink)))
-    }
-    val refreshSave = { saveButton.isEnabled = term.text.isNotBlank() && rendering.text.isNotBlank() }
+    val buttons = fieldButtons(context, onDone) { if (save(term.text.toString(), rendering.text.toString())) onDone() }
+    val refreshSave = { buttons.save.isEnabled = term.text.isNotBlank() && rendering.text.isNotBlank() }
     term.doAfterTextChanged { refreshSave() }
     rendering.doAfterTextChanged { refreshSave() }
     refreshSave()
@@ -66,22 +53,48 @@ internal fun bubbleNameFields(
         addView(term)
         addView(cardLabel(context, "Always translate as").apply { labelFor = rendering.id })
         addView(rendering)
-        addView(cardRow(context).apply {
-            addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
-            addView(button("Cancel", onDone).apply {
-                background = null
-                setTextColor(colors.ink)
-            })
-            addView(saveButton)
-        })
+        addView(buttons.row)
     }
+}
+
+/** The Cancel and Save buttons under a card's fields, in their [row]; [save] is there to be enabled only when it can. */
+internal class FieldButtons(val row: View, val save: Button)
+
+/** Cancel and Save, at the end of a row under a card's fields, running [onCancel] and [onSave]. */
+internal fun fieldButtons(context: Context, onCancel: () -> Unit, onSave: () -> Unit): FieldButtons {
+    val colors = context.paperColors()
+    val density = context.resources.displayMetrics.density
+    fun dp(value: Int): Int = (value * density).toInt()
+    fun button(label: String, action: () -> Unit): Button = Button(context).apply {
+        text = label
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        isAllCaps = false
+        minHeight = dp(48)
+        stateListAnimator = null
+        setPadding(dp(16), 0, dp(16), 0)
+        setOnClickListener { action() }
+    }
+    val save = button("Save", onSave).apply {
+        background = context.paperButtonBackground()
+        setTextColor(ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(colors.inkMuted, colors.ink)))
+    }
+    val row = cardRow(context).apply {
+        addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
+        addView(button("Cancel", onCancel).apply {
+            background = null
+            setTextColor(colors.ink)
+        })
+        addView(save)
+    }
+    return FieldButtons(row, save)
 }
 
 /**
  * Focus, cursor, selection and its handles in ink (#648): the theme's activated colour drew them otherwise, an accent spot
  * on the card. The underline turns from `ink-muted` to ink when the field has focus, so focus stays plain to see.
  */
-private fun EditText.inkFocus(colors: YomuColors, cursorWidth: Int) {
+internal fun EditText.inkFocus(colors: YomuColors, cursorWidth: Int) {
     backgroundTintList = ColorStateList(
         arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf()),
         intArrayOf(colors.ink, colors.inkMuted)

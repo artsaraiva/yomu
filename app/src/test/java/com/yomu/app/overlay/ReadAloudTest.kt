@@ -41,6 +41,16 @@ class ReadAloudTest {
     }
 
     @Test
+    fun `after a fix it reads the fixed text`() {
+        val scope = scope(card(original = "木だ"))
+        scope.fixOriginal("本だ")
+
+        readAloud.run(scope)
+
+        assertEquals(listOf("本だ" to Locale.JAPAN), speech.spoken)
+    }
+
+    @Test
     fun `a tap while it reads stops it`() {
         val scope = scope(card())
         readAloud.run(scope)

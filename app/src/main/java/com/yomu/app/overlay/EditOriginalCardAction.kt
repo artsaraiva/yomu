@@ -11,5 +11,9 @@ internal object EditOriginal : CardAction {
     override val icon = R.drawable.ic_edit
     override fun label(card: CardBubble) = "Edit the ${card.source.promptName} text"
     override fun appliesTo(card: CardBubble) = card.learning
-    override fun run(scope: CardActionScope) = Unit
+    override fun run(scope: CardActionScope) {
+        val card = scope.card
+        val field = originalTextField(scope.context, card.originalText, card.source.promptName, save = scope::fixOriginal, onDone = scope.back)
+        scope.open(field, true)
+    }
 }

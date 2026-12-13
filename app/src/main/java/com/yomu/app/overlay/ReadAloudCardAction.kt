@@ -29,7 +29,7 @@ internal class ReadAloud(private val newSpeech: (Context) -> Speech = ::AndroidS
         val locale = card.source.speechLocale
         speech.check(locale) { status ->
             when (status) {
-                VoiceStatus.READY -> speech.speak(card.bubble.originalText, locale)
+                VoiceStatus.READY -> speech.speak(card.originalText, locale)
                 VoiceStatus.MISSING_DATA -> installVoice(scope)
                 VoiceStatus.NOT_SUPPORTED -> noVoice(scope)
             }

@@ -87,9 +87,9 @@ internal fun bubbleCard(
             layoutParams = dock(docksTop)
             if (typing) content.requestFocus()
         }
-        val card = CardBubble(bubble, sourceLanguage, language)
-        val scope = CardActionScope(context, card, host, ::show) { show(texts, typing = false) }
+        val card = CardBubble(bubble, sourceLanguage, language, learning?.appliesTo(sourceLanguage) == true)
         lateinit var original: OriginalText
+        val scope = CardActionScope(context, card, host, ::show, { show(texts, typing = false) }) { original.show(it) }
         original = OriginalText(TextView(context), sourceLanguage, learning) { word ->
             scope.open(wordPanel(scope, original, word, wordActions), false)
         }

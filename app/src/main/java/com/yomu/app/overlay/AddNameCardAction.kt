@@ -9,7 +9,7 @@ internal object AddName : CardAction {
     override fun label(card: CardBubble) = "Add a name from this bubble"
     override fun run(scope: CardActionScope) {
         val card = scope.card
-        val fields = bubbleNameFields(scope.context, card.bubble.originalText, card.source.promptName, scope.host.saveName, scope.back)
+        val fields = bubbleNameFields(scope.context, card.originalText, card.source.promptName, scope.host.saveName, scope.back)
         scope.open(fields, true)
     }
 }

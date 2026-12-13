@@ -13,7 +13,7 @@ internal object CopyOriginal : CardAction {
     override val icon = R.drawable.ic_copy
     override fun label(card: CardBubble) = "Copy ${card.source.promptName}"
     override fun run(scope: CardActionScope) =
-        copyToClipboard(scope.context, scope.card.source.promptName, scope.card.bubble.originalText)
+        copyToClipboard(scope.context, scope.card.source.promptName, scope.card.originalText)
 }
 
 /** Copies the bubble's translation. */
