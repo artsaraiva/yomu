@@ -50,6 +50,15 @@ android {
 
     testOptions { unitTests.isIncludeAndroidResources = true }
 
+    // The AnkiDroid API library ships AnkiDroid's own lint rules, which are written for AnkiDroid's code, not Yomu's.
+    lint {
+        disable += setOf(
+            "DirectSystemCurrentTimeMillisUsage", "DirectSystemTimeInstantiation", "DirectCalendarInstanceUsage",
+            "DirectDateInstantiation", "DirectGregorianInstantiation", "InconsistentAnnotationUsage",
+            "DuplicateCrowdInStrings", "DuplicateTextInPreferencesXml"
+        )
+    }
+
     buildFeatures { compose = true }
 
     packaging {

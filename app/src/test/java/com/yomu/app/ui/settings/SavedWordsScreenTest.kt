@@ -162,7 +162,8 @@ class SavedWordsScreenTest {
             override suspend fun save(word: SavedWordEntity) = Unit
             override suspend fun delete(word: SavedWordEntity) = Unit
         }
-        compose.setContent { YomuTheme(DayPaper) { SavedWordsScreen(SavedWordsViewModel(dao, AnkiSender(NoAnkiDroid)), onBack = {}) } }
+        val viewModel = SavedWordsViewModel(dao, AnkiSender(NoAnkiDroid))
+        compose.setContent { YomuTheme(DayPaper) { SavedWordsScreen(viewModel, onBack = {}) } }
 
         compose.onNodeWithText("Export").performClick()
         compose.onNodeWithText("Send to Anki").performClick()
