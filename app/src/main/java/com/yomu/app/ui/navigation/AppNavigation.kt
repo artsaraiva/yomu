@@ -33,6 +33,7 @@ import com.yomu.app.ui.settings.AdvancedSettings
 import com.yomu.app.ui.settings.SettingsScreen
 import com.yomu.app.ui.settings.LanguageOfferDialog
 import com.yomu.app.ui.settings.NameGlossarySettings
+import com.yomu.app.ui.settings.SavedWordsScreen
 import com.yomu.app.ui.settings.SettingsSection
 import com.yomu.app.ui.settings.SettingsViewModel
 import com.yomu.app.ui.settings.SourceLanguageOfferDialog
@@ -172,6 +173,7 @@ fun AppNavigation(
                         when (section) {
                             SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), sides, openOn = null, openDestination, onBack)
                             SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack)
+                            SettingsSection.SavedWords -> SavedWordsScreen(hiltViewModel(), onBack)
                             SettingsSection.Advanced -> AdvancedSettings(settings, onBack)
                         }
                     }

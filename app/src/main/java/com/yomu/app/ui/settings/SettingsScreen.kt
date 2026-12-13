@@ -28,12 +28,13 @@ import com.yomu.app.ui.theme.*
 enum class SettingsSection(val route: String, val title: String, val description: String) {
     Translator("settings/translator", "Translator", "A model on this phone, or your own server."),
     NameGlossary("settings/name-glossary", "Names", "Names Yomu always translates the same way."),
+    SavedWords("settings/saved-words", "Saved words", "Words you saved from a bubble, with the sentence."),
     Advanced("settings/advanced", "Advanced", "Bubble finding, text reading, speed and memory.")
 }
 
 /**
- * The Settings root (#550): the everyday reading choices set in place, then learning mode (#713), then Translator and
- * Names, then Advanced and About. Rows registered translators add (#534) sit under Translation, their summaries read on opening.
+ * The Settings root (#550): the everyday reading choices set in place, then learning mode (#713) and Saved words (#716),
+ * then Translator and Names, then Advanced and About. Rows registered translators add (#534) sit under Translation, their summaries read on opening.
  */
 @Composable
 fun SettingsScreen(
@@ -70,6 +71,8 @@ fun SettingsScreen(
         }
         SettingsGroup("Learning") {
             SwitchRow("Learning mode", LearningModeStore.DESCRIPTION, learningOn, learningMode::setEnabled)
+            GroupDivider()
+            SettingsEntry(SettingsSection.SavedWords.title, SettingsSection.SavedWords.description, onClick = { onOpen(SettingsSection.SavedWords) })
         }
         SettingsGroup("Translation") {
             SettingsEntry(SettingsSection.Translator.title, state.translatorSummary(), onClick = { onOpen(SettingsSection.Translator) })

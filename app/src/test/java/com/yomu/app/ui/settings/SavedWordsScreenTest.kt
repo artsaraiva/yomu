@@ -7,11 +7,14 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.yomu.app.db.SavedWordDao
 import com.yomu.app.db.entities.SavedWordEntity
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.YomuTheme
 import com.yomu.core.learning.DictionaryTag
 import com.yomu.core.learning.Sense
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -73,6 +76,19 @@ class SavedWordsScreenTest {
 
         assertEquals(emptyList<SavedWordEntity>(), deleted)
         compose.onNodeWithText("Delete 読む?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the screen lists what the saved words store holds`() {
+        val dao = object : SavedWordDao {
+            override fun savedWords(): Flow<List<SavedWordEntity>> = flowOf(listOf(BOOK))
+            override suspend fun save(word: SavedWordEntity) = Unit
+            override suspend fun delete(word: SavedWordEntity) = Unit
+        }
+
+        compose.setContent { YomuTheme(DayPaper) { SavedWordsScreen(SavedWordsViewModel(dao), onBack = {}) } }
+
+        compose.onNodeWithText("本がある。").assertIsDisplayed()
     }
 
     private fun show(words: List<SavedWordEntity>?) {
