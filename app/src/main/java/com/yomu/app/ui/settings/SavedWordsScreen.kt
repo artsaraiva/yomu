@@ -17,11 +17,13 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.SavedWordEntity
 import com.yomu.app.export.AnkiDroidContentApi
 import com.yomu.app.export.AnkiSend
+import com.yomu.app.export.yomitanShareIntent
 import com.yomu.app.ui.theme.*
 import kotlinx.coroutines.launch
+import java.time.ZonedDateTime
 
 /**
- * The Saved words screen (#716), reached from Settings › Learning, with its exports (#717). Send to Anki asks for
+ * The Saved words screen (#716), reached from Settings › Learning, with its exports (#717, #718). Send to Anki asks for
  * AnkiDroid's permission when it must, and a send that fails offers the Anki file instead.
  */
 @Composable
@@ -33,9 +35,13 @@ fun SavedWordsScreen(viewModel: SavedWordsViewModel, onBack: () -> Unit) {
     val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), viewModel::ankiPermissionAnswered)
     LaunchedEffect(ankiSend) { if (ankiSend == AnkiSend.NeedsPermission) askPermission.launch(AnkiDroidContentApi.PERMISSION) }
     val shareAnkiFile: () -> Unit = { scope.launch { context.startActivity(context.ankiFileShareIntent(viewModel.ankiFile())) } }
+    val shareYomitan: () -> Unit = {
+        scope.launch { context.startActivity(context.yomitanShareIntent(words.orEmpty(), ZonedDateTime.now())) }
+    }
     val exports = listOf(
         SavedWordsExport("Send to Anki", "Adds them to the Yomu deck in AnkiDroid", viewModel::sendToAnki),
-        SavedWordsExport("Anki file (.txt)", "For Anki on a computer, or AnkiDroid's import", shareAnkiFile)
+        SavedWordsExport("Anki file (.txt)", "For Anki on a computer, or AnkiDroid's import", shareAnkiFile),
+        SavedWordsExport("Export for Yomitan", "A dictionary zip to import into Yomitan", shareYomitan)
     )
     SavedWordsContent(words, viewModel::delete, onBack, exports)
     ankiSend?.takeIf { it != AnkiSend.NeedsPermission }?.let { AnkiSendDialog(it, shareAnkiFile, viewModel::dismissAnkiSend) }
