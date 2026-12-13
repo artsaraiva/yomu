@@ -54,6 +54,15 @@ class AboutSheetTest {
         assertEquals(listOf(KUROMOJI_PROJECT, IPADIC_NOTICE), opened)
     }
 
+    @Test
+    fun `About credits the AnkiDroid API library and links it`() {
+        show()
+
+        compose.onNodeWithText("AnkiDroid API").performScrollTo().performClick()
+
+        assertEquals(listOf(ANKIDROID_API), opened)
+    }
+
     private fun show() {
         val uri = object : UriHandler {
             override fun openUri(uri: String) { opened += uri }

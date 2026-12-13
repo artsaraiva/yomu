@@ -31,9 +31,10 @@ private const val REPOSITORY = "https://github.com/artsaraiva/yomu"
 internal const val EDRDG_LICENCE = "https://www.edrdg.org/edrdg/licence.html"
 internal const val JMDICT_PROJECT = "https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project"
 internal const val KUROMOJI_PROJECT = "https://github.com/atilika/kuromoji"
+internal const val ANKIDROID_API = "https://github.com/ankidroid/Anki-Android/tree/main/api"
 internal const val IPADIC_NOTICE = "https://github.com/atilika/kuromoji/blob/e18ff911fd/kuromoji-ipadic/NOTICE.md"
 
-/** About: the version, the source and licence, reporting a problem, and the dictionary's acknowledgements. */
+/** About: the version, the source and licence, reporting a problem, the dictionary's acknowledgements and the AnkiDroid API credit. */
 @Composable
 internal fun AboutSheet(onDismiss: () -> Unit) {
     var dictionaryOpen by rememberSaveable { mutableStateOf(false) }
@@ -51,6 +52,7 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
         PaperLinkRow("Source code and licence", "Free software under the GNU AGPL-3.0") { uri.openUri(REPOSITORY) }
         PaperLinkRow("Report a problem", "Opens a new issue on GitHub") { uri.openUri("$REPOSITORY/issues/new") }
         PaperEntryRow("Dictionary", "JMdict, Kuromoji and IPADIC") { dictionaryOpen = true }
+        PaperLinkRow("AnkiDroid API", "Sends saved words to AnkiDroid, under the GNU LGPL-3.0") { uri.openUri(ANKIDROID_API) }
     }
 }
 
