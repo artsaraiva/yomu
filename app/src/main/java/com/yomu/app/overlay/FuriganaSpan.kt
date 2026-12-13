@@ -1,12 +1,14 @@
 package com.yomu.app.overlay
 
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.text.Spannable
 import android.text.SpannableString
 import android.text.TextPaint
 import android.text.style.LineHeightSpan
 import android.text.style.ReplacementSpan
+import androidx.annotation.ColorInt
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -17,6 +19,12 @@ import kotlin.math.min
  * which suits a run of kanji; the text around it wraps as before.
  */
 internal class FuriganaSpan(val reading: String) : ReplacementSpan() {
+    /**
+     * The colour drawn behind the span when its word is selected (#714), transparent when it isn't. A background span
+     * can't do this: `android.text` draws no character style over a replacement span.
+     */
+    @ColorInt
+    var mark: Int = Color.TRANSPARENT
 
     override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
         if (fm != null) {
@@ -30,6 +38,7 @@ internal class FuriganaSpan(val reading: String) : ReplacementSpan() {
 
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
         val width = getSize(paint, text, start, end, null)
+        if (mark != Color.TRANSPARENT) canvas.drawRect(x, top.toFloat(), x + width, bottom.toFloat(), Paint().apply { color = mark })
         canvas.drawText(text, start, end, x + (width - paint.measureText(text, start, end)) / 2, y.toFloat(), paint)
         val small = readingPaint(paint)
         canvas.drawText(reading, x + (width - small.measureText(reading)) / 2, y + paint.ascent() - small.descent(), small)

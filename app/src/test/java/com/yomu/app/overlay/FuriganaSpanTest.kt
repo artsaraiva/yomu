@@ -1,6 +1,9 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.text.Spanned
 import android.text.TextPaint
@@ -52,6 +55,18 @@ class FuriganaSpanTest {
         assertEquals(listOf("ひ", "だ", "あ"), spans.map { it.reading })
         assertEquals(listOf(0, 2, 5), spans.map(text::getSpanStart))
         assertEquals(1, text.getSpans(0, text.length, LineHeightSpan::class.java).size)
+    }
+
+    @Test
+    fun `a marked span draws its mark behind the kanji and reading, and an unmarked one draws none`() {
+        fun corner(span: FuriganaSpan): Int {
+            val bitmap = Bitmap.createBitmap(200, 120, Bitmap.Config.ARGB_8888)
+            span.draw(Canvas(bitmap), "引", 0, 1, 0f, 0, 100, 120, paint)
+            return bitmap.getPixel(1, 1)
+        }
+
+        assertEquals(Color.RED, corner(FuriganaSpan("ひ").apply { mark = Color.RED }))
+        assertEquals(Color.TRANSPARENT, corner(FuriganaSpan("ひ")))
     }
 
     @Test
