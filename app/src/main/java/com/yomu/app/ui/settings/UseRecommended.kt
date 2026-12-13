@@ -1,5 +1,6 @@
 package com.yomu.app.ui.settings
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
@@ -16,7 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.service.Recommendation
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.DialogAction
@@ -24,16 +28,19 @@ import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.core.toFileSizeString
 
-private const val USE_RECOMMENDED = "Use recommended for this phone"
-
 /** What confirming "Use recommended for this phone" does, listing only the parts that change (#591). */
-internal fun recommendedSummary(recommendation: Recommendation): String {
-    val switch = recommendation.switchTo?.let { model ->
-        val bytes = recommendation.downloadBytes
-        "switches to ${model.name}" + if (bytes > 0) " (${bytes.toFileSizeString()} download)" else ""
+internal fun recommendedSummary(resources: Resources, recommendation: Recommendation): String {
+    val model = recommendation.switchTo?.name
+    val download = recommendation.downloadBytes.takeIf { it > 0 }?.toFileSizeString()
+    val reset = recommendation.resetsLimits
+    return when {
+        model == null && reset -> resources.getString(R.string.translator_recommended_reset)
+        model == null -> "."
+        download != null && reset -> resources.getString(R.string.translator_recommended_switch_download_reset, model, download)
+        download != null -> resources.getString(R.string.translator_recommended_switch_download, model, download)
+        reset -> resources.getString(R.string.translator_recommended_switch_reset, model)
+        else -> resources.getString(R.string.translator_recommended_switch, model)
     }
-    val reset = "resets Performance to defaults".takeIf { recommendation.resetsLimits }
-    return listOfNotNull(switch, reset).joinToString(" and ").replaceFirstChar(Char::uppercase) + "."
 }
 
 /**
@@ -46,24 +53,24 @@ internal fun UseRecommended(recommendation: Recommendation, onUse: () -> Unit, m
     if (recommendation.inUse) {
         Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(20.dp), tint = Color(LocalYomuColors.current.success))
-            Text("You're using the recommended setup", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.translator_using_recommended), style = MaterialTheme.typography.bodyMedium)
         }
         return
     }
-    PaperButton(USE_RECOMMENDED, { confirming = true }, modifier)
+    PaperButton(stringResource(R.string.translator_use_recommended), { confirming = true }, modifier)
     if (confirming) {
         PaperDialog(
-            title = "$USE_RECOMMENDED?",
+            title = stringResource(R.string.translator_use_recommended_title),
             onDismissRequest = { confirming = false },
-            confirm = DialogAction("Use recommended") {
+            confirm = DialogAction(stringResource(R.string.translator_use_recommended_confirm)) {
                 confirming = false
                 onUse()
             },
-            dismiss = listOf(DialogAction("Cancel") { confirming = false })
-        ) { Text(recommendedSummary(recommendation)) }
+            dismiss = listOf(DialogAction(stringResource(R.string.translator_cancel)) { confirming = false })
+        ) { Text(recommendedSummary(LocalContext.current.resources, recommendation)) }
     }
 }
 
 /** Marks the recommended model wherever the picker lists it (#591), as a tag like its others, so the accent stays the screen's one action (#631). */
 @Composable
-internal fun RecommendedBadge() = ModelTag("Recommended for this phone")
+internal fun RecommendedBadge() = ModelTag(stringResource(R.string.translator_recommended_badge))

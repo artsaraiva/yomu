@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import com.yomu.app.R
 import com.yomu.app.service.PageRecallStore
 import com.yomu.app.ui.theme.YomuColors
 
@@ -24,13 +25,13 @@ class OverlayRecallSwitch(private val context: Context, private val onFlipped: (
         gravity = Gravity.CENTER_VERTICAL
         setPadding(0, dp(16), 0, 0)
         addView(TextView(context).apply {
-            text = "Reuse translated pages"
+            setText(R.string.overlay_panel_reuse_pages)
             textSize = 16f
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             label = this
         })
         addView(Switch(context).apply {
-            styleAsPanelSwitch("Reuse translated pages")
+            styleAsPanelSwitch(context.getString(R.string.overlay_panel_reuse_pages))
             isChecked = enabled
             setOnCheckedChangeListener { _, checked -> flipped(checked) }
             switch = this

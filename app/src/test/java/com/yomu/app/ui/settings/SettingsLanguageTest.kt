@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -29,9 +31,13 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.mockito.Mockito
 
+@RunWith(RobolectricTestRunner::class)
 class SettingsLanguageTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val eightGb = 8L * 1024 * 1024 * 1024
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
@@ -71,9 +77,9 @@ class SettingsLanguageTest {
         val korean = SettingsUiState(sourceLanguage = SourceLanguage.KOREAN)
         val both = SettingsUiState(sourceLanguage = SourceLanguage.KOREAN, targetLanguage = TargetLanguage.FRENCH)
 
-        assertEquals("Can't read Korean", korean.languageBlock(catDeliverable))
-        assertNull(korean.languageBlock(qwenDeliverable))
-        assertEquals("Can't read Korean · Can't write French", both.languageBlock(catDeliverable))
+        assertEquals("Can't read Korean", korean.languageBlock(resources, catDeliverable))
+        assertNull(korean.languageBlock(resources, qwenDeliverable))
+        assertEquals("Can't read Korean · Can't write French", both.languageBlock(resources, catDeliverable))
     }
 
     @Test
@@ -85,10 +91,10 @@ class SettingsLanguageTest {
         val onServer = japaneseOnly.copy(serverModel = "gemma3:4b")
         val onCloud = japaneseOnly.copy(phoneTranslates = false)
 
-        assertEquals("No model for Korean fits this phone", japaneseOnly.sourceLanguageUnavailable(SourceLanguage.KOREAN))
-        assertNull(japaneseOnly.sourceLanguageUnavailable(SourceLanguage.JAPANESE))
-        assertNull(onServer.sourceLanguageUnavailable(SourceLanguage.KOREAN))
-        assertNull(onCloud.sourceLanguageUnavailable(SourceLanguage.KOREAN))
+        assertEquals("No model for Korean fits this phone", japaneseOnly.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN))
+        assertNull(japaneseOnly.sourceLanguageUnavailable(resources, SourceLanguage.JAPANESE))
+        assertNull(onServer.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN))
+        assertNull(onCloud.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN))
     }
 
     @Test

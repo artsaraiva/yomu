@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.content.Context
+import android.content.res.Resources
 import android.view.View
 import androidx.annotation.DrawableRes
 import com.yomu.core.SourceLanguage
@@ -18,8 +19,8 @@ internal interface CardAction {
     @get:DrawableRes
     val icon: Int
 
-    /** What the button says, or what a screen reader says for an icon button. */
-    fun label(card: CardBubble): String
+    /** What the button says, or what a screen reader says for an icon button, in [resources]' language. */
+    fun label(resources: Resources, card: CardBubble): String
 
     /** Whether the card offers it for [card]. */
     fun appliesTo(card: CardBubble): Boolean = true

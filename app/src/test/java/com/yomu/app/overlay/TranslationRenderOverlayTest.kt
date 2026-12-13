@@ -1,5 +1,6 @@
 package com.yomu.app.overlay
 
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -339,7 +340,7 @@ class TranslationRenderOverlayTest {
     @Test
     fun `a card draws the actions the overlay was given, built-in or bound`() {
         val bound = object : CardAction by AddName {
-            override fun label(card: CardBubble) = "Bound action"
+            override fun label(resources: Resources, card: CardBubble) = "Bound action"
         }
         val page = finishedPage(mock(WindowManager::class.java), actions = cardActions(setOf(bound)))
 

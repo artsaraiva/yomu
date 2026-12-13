@@ -2,6 +2,7 @@ package com.yomu.app.overlay
 
 import android.view.View
 import android.widget.LinearLayout
+import com.yomu.app.R
 
 /**
  * The reading panel's exits (#625): Open Yomu at one end and Stop reading at the other. Stopping ends the session, so Stop
@@ -14,7 +15,8 @@ internal class PanelExits(private val views: PanelViews, private val onOpenApp: 
     fun createView(): LinearLayout = views.column().apply {
         val exits = views.row(topMargin = 8)
         val question = views.row(topMargin = 8)
-        val asking = views.label(QUESTION).apply {
+        val stopQuestion = context.getString(R.string.overlay_panel_stop_question)
+        val asking = views.label(stopQuestion).apply {
             layoutParams = views.weighted()
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
@@ -22,21 +24,17 @@ internal class PanelExits(private val views: PanelViews, private val onOpenApp: 
             exits.visibility = if (asked) View.GONE else View.VISIBLE
             question.visibility = if (asked) View.VISIBLE else View.GONE
             // Set again as it appears, so a screen reader hears the question in place of the button it was on.
-            if (asked) asking.text = QUESTION
+            if (asked) asking.text = stopQuestion
         }
-        exits.addView(views.textButton("Open Yomu", onOpenApp))
+        exits.addView(views.textButton(context.getString(R.string.overlay_panel_open_app), onOpenApp))
         // No height: a bare view asked to wrap its content takes all the height the pinned part offers it.
         exits.addView(View(context).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 1f) })
-        exits.addView(views.textButton("Stop reading") { ask(true) })
+        exits.addView(views.textButton(context.getString(R.string.overlay_panel_stop_reading)) { ask(true) })
         question.addView(asking)
-        question.addView(views.shapedButton("Stop", onStop))
-        question.addView(views.textButton("Keep reading") { ask(false) })
+        question.addView(views.shapedButton(context.getString(R.string.overlay_panel_stop), onStop))
+        question.addView(views.textButton(context.getString(R.string.overlay_panel_keep_reading)) { ask(false) })
         addView(exits)
         addView(question)
         ask(false)
-    }
-
-    private companion object {
-        const val QUESTION = "Stop reading?"
     }
 }

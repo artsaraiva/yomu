@@ -1,5 +1,7 @@
 package com.yomu.app.translation
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.core.ERROR_SERVER_UNREACHABLE
 import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
@@ -24,13 +26,14 @@ import org.robolectric.annotation.ConscryptMode
 @Config(sdk = [28])
 @ConscryptMode(ConscryptMode.Mode.OFF)
 class NetworkPageFailureTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     @Test
     fun `a page the server fails keeps its cause and is not translated on the phone instead`() = runTest {
         val prefs = MapSharedPreferences()
         val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val store = ServerSettingsStore(prefs, MapSharedPreferences()) { key }
-        val network = Translator.network(store, prefs, OkHttpClient())
+        val network = Translator.network(store, prefs, OkHttpClient(), resources)
         val stopped = MockWebServer().apply { start() }
         val address = stopped.url("/").toString()
         stopped.shutdown()

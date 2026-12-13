@@ -1,6 +1,9 @@
 package com.yomu.app.translation
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.google.gson.JsonParser
+import com.yomu.app.di.NetworkTranslatorModule
 import com.yomu.core.ERROR_MODEL_MISSING
 import com.yomu.core.ERROR_SERVER_FAILED
 import com.yomu.core.ERROR_SERVER_HTTPS_REQUIRED
@@ -12,7 +15,6 @@ import com.yomu.core.GenerationBound
 import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
 import com.yomu.core.TranslationOutcome
-import com.yomu.app.di.NetworkTranslatorModule
 import com.yomu.ml.LlamaTranslationBridge
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -26,14 +28,18 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.Mockito
+import org.robolectric.RobolectricTestRunner
 
 /** The network translator as registered: "Your server", built from the stored settings (#489, ADR-0023). */
+@RunWith(RobolectricTestRunner::class)
 class NetworkTranslatorTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val prefs = MapSharedPreferences()
     private val softwareKey: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private val store = ServerSettingsStore(prefs, MapSharedPreferences()) { softwareKey }
-    private val translator = Translator.network(store, prefs, OkHttpClient())
+    private val translator = Translator.network(store, prefs, OkHttpClient(), resources)
 
     @Test
     fun `it is shown as Your server and can run only while the server is set up`() {

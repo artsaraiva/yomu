@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -12,9 +14,13 @@ import com.yomu.app.translation.Translator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** How the Translator page lists the phone's models and names what takes the pages (#548). */
+@RunWith(RobolectricTestRunner::class)
 class TranslatorModelsTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val gb = 1024L * 1024 * 1024
     private val catalog = listOf("a", "b", "c", "d", "e", "f").map { SlotDeliverable(it, "Model $it", gb, "MIT", multilingual = true) }
 
@@ -68,19 +74,19 @@ class TranslatorModelsTest {
         val six = SlotDeliverable("q", "Qwen", gb, "Apache-2.0", multilingual = true)
         val english = SlotDeliverable("c", "CAT", gb, "MIT", speedOverride = DeliverableSpeed.SLOW, multilingual = false)
 
-        assertEquals(listOf("Fast", "6 languages"), modelTags(six))
-        assertEquals(listOf("Slow", "English only"), modelTags(english))
+        assertEquals(listOf("Fast", "6 languages"), modelTags(resources, six))
+        assertEquals(listOf("Slow", "English only"), modelTags(resources, english))
     }
 
     @Test
     fun `a downloaded model's line says whether it is in use, then its size`() {
         val model = catalog.first()
 
-        assertEquals("In use · 1.0 GB", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.COMFORTABLE))
-        assertEquals("Downloaded · 1.0 GB", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals("In use · 1.0 GB", downloadedLine(resources, model, inUse = true, languageBlock = null, FitGrade.COMFORTABLE))
+        assertEquals("Downloaded · 1.0 GB", downloadedLine(resources, model, inUse = false, languageBlock = null, FitGrade.COMFORTABLE))
         assertEquals(
             "Downloaded · 1.0 GB · Can't write Spanish",
-            downloadedLine(model, inUse = false, languageBlock = "Can't write Spanish", FitGrade.COMFORTABLE)
+            downloadedLine(resources, model, inUse = false, languageBlock = "Can't write Spanish", FitGrade.COMFORTABLE)
         )
     }
 
@@ -88,25 +94,25 @@ class TranslatorModelsTest {
     fun `a downloaded model that doesn't fit comfortably says so`() {
         val model = catalog.first()
 
-        assertEquals("In use · 1.0 GB · Tight fit: may close Yomu", downloadedLine(model, inUse = true, languageBlock = null, FitGrade.TIGHT))
-        assertEquals("Downloaded · 1.0 GB · Needs more memory", downloadedLine(model, inUse = false, languageBlock = null, FitGrade.WONT_FIT))
+        assertEquals("In use · 1.0 GB · Tight fit: may close Yomu", downloadedLine(resources, model, inUse = true, languageBlock = null, FitGrade.TIGHT))
+        assertEquals("Downloaded · 1.0 GB · Needs more memory", downloadedLine(resources, model, inUse = false, languageBlock = null, FitGrade.WONT_FIT))
     }
 
     @Test
     fun `a model to download says nothing until something is happening to it`() {
         val fits = FitGrade.COMFORTABLE
-        assertNull(downloadNote(ModelStatus.AVAILABLE, progress = null, pending = false, languageBlock = null, fits))
-        assertEquals("Downloading 42% · Takes over when downloaded", downloadNote(ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, fits))
-        assertEquals("Couldn't download", downloadNote(ModelStatus.ERROR, null, pending = false, languageBlock = null, fits))
-        assertEquals("Can't write Spanish", downloadNote(ModelStatus.AVAILABLE, null, pending = false, languageBlock = "Can't write Spanish", fits))
+        assertNull(downloadNote(resources, ModelStatus.AVAILABLE, progress = null, pending = false, languageBlock = null, fits))
+        assertEquals("Downloading 42% · Takes over when downloaded", downloadNote(resources, ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, fits))
+        assertEquals("Couldn't download", downloadNote(resources, ModelStatus.ERROR, null, pending = false, languageBlock = null, fits))
+        assertEquals("Can't write Spanish", downloadNote(resources, ModelStatus.AVAILABLE, null, pending = false, languageBlock = "Can't write Spanish", fits))
     }
 
     @Test
     fun `a Tight model to download warns that it may close Yomu`() {
-        assertEquals("Tight fit: may close Yomu", downloadNote(ModelStatus.AVAILABLE, null, pending = false, languageBlock = null, FitGrade.TIGHT))
+        assertEquals("Tight fit: may close Yomu", downloadNote(resources, ModelStatus.AVAILABLE, null, pending = false, languageBlock = null, FitGrade.TIGHT))
         assertEquals(
             "Downloading 42% · Takes over when downloaded · Tight fit: may close Yomu",
-            downloadNote(ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, FitGrade.TIGHT)
+            downloadNote(resources, ModelStatus.DOWNLOADING, 42, pending = true, languageBlock = null, FitGrade.TIGHT)
         )
     }
 
@@ -114,18 +120,18 @@ class TranslatorModelsTest {
     fun `a model's detail holds what left its card`() {
         val plain = SlotDeliverable("q", "Qwen", gb, "Apache-2.0", multilingual = true)
 
-        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0"), modelFacts(plain, FitGrade.COMFORTABLE))
-        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0", "Tight fit: may close Yomu"), modelFacts(plain, FitGrade.TIGHT))
+        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0"), modelFacts(resources, plain, FitGrade.COMFORTABLE))
+        assertEquals(listOf("1.0 GB", "Licence: Apache-2.0", "Tight fit: may close Yomu"), modelFacts(resources, plain, FitGrade.TIGHT))
         assertEquals(
             listOf("1.0 GB", "Licence: Apache-2.0", "Experimental", "Needs more memory than this phone has"),
-            modelFacts(plain.copy(experimental = true), FitGrade.WONT_FIT)
+            modelFacts(resources, plain.copy(experimental = true), FitGrade.WONT_FIT)
         )
     }
 
     @Test
     fun `the folded row says how many models it holds`() {
-        assertEquals("3 models need more memory than this phone has", tooBigLabel(3))
-        assertEquals("1 model needs more memory than this phone has", tooBigLabel(1))
+        assertEquals("3 models need more memory than this phone has", tooBigLabel(resources, 3))
+        assertEquals("1 model needs more memory than this phone has", tooBigLabel(resources, 1))
     }
 
     @Test
@@ -153,7 +159,7 @@ class TranslatorModelsTest {
     fun `registered sides sit between the phone and the server, and none leaves the two`() {
         assertEquals(listOf(phone, "third", "fourth", server), pageSides(listOf("third", "fourth")))
         assertEquals(listOf(phone, server), pageSides(emptyList()))
-        assertEquals(listOf("On this phone", "Third", "Your server"), pageSides(listOf("third")).map { sideLabel(it, registered) })
+        assertEquals(listOf("On this phone", "Third", "Your server"), pageSides(listOf("third")).map { sideLabel(resources, it, registered) })
     }
 
     @Test
@@ -168,36 +174,36 @@ class TranslatorModelsTest {
 
     @Test
     fun `a side that doesn't have the pages yet says who does and what hands them over`() {
-        assertNull(sideNote(phone, activeTranslator = phone, serverReady = false))
-        assertNull(sideNote(server, activeTranslator = server, serverReady = true))
+        assertNull(sideNote(resources, phone, activeTranslator = phone, serverReady = false))
+        assertNull(sideNote(resources, server, activeTranslator = server, serverReady = true))
         assertEquals(
             "Your server translates the pages until you pick a model here.",
-            sideNote(phone, activeTranslator = server, serverReady = true)
+            sideNote(resources, phone, activeTranslator = server, serverReady = true)
         )
         assertEquals(
             "Another translator has the pages until you pick a model here.",
-            sideNote(phone, activeTranslator = "fourth", serverReady = false)
+            sideNote(resources, phone, activeTranslator = "fourth", serverReady = false)
         )
         assertEquals(
             "Pages translate on this phone until your server is connected and a model is picked.",
-            sideNote(server, activeTranslator = phone, serverReady = false)
+            sideNote(resources, server, activeTranslator = phone, serverReady = false)
         )
         assertEquals(
             "Your server is ready, and pages still translate on this phone.",
-            sideNote(server, activeTranslator = phone, serverReady = true)
+            sideNote(resources, server, activeTranslator = phone, serverReady = true)
         )
     }
 
     @Test
     fun `a registered translator is named wherever it has the pages`() {
-        assertNull(sideNote("third", activeTranslator = "third", serverReady = false, registered))
-        assertEquals("Third translates the pages until you pick a model here.", sideNote(phone, "third", serverReady = false, registered))
+        assertNull(sideNote(resources, "third", activeTranslator = "third", serverReady = false, registered))
+        assertEquals("Third translates the pages until you pick a model here.", sideNote(resources, phone, "third", serverReady = false, registered))
         assertEquals(
             "Third translates the pages until your server is connected and a model is picked.",
-            sideNote(server, "third", serverReady = false, registered)
+            sideNote(resources, server, "third", serverReady = false, registered)
         )
-        assertEquals("Your server is ready, and Third still translates the pages.", sideNote(server, "third", serverReady = true, registered))
-        assertEquals("This phone translates the pages until Third can take them.", sideNote("third", phone, serverReady = false, registered))
-        assertEquals("Your server translates the pages until Third can take them.", sideNote("third", server, serverReady = true, registered))
+        assertEquals("Your server is ready, and Third still translates the pages.", sideNote(resources, server, "third", serverReady = true, registered))
+        assertEquals("This phone translates the pages until Third can take them.", sideNote(resources, "third", phone, serverReady = false, registered))
+        assertEquals("Your server translates the pages until Third can take them.", sideNote(resources, "third", server, serverReady = true, registered))
     }
 }

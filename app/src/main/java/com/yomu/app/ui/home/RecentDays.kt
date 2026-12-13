@@ -1,6 +1,8 @@
 package com.yomu.app.ui.home
 
+import android.content.res.Resources
 import android.icu.text.DateTimePatternGenerator
+import com.yomu.app.R
 import com.yomu.app.db.entities.TranslationEntity
 import java.time.Instant
 import java.time.LocalDate
@@ -20,9 +22,9 @@ fun recentDays(translations: List<TranslationEntity>, zone: ZoneId): List<Recent
  * A day's heading: Today or Yesterday as of [today], else its date in [locale]'s order, with the year only when it isn't
  * [today]'s.
  */
-fun recentDayHeading(date: LocalDate, today: LocalDate, locale: Locale): String = when (date) {
-    today -> "Today"
-    today.minusDays(1) -> "Yesterday"
+fun recentDayHeading(resources: Resources, date: LocalDate, today: LocalDate, locale: Locale): String = when (date) {
+    today -> resources.getString(R.string.home_recent_today)
+    today.minusDays(1) -> resources.getString(R.string.home_recent_yesterday)
     else -> {
         val skeleton = if (date.year == today.year) "EEEEMMMMd" else "MMMMdyyyy"
         DateTimeFormatter.ofPattern(DateTimePatternGenerator.getInstance(locale).getBestPattern(skeleton), locale).format(date)
@@ -30,13 +32,13 @@ fun recentDayHeading(date: LocalDate, today: LocalDate, locale: Locale): String 
 }
 
 /** How long before [now] a page saved today was saved: just now, then minutes, then hours. */
-fun recentAgo(savedAt: Long, now: Long): String {
+fun recentAgo(resources: Resources, savedAt: Long, now: Long): String {
     // A page saved after now, as when the clock was set back, has only just been saved.
     val minutes = (now - savedAt).coerceAtLeast(0) / MINUTE_MS
     return when {
-        minutes < 1 -> "Just now"
-        minutes < MINUTES_PER_HOUR -> "$minutes min ago"
-        else -> "${minutes / MINUTES_PER_HOUR} hr ago"
+        minutes < 1 -> resources.getString(R.string.home_recent_just_now)
+        minutes < MINUTES_PER_HOUR -> resources.getQuantityString(R.plurals.home_recent_minutes_ago, minutes.toInt(), minutes)
+        else -> (minutes / MINUTES_PER_HOUR).let { resources.getQuantityString(R.plurals.home_recent_hours_ago, it.toInt(), it) }
     }
 }
 

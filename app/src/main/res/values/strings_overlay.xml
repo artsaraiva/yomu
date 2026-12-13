@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the overlay drawn over the manga app says: the floating button, the reading panel, bubble cards and the box layer. -->
+<resources>
+    <!-- Shared -->
+    <string name="overlay_state_expanded">Expanded</string>
+    <string name="overlay_state_collapsed">Collapsed</string>
+    <string name="overlay_cancel">Cancel</string>
+    <string name="overlay_save">Save</string>
+    <string name="overlay_close">Close</string>
+    <!-- A choice and what limits it, as in "English · Needs a download" -->
+    <string name="overlay_label_with_detail">%1$s · %2$s</string>
+
+    <!-- Floating button and progress capsule -->
+    <string name="overlay_button_stop_translating">Stop translating</string>
+    <string name="overlay_button_translate_auto">Translate screen now. Auto mode is on. Hold for the reading panel.</string>
+    <string name="overlay_button_translate">Translate screen. Hold for the reading panel.</string>
+    <string name="overlay_progress_step">Step %1$d of %2$d</string>
+    <!-- The stage message, then the step, as a screen reader hears the progress capsule -->
+    <string name="overlay_progress_description">%1$s. %2$s</string>
+    <string name="overlay_stage_bubble_detection">Finding speech bubbles</string>
+    <string name="overlay_stage_ocr">Reading %1$s text</string>
+    <string name="overlay_stage_context_assembly">Laying out the page</string>
+    <string name="overlay_stage_translation_on_server">Translating on your server</string>
+    <string name="overlay_stage_translation">Translating</string>
+    <string name="overlay_stage_done">Drawing translation</string>
+    <string name="overlay_stage_error">Failed</string>
+
+    <!-- Kept box and the box layer -->
+    <string name="overlay_adjust_box">Adjust the box</string>
+    <string name="overlay_let_go_of_box">Stop translating part of the screen</string>
+    <string name="overlay_region_draw_box">Drag a box over the text</string>
+    <string name="overlay_region_edge_note">Start away from the screen edge</string>
+    <string name="overlay_region_move_box">Drag the box to move it</string>
+    <string name="overlay_region_resize_box">Drag a corner to resize it</string>
+    <string name="overlay_region_finish">Tap outside to finish</string>
+    <string name="overlay_region_cancel_description">Cancel translating part of the screen</string>
+
+    <!-- Reading panel -->
+    <string name="overlay_panel_close_description">Close reading panel</string>
+    <string name="overlay_panel_translate_region">Translate part of the screen</string>
+    <string name="overlay_panel_translate_again">Translate again</string>
+    <string name="overlay_panel_report_page">Report page</string>
+    <string name="overlay_panel_more_settings">More settings</string>
+    <string name="overlay_panel_text_size">Text size</string>
+    <string name="overlay_panel_smaller_text">Smaller text</string>
+    <string name="overlay_panel_larger_text">Larger text</string>
+    <string name="overlay_panel_languages">%1$s → %2$s</string>
+    <string name="overlay_panel_read_from">Read from</string>
+    <string name="overlay_panel_translate_into">Translate into</string>
+    <string name="overlay_panel_auto_mode">Auto mode</string>
+    <string name="overlay_panel_reuse_pages">Reuse translated pages</string>
+    <string name="overlay_panel_bubbles_found">How many bubbles to find</string>
+    <string name="overlay_panel_bubbles_found_custom">How many bubbles to find · Custom</string>
+    <string name="overlay_panel_open_app">Open Yomu</string>
+    <string name="overlay_panel_stop_reading">Stop reading</string>
+    <string name="overlay_panel_stop_question">Stop reading?</string>
+    <string name="overlay_panel_stop">Stop</string>
+    <string name="overlay_panel_keep_reading">Keep reading</string>
+
+    <!-- Bubble card -->
+    <string name="overlay_card_copy">Copy %1$s</string>
+    <string name="overlay_card_copied">Copied</string>
+    <string name="overlay_card_read_aloud">Read %1$s aloud</string>
+    <string name="overlay_card_no_voice">This phone has no %1$s voice</string>
+    <string name="overlay_card_edit_original">Edit the %1$s text</string>
+    <string name="overlay_card_add_name">Add a name from this bubble</string>
+    <string name="overlay_card_original">Original</string>
+    <string name="overlay_card_always_translate_as">Always translate as</string>
+
+    <!-- Word panel -->
+    <string name="overlay_word_heading">%1$s word</string>
+    <string name="overlay_word_back">Back to the bubble</string>
+    <string name="overlay_word_no_entry">No dictionary entry for %1$s</string>
+    <string name="overlay_word_written_as">Written here as %1$s</string>
+    <string name="overlay_word_sense">%1$d. %2$s</string>
+    <string name="overlay_word_english_meanings">Meanings are in English, from JMdict.</string>
+    <string name="overlay_word_look_up">Look up %1$s</string>
+    <string name="overlay_word_save">Save word</string>
+    <string name="overlay_word_saved">Saved</string>
+</resources>

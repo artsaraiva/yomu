@@ -6,6 +6,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.ModelType
@@ -41,6 +42,7 @@ internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, typ
     val deliverables = state.deliverables[type].orEmpty().let { list ->
         if (type == ModelType.OCR) list.filter { it.id == ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) } else list
     }
+    val resources = LocalContext.current.resources
     SlotPicker(
         title = title,
         description = description,
@@ -51,7 +53,7 @@ internal fun ModelSlot(state: SettingsUiState, viewModel: SettingsViewModel, typ
         downloads = state.downloads,
         fitGrade = state::fitGrade,
         switchReasons = state::switchReasons,
-        languageBlock = state::languageBlock,
+        languageBlock = { state.languageBlock(resources, it) },
         phoneModelIdle = false,
         onPick = { viewModel.pickModel(type, it) },
         onCancel = viewModel::cancelDownload,

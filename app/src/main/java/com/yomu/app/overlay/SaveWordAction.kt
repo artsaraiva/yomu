@@ -1,5 +1,6 @@
 package com.yomu.app.overlay
 
+import android.content.res.Resources
 import com.yomu.app.R
 import com.yomu.app.db.SavedWordDao
 import com.yomu.app.db.entities.SavedWordEntity
@@ -30,7 +31,8 @@ internal class SaveWord(
 
     override val icon = R.drawable.ic_bookmark
 
-    override fun label(word: Word): String = if (savedKey(word) in saved.value) "Saved" else "Save word"
+    override fun label(resources: Resources, word: Word): String =
+        resources.getString(if (savedKey(word) in saved.value) R.string.overlay_word_saved else R.string.overlay_word_save)
 
     override fun run(scope: WordActionScope) {
         val card = scope.card.card

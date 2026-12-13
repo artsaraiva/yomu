@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelType
@@ -82,13 +84,15 @@ data class SettingsUiState(
     val translatesOnServer: Boolean get() = serverModel != null
 
     /** The Translator row's line on the Settings root: what translates the next page and where it runs. */
-    fun translatorSummary(): String {
+    fun translatorSummary(resources: Resources): String {
         otherTranslator?.let { return it }
-        serverModel?.let { return "$it · Your server" }
+        serverModel?.let { return resources.getString(R.string.settings_translator_on_server, it) }
         val options = deliverables[ModelType.LLM].orEmpty()
         val selected = options.firstOrNull { it.id == selectedIds[ModelType.LLM] }?.name
-        val pending = options.firstOrNull { it.id == pendingIds[ModelType.LLM] }?.let { "${it.name} when downloaded" }
-        return listOfNotNull(selected ?: "No model selected", "on this phone".takeIf { selected != null }, pending).joinToString(" · ")
+        val pending = options.firstOrNull { it.id == pendingIds[ModelType.LLM] }
+            ?.let { resources.getString(R.string.settings_translator_when_downloaded, it.name) }
+        val onPhone = resources.getString(R.string.settings_translator_on_phone).takeIf { selected != null }
+        return listOfNotNull(selected ?: resources.getString(R.string.settings_translator_no_model), onPhone, pending).joinToString(" · ")
     }
 
     /** The phone models the Translator page lists (#593): the [shortList], or every one while [showAllModels]. */
@@ -109,14 +113,16 @@ data class SettingsUiState(
 
     fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget())
 
-    fun languageBlock(deliverable: SlotDeliverable): String? =
-        ModelSlotSelection.languageBlock(deliverable, sourceLanguage, targetLanguage)
+    fun languageBlock(resources: Resources, deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(resources, deliverable, sourceLanguage, targetLanguage)
 
-    fun languageUnavailable(language: TargetLanguage): String? =
-        ModelSlotSelection.languageUnavailable(language, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits)
+    fun languageUnavailable(resources: Resources, language: TargetLanguage): String? =
+        ModelSlotSelection.languageUnavailable(resources, language, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits)
 
-    fun sourceLanguageUnavailable(source: SourceLanguage): String? =
-        ModelSlotSelection.sourceLanguageUnavailable(source, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits)
+    fun sourceLanguageUnavailable(resources: Resources, source: SourceLanguage): String? =
+        ModelSlotSelection.sourceLanguageUnavailable(
+            resources, source, deliverables[ModelType.LLM].orEmpty(), translatesOnServer || !phoneTranslates, ::fits
+        )
 
     private fun fitBudget() = FitBudget(
         deviceTotalMemBytes,

@@ -8,6 +8,8 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.StringRes
+import com.yomu.app.R
 import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperButtonBackground
@@ -15,15 +17,15 @@ import com.yomu.app.ui.theme.paperColors
 
 /**
  * What the box layer tells the reader (#618): an overlay control's raised paper with the ink outline, so it reads on
- * any page under the scrim. [lines] run top to bottom, one thing to do on each; [edgeNote] follows them only while
+ * any page under the scrim. [lines], string resources, run top to bottom, one thing to do on each; [edgeNote] follows them only while
  * [showsEdgeNote]. With [onCancel] the capsule ends in a Cancel button, the one part of it that keeps a touch: a drag
  * may start on the rest.
  */
 @SuppressLint("ViewConstructor")
 internal class RegionInstructionView(
     context: Context,
-    lines: List<String>,
-    edgeNote: String? = null,
+    lines: List<Int>,
+    @StringRes edgeNote: Int? = null,
     onCancel: (() -> Unit)? = null
 ) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
@@ -31,8 +33,8 @@ internal class RegionInstructionView(
     private val edgeLine = edgeNote?.let { line(it, 14f).apply { visibility = GONE } }
     private val cancel = onCancel?.let { action ->
         Button(context).apply {
-            styleAsPanelControl(CANCEL, action)
-            contentDescription = CANCEL_DESCRIPTION
+            styleAsPanelControl(context.getString(R.string.overlay_cancel), action)
+            contentDescription = context.getString(R.string.overlay_region_cancel_description)
         }
     }
 
@@ -79,15 +81,10 @@ internal class RegionInstructionView(
         setPadding(dp(16), dp(8), dp(if (cancel == null) 16 else 8) + shadow.x, dp(8) + shadow.y)
     }
 
-    private fun line(text: String, size: Float): TextView = TextView(context).apply {
-        this.text = text
+    private fun line(@StringRes text: Int, size: Float): TextView = TextView(context).apply {
+        setText(text)
         textSize = size
     }
 
     private fun dp(value: Int): Int = (value * density).toInt()
-
-    private companion object {
-        const val CANCEL = "Cancel"
-        const val CANCEL_DESCRIPTION = "Cancel translating part of the screen"
-    }
 }

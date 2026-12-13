@@ -30,7 +30,7 @@ class ReadAloudTest {
     @Test
     fun `it sits beside the original text and names the language it reads`() {
         assertEquals(CardActionPlace.BESIDE_ORIGINAL, readAloud.place)
-        assertEquals("Read Korean aloud", readAloud.label(card(SourceLanguage.KOREAN)))
+        assertEquals("Read Korean aloud", readAloud.label(app.resources, card(SourceLanguage.KOREAN)))
     }
 
     @Test

@@ -19,7 +19,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.service.CrashOffer
 import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
@@ -32,22 +35,23 @@ import com.yomu.app.ui.theme.PaperSurface
  */
 @Composable
 internal fun CrashCard(offer: CrashOffer, onAnswer: (accept: Boolean) -> Unit) {
+    val resources = LocalContext.current.resources
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                Text(crashMessage(offer), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(crashMessage(resources, offer), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             }
-            Text(crashOfferDetail(offer), style = MaterialTheme.typography.bodyMedium)
+            Text(crashOfferDetail(resources, offer), style = MaterialTheme.typography.bodyMedium)
             val switchTo = offer.switchTo
             if (switchTo == null) {
-                PaperButton("OK", { onAnswer(false) })
+                PaperButton(stringResource(R.string.home_crash_ok), { onAnswer(false) })
             } else {
-                PaperButton("Switch to ${switchTo.name}", { onAnswer(true) }, Modifier.fillMaxWidth())
+                PaperButton(stringResource(R.string.home_crash_switch_to, switchTo.name), { onAnswer(true) }, Modifier.fillMaxWidth())
                 TextButton(
                     onClick = { onAnswer(false) },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-                ) { Text("Keep ${offer.crashed.name}") }
+                ) { Text(stringResource(R.string.home_crash_keep, offer.crashed.name)) }
             }
         }
     }
@@ -57,12 +61,16 @@ internal fun CrashCard(offer: CrashOffer, onAnswer: (accept: Boolean) -> Unit) {
 @Composable
 private fun CrashOfferDialog(offer: CrashOffer, onAnswer: (accept: Boolean) -> Unit, onDismiss: () -> Unit) {
     val switchTo = offer.switchTo
+    val resources = LocalContext.current.resources
+    val keep = stringResource(R.string.home_crash_keep, offer.crashed.name)
     PaperDialog(
-        title = switchTo?.let { "Switch to ${it.name}?" } ?: "Yomu closed last time",
+        title = switchTo?.let { stringResource(R.string.home_crash_switch_question, it.name) } ?: stringResource(R.string.home_crash_title),
         onDismissRequest = onDismiss,
-        confirm = DialogAction(if (switchTo != null) "Switch" else "Start reading") { onAnswer(switchTo != null) },
-        dismiss = listOfNotNull(switchTo?.let { DialogAction("Keep ${offer.crashed.name}") { onAnswer(false) } })
-    ) { Text("${crashMessage(offer)} ${crashOfferDetail(offer)}") }
+        confirm = DialogAction(stringResource(if (switchTo != null) R.string.home_crash_switch else R.string.home_start_reading)) {
+            onAnswer(switchTo != null)
+        },
+        dismiss = listOfNotNull(switchTo?.let { DialogAction(keep) { onAnswer(false) } })
+    ) { Text(stringResource(R.string.home_crash_dialog_text, crashMessage(resources, offer), crashOfferDetail(resources, offer))) }
 }
 
 /**

@@ -1,5 +1,7 @@
 package com.yomu.app.ui.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -19,8 +21,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class SetupProgressTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val mb = 1024L * 1024
     private val detector = SlotDeliverable(Constants.BUBBLE_DETECTION_MODEL_ID, "RT-DETR v4-s", 40 * mb, "Apache-2.0")
     private val reader = SlotDeliverable(Constants.HAYAI_OCR_MODEL_ID, "hayai", 100 * mb, "Apache-2.0")
@@ -53,7 +59,7 @@ class SetupProgressTest {
     fun `setup lists each slot's chosen model in download order`() {
         val rows = fresh.setupRows()
 
-        assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot(resources) })
         assertEquals(listOf(detector, reader, translator), rows.map { it.deliverable })
     }
 
@@ -106,22 +112,22 @@ class SetupProgressTest {
     fun `a row shows its size, and the translator its model too`() {
         val rows = fresh.setupRows()
 
-        assertEquals("40 MB", rows[0].detail())
-        assertEquals("Qwen2.5 1.5B Instruct · 900 MB", rows[2].detail())
-        assertEquals("Qwen2.5 1.5B Instruct · Couldn't download", rows[2].copy(state = SetupModelState.Failed).detail())
-        assertEquals("Qwen2.5 1.5B Instruct · Too big for this phone", rows[2].copy(state = SetupModelState.TooBig).detail())
+        assertEquals("40 MB", rows[0].detail(resources))
+        assertEquals("Qwen2.5 1.5B Instruct · 900 MB", rows[2].detail(resources))
+        assertEquals("Qwen2.5 1.5B Instruct · Couldn't download", rows[2].copy(state = SetupModelState.Failed).detail(resources))
+        assertEquals("Qwen2.5 1.5B Instruct · Too big for this phone", rows[2].copy(state = SetupModelState.TooBig).detail(resources))
     }
 
     @Test
     fun `a row says where its model stands, the same however many bytes have arrived`() {
         val row = fresh.setupRows()[2]
 
-        assertEquals("Not downloaded", row.spokenState())
-        assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(1 * mb, 900 * mb)).spokenState())
-        assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(800 * mb, 900 * mb)).spokenState())
-        assertEquals("Downloaded", row.copy(state = SetupModelState.Done).spokenState())
-        assertEquals("Couldn't download", row.copy(state = SetupModelState.Failed).spokenState())
-        assertEquals("Too big for this phone", row.copy(state = SetupModelState.TooBig).spokenState())
+        assertEquals("Not downloaded", row.spokenState(resources))
+        assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(1 * mb, 900 * mb)).spokenState(resources))
+        assertEquals("Downloading", row.copy(state = SetupModelState.Downloading(800 * mb, 900 * mb)).spokenState(resources))
+        assertEquals("Downloaded", row.copy(state = SetupModelState.Done).spokenState(resources))
+        assertEquals("Couldn't download", row.copy(state = SetupModelState.Failed).spokenState(resources))
+        assertEquals("Too big for this phone", row.copy(state = SetupModelState.TooBig).spokenState(resources))
     }
 
     @Test
@@ -136,13 +142,13 @@ class SetupProgressTest {
         assertEquals(1_040 * mb, kit.totalBytes)
         assertEquals(65 * mb, kit.downloadedBytes)
         assertEquals(0.0625f, kit.fraction, 0.0001f)
-        assertEquals("65 MB of 1.0 GB", kit.progressText())
+        assertEquals("65 MB of 1.0 GB", kit.progressText(resources))
         assertFalse(kit.downloaded)
     }
 
     @Test
     fun `a kit not started shows its whole size`() {
-        assertEquals("1.0 GB", fresh.setupKit().progressText())
+        assertEquals("1.0 GB", fresh.setupKit().progressText(resources))
         assertEquals(0f, fresh.setupKit().fraction, 0f)
     }
 
@@ -155,7 +161,7 @@ class SetupProgressTest {
         ))
 
         assertTrue(done.setupKit().downloaded)
-        assertEquals("Downloaded · 1.0 GB", done.setupKit().progressText())
+        assertEquals("Downloaded · 1.0 GB", done.setupKit().progressText(resources))
     }
 
     @Test
@@ -168,15 +174,15 @@ class SetupProgressTest {
             model(translator.id, ModelType.LLM, ModelStatus.READY)
         ))
 
-        assertEquals("Reading kit, not downloaded, 1.0 GB", fresh.setupKit().announcement())
-        assertEquals("Reading kit, downloading", early.setupKit().announcement())
-        assertEquals(early.setupKit().announcement(), late.setupKit().announcement())
-        assertEquals("Reading kit, downloaded", done.setupKit().announcement())
-        assertEquals("Reading kit, download failed", fresh.copy(setupStarted = true, setupError = true).setupKit().announcement())
-        assertEquals("Reading kit, download paused", fresh.copy(setupStarted = true, setupPause = KitPause.DataLimit).setupKit().announcement())
+        assertEquals("Reading kit, not downloaded, 1.0 GB", fresh.setupKit().announcement(resources))
+        assertEquals("Reading kit, downloading", early.setupKit().announcement(resources))
+        assertEquals(early.setupKit().announcement(resources), late.setupKit().announcement(resources))
+        assertEquals("Reading kit, downloaded", done.setupKit().announcement(resources))
+        assertEquals("Reading kit, download failed", fresh.copy(setupStarted = true, setupError = true).setupKit().announcement(resources))
+        assertEquals("Reading kit, download paused", fresh.copy(setupStarted = true, setupPause = KitPause.DataLimit).setupKit().announcement(resources))
         assertEquals(
             "Reading kit, download paused, no connection",
-            fresh.copy(setupStarted = true, setupPause = KitPause.Offline).setupKit().announcement()
+            fresh.copy(setupStarted = true, setupPause = KitPause.Offline).setupKit().announcement(resources)
         )
     }
 
@@ -237,7 +243,7 @@ class SetupProgressTest {
         )
 
         assertEquals(huge, state.setupKit().tooBig?.deliverable)
-        assertEquals("Reading kit, a model is too big for this phone", state.setupKit().announcement())
+        assertEquals("Reading kit, a model is too big for this phone", state.setupKit().announcement(resources))
         assertEquals(null, fresh.setupKit().tooBig)
     }
 
@@ -253,15 +259,15 @@ class SetupProgressTest {
     fun `setup that hands the pages to another translator lists only the reading models`() {
         val state = fresh.copy(translatorGroups = listOf(server), setupTranslatorId = server.translatorId)
 
-        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot })
-        assertEquals("140 MB", state.setupKit().progressText())
+        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot(resources) })
+        assertEquals("140 MB", state.setupKit().progressText(resources))
     }
 
     @Test
     fun `a translator already taking the pages leaves the phone model out of setup`() {
         val state = fresh.copy(phoneTranslates = false)
 
-        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader"), state.setupRows().map { it.slot(resources) })
     }
 
     @Test
@@ -311,10 +317,10 @@ class SetupProgressTest {
         val chinese = fresh.copy(setupSourceLanguage = SourceLanguage.CHINESE)
         val rows = chinese.setupRows()
 
-        assertEquals(listOf("Bubble finder", "Text reader", "Chinese text reader", "Translator"), rows.map { it.slot })
+        assertEquals(listOf("Bubble finder", "Text reader", "Chinese text reader", "Translator"), rows.map { it.slot(resources) })
         assertEquals(listOf(detector, reader, zhReader, translator), rows.map { it.deliverable })
         assertEquals((40 + 100 + 22 + 900) * mb, chinese.setupKit().totalBytes)
-        assertEquals("22 MB", rows[2].detail())
+        assertEquals("22 MB", rows[2].detail(resources))
 
         val baseReady = chinese.copy(
             models = listOf(
@@ -331,7 +337,7 @@ class SetupProgressTest {
     fun `choosing Japanese or Korean in setup never includes pp_ocrv6_zh in the kit`() {
         for (source in listOf(SourceLanguage.JAPANESE, SourceLanguage.KOREAN)) {
             val rows = fresh.copy(setupSourceLanguage = source).setupRows()
-            assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot })
+            assertEquals(listOf("Bubble finder", "Text reader", "Translator"), rows.map { it.slot(resources) })
             assertTrue(rows.none { it.deliverable.id == Constants.PP_OCRV6_ZH_MODEL_ID })
         }
     }

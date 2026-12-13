@@ -12,8 +12,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.SavedWordEntity
 import com.yomu.app.export.AnkiDroidContentApi
 import com.yomu.app.export.AnkiSend
@@ -39,9 +41,9 @@ fun SavedWordsScreen(viewModel: SavedWordsViewModel, onBack: () -> Unit) {
         scope.launch { context.startActivity(context.yomitanShareIntent(words.orEmpty(), ZonedDateTime.now())) }
     }
     val exports = listOf(
-        SavedWordsExport("Send to Anki", "Adds them to the Yomu deck in AnkiDroid", viewModel::sendToAnki),
-        SavedWordsExport("Anki file (.txt)", "For Anki on a computer, or AnkiDroid's import", shareAnkiFile),
-        SavedWordsExport("Export for Yomitan", "A dictionary zip to import into Yomitan", shareYomitan)
+        SavedWordsExport(stringResource(R.string.settings_send_to_anki), stringResource(R.string.settings_send_to_anki_detail), viewModel::sendToAnki),
+        SavedWordsExport(stringResource(R.string.settings_anki_file_title), stringResource(R.string.settings_anki_file_detail), shareAnkiFile),
+        SavedWordsExport(stringResource(R.string.settings_export_yomitan), stringResource(R.string.settings_export_yomitan_detail), shareYomitan)
     )
     SavedWordsContent(words, viewModel::delete, onBack, exports)
     ankiSend?.takeIf { it != AnkiSend.NeedsPermission }?.let { AnkiSendDialog(it, shareAnkiFile, viewModel::dismissAnkiSend) }
@@ -63,8 +65,8 @@ internal fun SavedWordsContent(
     var exporting by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
-    val export: @Composable () -> Unit = { TextButton(colors = quiet, onClick = { exporting = true }) { Text("Export") } }
-    PaperScreen("Saved words", list, onBack = onBack, action = export.takeIf { !words.isNullOrEmpty() && exports.isNotEmpty() }) {
+    val export: @Composable () -> Unit = { TextButton(colors = quiet, onClick = { exporting = true }) { Text(stringResource(R.string.settings_saved_words_export)) } }
+    PaperScreen(stringResource(SettingsSection.SavedWords.title), list, onBack = onBack, action = export.takeIf { !words.isNullOrEmpty() && exports.isNotEmpty() }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = list,
@@ -72,10 +74,10 @@ internal fun SavedWordsContent(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when {
-                words == null -> item { PaperLoading("Loading saved words…") }
+                words == null -> item { PaperLoading(stringResource(R.string.settings_saved_words_loading)) }
                 words.isEmpty() -> item {
                     Text(
-                        "No saved words yet. With learning mode on, tap a word in a Japanese bubble and choose Save word.",
+                        stringResource(R.string.settings_saved_words_empty),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
@@ -95,11 +97,11 @@ internal fun SavedWordsContent(
     if (exporting) SavedWordsExportSheet(exports) { exporting = false }
     deleting?.let { word ->
         PaperDialog(
-            title = "Delete ${word.dictionaryForm}?",
+            title = stringResource(R.string.settings_saved_words_delete_title, word.dictionaryForm),
             onDismissRequest = { deleting = null },
-            confirm = DialogAction("Delete") { deleting = null; onDelete(word) },
-            dismiss = listOf(DialogAction("Keep") { deleting = null })
-        ) { Text("It leaves your saved words. You can save it again from a bubble.") }
+            confirm = DialogAction(stringResource(R.string.settings_delete)) { deleting = null; onDelete(word) },
+            dismiss = listOf(DialogAction(stringResource(R.string.settings_saved_words_keep)) { deleting = null })
+        ) { Text(stringResource(R.string.settings_saved_words_delete_body)) }
     }
 }
 
@@ -121,6 +123,6 @@ private fun SavedWordRow(word: SavedWordEntity, onDelete: () -> Unit) {
             }
             Text(word.sentence, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = "Delete ${word.dictionaryForm}", tint = muted) }
+        IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, contentDescription = stringResource(R.string.settings_saved_words_delete_description, word.dictionaryForm), tint = muted) }
     }
 }

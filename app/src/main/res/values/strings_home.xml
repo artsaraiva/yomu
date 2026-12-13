@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home, Recent and setup, plus the shared paper components and app shell. -->
+<resources>
+    <!-- Crash offer (#594) -->
+    <string name="home_crash_while_loading">Yomu closed while loading %1$s.</string>
+    <string name="home_crash_low_memory">Yomu closed because %1$s needed more memory than this phone had free.</string>
+    <string name="home_crash_no_smaller_model">Yomu has no smaller model to recommend.</string>
+    <string name="home_crash_smaller_model">%1$s needs less memory.</string>
+    <string name="home_crash_smaller_model_download">%1$s needs less memory. It downloads %2$s first.</string>
+    <string name="home_crash_ok">OK</string>
+    <string name="home_crash_switch_to">Switch to %1$s</string>
+    <string name="home_crash_keep">Keep %1$s</string>
+    <string name="home_crash_switch_question">Switch to %1$s?</string>
+    <string name="home_crash_title">Yomu closed last time</string>
+    <string name="home_crash_switch">Switch</string>
+    <string name="home_crash_dialog_text">%1$s %2$s</string>
+    <string name="home_start_reading">Start reading</string>
+    <!-- Home -->
+    <string name="home_app_name">Yomu</string>
+    <string name="home_settings">Settings</string>
+    <string name="home_service_error">Couldn\'t start reading. Tap Start reading to try again.</string>
+    <string name="home_recent">Recent</string>
+    <string name="home_see_all">See all</string>
+    <string name="home_saving_off">Saving is off, so new pages aren\'t added. You can switch it back on in Settings under Keep pages in Recent.</string>
+    <string name="home_recent_loading">Loading recent translations…</string>
+    <string name="home_recent_load_error">Couldn\'t load recent translations.</string>
+    <string name="home_recent_empty">Your next translation will appear here.</string>
+    <plurals name="home_pages_today">
+        <item quantity="one">%1$d page today</item>
+        <item quantity="other">%1$d pages today</item>
+    </plurals>
+
+    <!-- Language and translator rows -->
+    <string name="home_choice_language">Language</string>
+    <string name="home_choice_translator">Translator</string>
+    <string name="home_on_this_phone">On this phone</string>
+    <string name="home_more_models">More models</string>
+    <!-- A translator's entry and the group it belongs to, such as "gemma3:4b · Your server". -->
+    <string name="home_translator_entry_in_group">%1$s · %2$s</string>
+    <string name="home_translator_on_this_phone">%1$s · on this phone</string>
+    <string name="home_translator_when_downloaded">%1$s when downloaded</string>
+    <string name="home_translator_none">No model selected</string>
+
+    <!-- Reading control -->
+    <string name="home_reading_off">Reading is off</string>
+    <string name="home_reading_on">Reading is on</string>
+    <string name="home_read_any_app">Read any manga app in %1$s</string>
+    <string name="home_step_start">Tap Start reading and share your screen</string>
+    <string name="home_step_open_app">Open your manga app</string>
+    <string name="home_step_tap_mark">Tap 読 on a page</string>
+    <string name="home_open_manga_app">Open your manga app</string>
+    <string name="home_button_waiting">The 読 button is waiting on top of it.</string>
+    <!-- Each gesture's effect shows its action, the %1$s, in bold. -->
+    <string name="home_gesture_tap">Tap</string>
+    <string name="home_gesture_tap_effect">%1$s to translate the page</string>
+    <string name="home_gesture_tap_spoken">Tap 読 to translate the page</string>
+    <string name="home_gesture_hold">Hold</string>
+    <string name="home_gesture_hold_effect">%1$s for language, text size and more</string>
+    <string name="home_gesture_hold_spoken">Hold 読 for language, text size and more</string>
+    <string name="home_gesture_bubble">Tap a bubble</string>
+    <string name="home_gesture_bubble_effect">%1$s to see the original text</string>
+    <string name="home_gesture_bubble_spoken">Tap a bubble to see the original text</string>
+    <string name="home_stop_reading">Stop reading</string>
+    <string name="home_needs_setup">Yomu needs a few things first</string>
+    <string name="home_finish_setup_to_read">Finish setup to read</string>
+    <string name="home_needs_models">Download the parts that find the speech bubbles, read the text and translate it.</string>
+    <string name="home_needs_permission">Allow Yomu to display translations over your manga app.</string>
+    <string name="home_needs_both">Download the parts that find the speech bubbles, read the text and translate it, then allow Yomu to display over other apps.</string>
+    <string name="home_needs_short_setup">Finish the short setup, then turn reading on.</string>
+    <string name="home_finish_setup">Finish setup</string>
+
+    <!-- Recent -->
+    <string name="home_recent_clear_title">Clear recent translations?</string>
+    <string name="home_recent_clear">Clear</string>
+    <string name="home_recent_keep">Keep</string>
+    <string name="home_recent_clear_text">This removes your saved translations from this phone.</string>
+    <string name="home_recent_clearing">Clearing recent translations…</string>
+    <string name="home_recent_clear_error">Couldn\'t clear Recent. Your translations are still saved.</string>
+    <string name="home_recent_none">No saved translations.</string>
+    <string name="home_recent_translation_sheet">Translation</string>
+    <string name="home_recent_today">Today</string>
+    <string name="home_recent_yesterday">Yesterday</string>
+    <string name="home_recent_just_now">Just now</string>
+    <plurals name="home_recent_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d min ago</item>
+    </plurals>
+    <plurals name="home_recent_hours_ago">
+        <item quantity="one">%1$d hr ago</item>
+        <item quantity="other">%1$d hr ago</item>
+    </plurals>
+    <plurals name="home_recent_bubbles">
+        <item quantity="one">%1$d bubble</item>
+        <item quantity="other">%1$d bubbles</item>
+    </plurals>
+    <!-- The language pair a page was translated in, such as "Japanese → English". -->
+    <string name="home_recent_language_pair">%1$s → %2$s</string>
+    <string name="home_cancel">Cancel</string>
+
+    <!-- Setup (#547) -->
+    <string name="setup_title">Let\'s get you reading</string>
+    <string name="setup_three_steps">Three steps.</string>
+    <string name="setup_three_steps_on_phone">Three steps. After that, translation runs on this phone.</string>
+    <string name="setup_language">Language</string>
+    <string name="setup_language_caption">Pick what you read and the language you read in.</string>
+    <string name="setup_read_from">Read from</string>
+    <string name="setup_translate_into">Translate into</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_download">Download</string>
+    <string name="setup_change">Change</string>
+    <string name="setup_change_language">Change language</string>
+    <string name="setup_change_translator">Change translator</string>
+    <string name="setup_try_again">Try again</string>
+    <string name="setup_reading_kit">Reading kit</string>
+    <string name="setup_permission_title">Let Yomu draw over your manga app</string>
+    <string name="setup_permission_caption">Yomu draws its button and translations on top of the page you\'re reading.</string>
+    <string name="setup_permission_later_caption">Opens Android settings. Then you can start reading.</string>
+    <string name="setup_permission_done">Draw over your manga app</string>
+    <string name="setup_permission_allowed">Allowed</string>
+    <string name="setup_open_android_settings">Open Android settings</string>
+    <string name="setup_share_screen_note">Android asks to share your screen each time you turn reading on.</string>
+    <string name="setup_go_home">Go to Home</string>
+    <string name="setup_finish_later">Finish later</string>
+    <string name="setup_step_done">Done</string>
+    <string name="setup_step_not_started">Not started</string>
+    <string name="setup_notice_warning">Warning</string>
+    <string name="setup_notice_error">Error</string>
+    <string name="setup_expanded">Expanded</string>
+    <string name="setup_collapsed">Collapsed</string>
+
+    <!-- Reading kit -->
+    <string name="setup_kit_title">Download the reading kit</string>
+    <string name="setup_kit_caption">Finds the speech bubbles, reads the text and translates it.</string>
+    <!-- Metered also covers a hotspot or Wi-Fi marked metered, so this doesn't claim mobile data. -->
+    <string name="setup_data_limit_warning">This connection may have a data limit.</string>
+    <string name="setup_kit_paused_data_limit">Paused. It carries on by itself on Wi-Fi.</string>
+    <string name="setup_kit_continue_download">Continue download</string>
+    <string name="setup_kit_paused_offline">No connection. The download carries on by itself once one is back.</string>
+    <string name="setup_kit_failed">Couldn\'t download. Check your connection and storage.</string>
+    <string name="setup_kit_too_big">%1$s is too big for this phone.</string>
+    <string name="setup_kit_low_memory">This phone has little memory. Yomu may close while translating.</string>
+    <string name="setup_kit_keep_open">Keep Yomu open</string>
+    <string name="setup_kit_whats_inside">What\'s inside</string>
+    <!-- Each other translator offered in place of the phone model, such as "Translate on your server instead". -->
+    <string name="setup_translate_on_instead">Translate on %1$s instead</string>
+    <string name="setup_no_phone_model">No translation model is downloaded to this phone.</string>
+    <string name="setup_translate_on_phone_instead">Translate on this phone instead</string>
+    <string name="setup_entry_with_subtitle">%1$s · %2$s</string>
+    <string name="setup_kit_downloaded_size">Downloaded · %1$s</string>
+    <string name="setup_kit_progress">%1$s of %2$s</string>
+    <string name="setup_kit_announce_downloaded">Reading kit downloaded</string>
+    <string name="setup_kit_spoken_too_big">Reading kit, a model is too big for this phone</string>
+    <string name="setup_kit_spoken_failed">Reading kit, download failed</string>
+    <string name="setup_kit_spoken_downloaded">Reading kit, downloaded</string>
+    <string name="setup_kit_spoken_offline">Reading kit, download paused, no connection</string>
+    <string name="setup_kit_spoken_paused">Reading kit, download paused</string>
+    <string name="setup_kit_spoken_downloading">Reading kit, downloading</string>
+    <string name="setup_kit_spoken_not_downloaded">Reading kit, not downloaded, %1$s</string>
+    <string name="setup_slot_bubble_finder">Bubble finder</string>
+    <string name="setup_slot_text_reader">Text reader</string>
+    <string name="setup_slot_translator">Translator</string>
+    <!-- The OCR pack for a source language, such as "Chinese text reader". -->
+    <string name="setup_slot_source_text_reader">%1$s text reader</string>
+    <string name="setup_model_not_downloaded">Not downloaded</string>
+    <string name="setup_model_downloading">Downloading</string>
+    <string name="setup_model_downloaded">Downloaded</string>
+    <string name="setup_model_failed">Couldn\'t download</string>
+    <string name="setup_model_too_big">Too big for this phone</string>
+    <!-- App shell and shared paper components -->
+    <string name="home_getting_ready">Getting Yomu ready…</string>
+    <string name="home_allow_overlay_toast">Allow display over other apps, then enable Yomu again</string>
+    <string name="home_paper_back">Back</string>
+    <string name="home_paper_selected">Selected</string>
+    <string name="home_paper_opens_outside">Opens outside Yomu</string>
+    <string name="home_paper_loading">Loading…</string>
+    <string name="home_paper_error">Error</string>
+    <string name="home_paper_try_again">Try again</string>
+    <string name="home_paper_success">Success</string>
+</resources>

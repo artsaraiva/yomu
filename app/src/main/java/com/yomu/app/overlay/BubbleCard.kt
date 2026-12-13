@@ -17,6 +17,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import com.yomu.app.R
+import com.yomu.app.ui.label
 import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.app.ui.theme.paperColors
@@ -125,19 +126,19 @@ private fun bubbleTexts(
             setTextColor(colors.ink)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(8) }
         })
-        placed(place).forEach { action -> addView(iconButton(context, action.icon, action.label(card)) { onAction(action) }) }
+        placed(place).forEach { action -> addView(iconButton(context, action.icon, action.label(context.resources, card)) { onAction(action) }) }
     }
     return LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         addView(cardRow(context).apply {
-            addView(cardLabel(context, card.source.promptName).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
-            addView(iconButton(context, R.drawable.ic_close, "Close", onClose))
+            addView(cardLabel(context, context.getString(card.source.label)).apply { layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) })
+            addView(iconButton(context, R.drawable.ic_close, context.getString(R.string.overlay_close), onClose))
         })
         addView(textRow(original, 20f, CardActionPlace.BESIDE_ORIGINAL))
         addView(cardDivider(context))
-        addView(cardLabel(context, card.target.promptName))
+        addView(cardLabel(context, context.getString(card.target.label)))
         addView(textRow(TextView(context).apply { text = card.bubble.translatedText }, 16f, CardActionPlace.BESIDE_TRANSLATION))
-        placed(CardActionPlace.BELOW).forEach { action -> addView(wideButton(context, action.icon, action.label(card)) { onAction(action) }) }
+        placed(CardActionPlace.BELOW).forEach { action -> addView(wideButton(context, action.icon, action.label(context.resources, card)) { onAction(action) }) }
     }
 }
 

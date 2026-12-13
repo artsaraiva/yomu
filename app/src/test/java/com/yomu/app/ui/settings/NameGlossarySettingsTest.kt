@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,7 +33,7 @@ class NameGlossarySettingsTest {
     @Test
     fun `glossaryTermTip shows Korean base-name tip only for Korean`() {
         assertNull(glossaryTermTip(SourceLanguage.JAPANESE))
-        val tip = requireNotNull(glossaryTermTip(SourceLanguage.KOREAN))
+        val tip = ApplicationProvider.getApplicationContext<Context>().getString(requireNotNull(glossaryTermTip(SourceLanguage.KOREAN)))
         assertTrue(tip.contains("철수"))
         assertTrue(tip.contains("철수가"))
     }

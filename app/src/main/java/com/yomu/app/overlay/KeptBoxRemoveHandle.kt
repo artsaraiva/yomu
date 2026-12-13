@@ -6,12 +6,10 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.view.View
 import android.widget.Button
+import com.yomu.app.R
 import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.app.ui.theme.shadow
-
-/** What the kept box's "×" tells a screen reader it does (#627), in the words of the reading panel's row that does the same. */
-internal const val LET_GO_OF_BOX = "Stop translating part of the screen"
 
 /**
  * The paper "×" that lets a kept box go (#627): a disc of [radius] in raised paper with the ink-muted outline and the
@@ -34,7 +32,8 @@ internal class KeptBoxRemoveHandle(context: Context, private val radius: Float, 
     }
 
     init {
-        contentDescription = LET_GO_OF_BOX
+        // What the "×" does (#627), in the words of the reading panel's row that does the same.
+        contentDescription = resources.getString(R.string.overlay_let_go_of_box)
         setOnClickListener { onRemove() }
     }
 

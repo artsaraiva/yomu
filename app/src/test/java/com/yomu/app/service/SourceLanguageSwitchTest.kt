@@ -1,5 +1,7 @@
 package com.yomu.app.service
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -27,9 +29,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.mockito.Mockito
 
+@RunWith(RobolectricTestRunner::class)
 class SourceLanguageSwitchTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private val prefs = MapSharedPreferences()
     private val twelveGb = 12L * 1024 * 1024 * 1024
@@ -160,7 +166,7 @@ class SourceLanguageSwitchTest {
 
             assertEquals(translator.id, LanguageSwitch.Done, selection.switchSourceLanguage(SourceLanguage.KOREAN))
             assertEquals(translator.id, SourceLanguage.KOREAN, selection.sourceLanguage())
-            assertNull(translator.id, selection.sourceLanguageUnavailable(SourceLanguage.KOREAN, 1L))
+            assertNull(translator.id, selection.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, 1L))
         }
     }
 
@@ -170,7 +176,7 @@ class SourceLanguageSwitchTest {
         val selection = newSelection()
         val customEntry = SlotDeliverable("custom:/storage/user-model.gguf", "Custom", 1L, "Custom")
 
-        assertNull(ModelSlotSelection.sourceLanguageBlock(customEntry, SourceLanguage.KOREAN))
+        assertNull(ModelSlotSelection.sourceLanguageBlock(resources, customEntry, SourceLanguage.KOREAN))
         assertEquals(LanguageSwitch.Done, selection.switchSourceLanguage(SourceLanguage.KOREAN))
         assertEquals(SourceLanguage.KOREAN, selection.sourceLanguage())
     }
@@ -264,10 +270,10 @@ class SourceLanguageSwitchTest {
         val qwenEntry = SlotDeliverable(qwen, "Qwen2.5 1.5B", 1L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
         val ocrEntry = SlotDeliverable("ocr", "Hayai OCR", 1L, "Apache-2.0")
 
-        assertEquals("Can't read Korean", ModelSlotSelection.sourceLanguageBlock(catEntry, SourceLanguage.KOREAN))
-        assertNull(ModelSlotSelection.sourceLanguageBlock(catEntry, SourceLanguage.JAPANESE))
-        assertNull(ModelSlotSelection.sourceLanguageBlock(qwenEntry, SourceLanguage.KOREAN))
-        assertNull(ModelSlotSelection.sourceLanguageBlock(ocrEntry, SourceLanguage.KOREAN))
+        assertEquals("Can't read Korean", ModelSlotSelection.sourceLanguageBlock(resources, catEntry, SourceLanguage.KOREAN))
+        assertNull(ModelSlotSelection.sourceLanguageBlock(resources, catEntry, SourceLanguage.JAPANESE))
+        assertNull(ModelSlotSelection.sourceLanguageBlock(resources, qwenEntry, SourceLanguage.KOREAN))
+        assertNull(ModelSlotSelection.sourceLanguageBlock(resources, ocrEntry, SourceLanguage.KOREAN))
     }
 
     @Test
@@ -277,16 +283,16 @@ class SourceLanguageSwitchTest {
 
         assertEquals(
             "No model for Korean fits this phone",
-            ModelSlotSelection.sourceLanguageUnavailable(SourceLanguage.KOREAN, listOf(catEntry, qwenEntry), onServer = false) { false }
+            ModelSlotSelection.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, listOf(catEntry, qwenEntry), onServer = false) { false }
         )
         assertEquals(
             "No model for Korean fits this phone",
-            ModelSlotSelection.sourceLanguageUnavailable(SourceLanguage.KOREAN, listOf(catEntry), onServer = false) { true }
+            ModelSlotSelection.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, listOf(catEntry), onServer = false) { true }
         )
-        assertNull(ModelSlotSelection.sourceLanguageUnavailable(SourceLanguage.JAPANESE, listOf(catEntry), onServer = false) { false })
-        assertNull(ModelSlotSelection.sourceLanguageUnavailable(SourceLanguage.KOREAN, listOf(catEntry, qwenEntry), onServer = false) { true })
-        assertNull(ModelSlotSelection.sourceLanguageUnavailable(SourceLanguage.KOREAN, listOf(catEntry), onServer = true) { false })
-        assertNull(newSelection().sourceLanguageUnavailable(SourceLanguage.KOREAN, 0L))
+        assertNull(ModelSlotSelection.sourceLanguageUnavailable(resources, SourceLanguage.JAPANESE, listOf(catEntry), onServer = false) { false })
+        assertNull(ModelSlotSelection.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, listOf(catEntry, qwenEntry), onServer = false) { true })
+        assertNull(ModelSlotSelection.sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, listOf(catEntry), onServer = true) { false })
+        assertNull(newSelection().sourceLanguageUnavailable(resources, SourceLanguage.KOREAN, 0L))
     }
 
     @Test
@@ -342,10 +348,10 @@ class SourceLanguageSwitchTest {
         val catEntry = SlotDeliverable(cat, "CAT-Translate 0.8B", 1L, "MIT", multilingual = false, sourceLanguages = setOf(SourceLanguage.JAPANESE))
         val qwenEntry = SlotDeliverable(qwen, "Qwen2.5 1.5B", 1L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
 
-        assertNull(ModelSlotSelection.languageBlock(catEntry, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
-        assertEquals("Can't read Korean", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.KOREAN, TargetLanguage.ENGLISH))
-        assertEquals("Can't write French", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.JAPANESE, TargetLanguage.FRENCH))
-        assertEquals("Can't read Korean · Can't write French", ModelSlotSelection.languageBlock(catEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
-        assertNull(ModelSlotSelection.languageBlock(qwenEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
+        assertNull(ModelSlotSelection.languageBlock(resources, catEntry, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
+        assertEquals("Can't read Korean", ModelSlotSelection.languageBlock(resources, catEntry, SourceLanguage.KOREAN, TargetLanguage.ENGLISH))
+        assertEquals("Can't write French", ModelSlotSelection.languageBlock(resources, catEntry, SourceLanguage.JAPANESE, TargetLanguage.FRENCH))
+        assertEquals("Can't read Korean · Can't write French", ModelSlotSelection.languageBlock(resources, catEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
+        assertNull(ModelSlotSelection.languageBlock(resources, qwenEntry, SourceLanguage.KOREAN, TargetLanguage.FRENCH))
     }
 }

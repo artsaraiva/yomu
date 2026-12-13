@@ -1,16 +1,18 @@
 package com.yomu.app.service
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.NetworkTranslatorEntries
+import com.yomu.app.translation.PageActionOutcome
 import com.yomu.app.translation.ServerSettingsStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
 import com.yomu.app.translation.Translator
-import com.yomu.app.translation.PageActionOutcome
 import com.yomu.app.translation.TranslatorHomeAction
 import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.translation.TranslatorPick
@@ -35,17 +37,21 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 import org.mockito.Mockito
+import org.robolectric.RobolectricTestRunner
 
 /** Choosing between the phone's models and the registered translators' entries in the model picker (#490, #534). */
+@RunWith(RobolectricTestRunner::class)
 class TranslatorChoiceTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val prefs = MapSharedPreferences()
     private val key = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private val store = ServerSettingsStore(prefs, MapSharedPreferences()) { key }
     private val llama = Mockito.mock(LlamaTranslationBridge::class.java)
     private val third = Translator("third", "Third", { true }, lazyOf(Mockito.mock(TranslationSlot::class.java)))
     private val translation = TranslationModelSelection(
-        llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient()), third)
+        llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient(), resources), third)
     )
     private val slots = ModelSlotSelection(
         translation,
@@ -433,7 +439,7 @@ class TranslatorChoiceTest {
             settingsRow = TranslatorSettingsRow("Fourth", { "Signed in" }, AppDestination("settings/fourth"))
         )
         val selection = TranslationModelSelection(
-            llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient()), fourth)
+            llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient(), resources), fourth)
         )
         return TranslatorChoice(selection, store, slots)
     }
@@ -442,7 +448,7 @@ class TranslatorChoiceTest {
     private fun withIdle(): TranslatorChoice {
         val idle = Translator("idle", "Idle", { false }, lazyOf(Mockito.mock(TranslationSlot::class.java)))
         val selection = TranslationModelSelection(
-            llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient()), idle)
+            llama, prefs, File("models"), translators = setOf(Translator.onDevice(llama), Translator.network(store, prefs, OkHttpClient(), resources), idle)
         )
         return TranslatorChoice(selection, store, slots)
     }

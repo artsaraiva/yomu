@@ -10,7 +10,10 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.core.view.ViewCompat
+import com.yomu.app.R
+import com.yomu.app.ui.label
 import com.yomu.app.ui.theme.YomuColors
 import com.yomu.app.ui.theme.paperButtonBackground
 import com.yomu.core.SourceLanguage
@@ -90,25 +93,26 @@ class OverlayLanguageSwitch(
         }
     }
 
-    private fun chipText(): String = "${sourceLanguage().promptName} → ${targetLanguage().promptName}"
+    private fun chipText(): String =
+        context.getString(R.string.overlay_panel_languages, context.getString(sourceLanguage().label), context.getString(targetLanguage().label))
 
     private fun showLanguages(shown: Boolean) {
         options?.visibility = if (shown) View.VISIBLE else View.GONE
-        chip?.let { ViewCompat.setStateDescription(it, if (shown) "Expanded" else "Collapsed") }
+        chip?.let { ViewCompat.setStateDescription(it, context.getString(if (shown) R.string.overlay_state_expanded else R.string.overlay_state_collapsed)) }
     }
 
     private fun languageOptions(): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         visibility = View.GONE
-        addView(sectionHeading("Read from", topMarginDp = 4))
+        addView(sectionHeading(R.string.overlay_panel_read_from, topMarginDp = 4))
         addView(sourceOptions())
-        addView(sectionHeading("Translate into", topMarginDp = 8))
+        addView(sectionHeading(R.string.overlay_panel_translate_into, topMarginDp = 8))
         addView(targetOptions())
         options = this
     }
 
-    private fun sectionHeading(title: String, topMarginDp: Int): TextView = TextView(context).apply {
-        text = title
+    private fun sectionHeading(@StringRes title: Int, topMarginDp: Int): TextView = TextView(context).apply {
+        setText(title)
         textSize = 13f
         typeface = Typeface.DEFAULT_BOLD
         ViewCompat.setAccessibilityHeading(this, true)
@@ -124,7 +128,7 @@ class OverlayLanguageSwitch(
         SourceLanguage.entries.forEach { language ->
             val reason = sourceUnavailable(language)
             val detail = reason ?: sourceHint(language)
-            addView(optionRadio(language.promptName, detail, enabled = reason == null, checked = language == current) {
+            addView(optionRadio(context.getString(language.label), detail, enabled = reason == null, checked = language == current) {
                 onSourceChosen(language)
             }.also {
                 sourceButtons[language] = it
@@ -136,7 +140,7 @@ class OverlayLanguageSwitch(
         val current = targetLanguage()
         TargetLanguage.entries.forEach { language ->
             val reason = unavailable(language)
-            addView(optionRadio(language.promptName, reason, enabled = reason == null, checked = language == current) {
+            addView(optionRadio(context.getString(language.label), reason, enabled = reason == null, checked = language == current) {
                 onChosen(language)
             }.also {
                 targetButtons[language] = it
@@ -146,7 +150,7 @@ class OverlayLanguageSwitch(
 
     private fun optionRadio(label: String, detail: String?, enabled: Boolean, checked: Boolean, onTap: () -> Unit): RadioButton =
         RadioButton(context).apply {
-            text = listOfNotNull(label, detail).joinToString(" · ")
+            text = detail?.let { context.getString(R.string.overlay_label_with_detail, label, it) } ?: label
             textSize = 14f
             minHeight = dp(48)
             isChecked = checked

@@ -455,7 +455,7 @@ class ReadingPanelTest {
         val content = shownContent()
 
         checkNotNull(content.withText("$BUBBLES_LABEL · Custom"))
-        assertTrue(BubblesFound.entries.none { checkNotNull(content.withText(it.label)).isSelected })
+        assertTrue(BubblesFound.entries.none { checkNotNull(content.withText(RuntimeEnvironment.getApplication().getString(it.label))).isSelected })
         assertEquals(emptyList<Float>(), thresholds)
     }
 

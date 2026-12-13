@@ -1,5 +1,6 @@
 package com.yomu.app.overlay
 
+import android.content.res.Resources
 import androidx.annotation.DrawableRes
 import com.yomu.core.learning.Word
 
@@ -11,8 +12,8 @@ internal interface WordAction {
     @get:DrawableRes
     val icon: Int
 
-    /** What the button says for [word]. */
-    fun label(word: Word): String
+    /** What the button says for [word], in [resources]' language. */
+    fun label(resources: Resources, word: Word): String
 
     /** Whether the panel offers it for [word]; by default only for a word the dictionary has. */
     fun appliesTo(word: Word): Boolean = word.entries.isNotEmpty()

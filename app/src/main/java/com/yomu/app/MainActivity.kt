@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(
                 this,
-                "Allow display over other apps, then enable Yomu again",
+                getString(R.string.home_allow_overlay_toast),
                 Toast.LENGTH_SHORT
             ).show()
             val overlayIntent = Intent(
@@ -77,7 +77,7 @@ class MainActivity : ComponentActivity() {
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(
                 this,
-                "Allow display over other apps, then enable Yomu again",
+                getString(R.string.home_allow_overlay_toast),
                 Toast.LENGTH_SHORT
             ).show()
             val overlayIntent = Intent(

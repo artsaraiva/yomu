@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Translator page, the server's setup, the model pickers and the Advanced page. -->
+<resources>
+    <!-- Sections and rows that open in place -->
+    <string name="translator_fold_open_action">Open</string>
+    <string name="translator_fold_close_action">Close</string>
+    <string name="translator_fold_state_open">Open</string>
+    <string name="translator_fold_state_closed">Closed</string>
+    <string name="translator_section_reset">Reset</string>
+    <string name="translator_section_reset_description">Reset %1$s</string>
+    <string name="translator_slider_default">Default %1$s</string>
+
+    <!-- Advanced page -->
+    <string name="translator_advanced_subtitle">The defaults suit most pages. Change these only when something looks off.</string>
+    <string name="translator_advanced_detector_title">Detector model</string>
+    <string name="translator_advanced_detector_description">Finds the speech bubbles on the page.</string>
+    <string name="translator_advanced_reader_title">Reading model</string>
+    <string name="translator_advanced_reader_description">Reads the text inside each bubble.</string>
+    <string name="translator_advanced_threshold_label">Detection threshold</string>
+    <string name="translator_advanced_threshold_consequence">Lower finds fainter bubbles, higher skips doubtful ones.</string>
+    <string name="translator_reading_direction_title">Reading direction</string>
+    <string name="translator_reading_direction_auto">Auto (by language)</string>
+    <string name="translator_reading_direction_rtl">Right to left</string>
+    <string name="translator_reading_direction_ltr">Left to right</string>
+    <string name="translator_reading_direction_note">Auto reads Japanese right to left and Korean or Chinese left to right. Override for Traditional Chinese print manhua.</string>
+
+    <string name="translator_section_bubble_finding">Bubble finding</string>
+    <string name="translator_section_text_reading">Text reading</string>
+    <string name="translator_section_generation">Generation</string>
+    <string name="translator_section_performance">Performance</string>
+    <string name="translator_section_live_usage">Live usage</string>
+    <string name="translator_section_applied_next_page">Applied on the next page</string>
+
+    <string name="translator_summary_bubble_finding_default">%1$s · threshold at default</string>
+    <string name="translator_summary_bubble_finding_changed">%1$s · threshold %2$s</string>
+    <string name="translator_summary_generation_default">Sampler · this model\'s defaults</string>
+    <string name="translator_summary_generation_changed">Sampler · changed from this model\'s defaults</string>
+    <plurals name="translator_summary_performance">
+        <item quantity="one">%1$d thread · %2$d tokens · %3$d%% memory</item>
+        <item quantity="other">%1$d threads · %2$d tokens · %3$d%% memory</item>
+    </plurals>
+    <string name="translator_summary_live_usage">Memory, CPU and the last page\'s time</string>
+    <string name="translator_no_model_selected">No model selected</string>
+    <string name="translator_recovery_warning">Some saved settings were invalid and are using their defaults: %1$s.</string>
+    <string name="translator_warning_description">Warning</string>
+
+    <string name="translator_limit_threads_value">%1$d of %2$d cores</string>
+    <string name="translator_limit_tokens_value">%1$d tokens</string>
+    <string name="translator_limit_budget_value">%1$d%% of this phone</string>
+    <string name="translator_limit_threads">Threads</string>
+    <string name="translator_limit_context">Context size</string>
+    <string name="translator_limit_budget">Memory budget</string>
+    <string name="translator_limit_threads_consequence">Fewer keeps the phone responsive but translates slower.</string>
+    <string name="translator_limit_context_consequence">Smaller uses less memory; a long page may go line by line.</string>
+    <string name="translator_limit_budget_consequence">Models that need more are not offered.</string>
+    <string name="translator_limit_budget_warning">Above %1$d%%, larger models may close Yomu.</string>
+
+    <string name="translator_generation_intro">For the translation model, on this phone or on your server. A value you change applies to every model; the rest follow what each model\'s maker recommends.</string>
+    <string name="translator_generation_temperature_consequence">Lower keeps to the likeliest wording, higher varies it.</string>
+    <string name="translator_generation_top_k_consequence">How many candidate words each step picks from. On the phone only.</string>
+    <string name="translator_generation_top_p_consequence">Lower drops more of the unlikely words.</string>
+
+    <!-- Live usage -->
+    <string name="translator_usage_measuring">Measuring…</string>
+    <string name="translator_usage_app_memory">App memory</string>
+    <string name="translator_usage_app_memory_value">%1$s (PSS)</string>
+    <string name="translator_usage_native_heap">Native heap</string>
+    <string name="translator_usage_phone_memory">Phone memory free</string>
+    <string name="translator_usage_phone_memory_value">%1$s of %2$s</string>
+    <string name="translator_usage_cpu">CPU</string>
+    <string name="translator_usage_cpu_value">%1$d%% of all cores</string>
+    <string name="translator_usage_page_time">Page time, last page</string>
+    <string name="translator_usage_model_time">Model time, last page</string>
+    <string name="translator_usage_milliseconds">%1$d ms</string>
+    <string name="translator_usage_no_page">No page translated yet</string>
+
+    <!-- Model pickers -->
+    <string name="translator_switches_when_downloaded">Switches to %1$s when its download finishes</string>
+    <string name="translator_delete_idle_title">Delete this model?</string>
+    <string name="translator_delete_idle_text">It isn\'t translating now, so reading stays on. If the server stops being set up, its pages go to the phone, and Yomu can\'t translate until you pick and download a model.</string>
+    <string name="translator_delete_in_use_title">Delete the model in use?</string>
+    <string name="translator_delete_in_use_text">Yomu can\'t translate or read until you pick and download a model.</string>
+    <string name="translator_delete">Delete</string>
+    <string name="translator_keep">Keep</string>
+    <string name="translator_cancel">Cancel</string>
+    <string name="translator_retry">Retry</string>
+    <string name="translator_download">Download</string>
+    <string name="translator_switch_reason_slow">It takes longer to translate each page.</string>
+    <string name="translator_switch_reason_tight">It needs most of this phone\'s memory. Yomu may close while translating.</string>
+    <string name="translator_switch_title">Before you switch</string>
+    <string name="translator_switch_confirm">Switch</string>
+    <string name="translator_status_downloading">Downloading %1$d%%</string>
+    <string name="translator_status_in_use">In use</string>
+    <string name="translator_status_downloaded">Downloaded</string>
+    <string name="translator_status_failed">Couldn\'t download</string>
+    <string name="translator_status_not_downloaded">Not downloaded</string>
+    <string name="translator_status_pending">%1$s · Takes over when downloaded</string>
+    <string name="translator_fit_tight">Tight fit: may close Yomu</string>
+    <string name="translator_fit_wont_fit">Needs more memory</string>
+    <string name="translator_fit_wont_fit_detail">Needs more memory than this phone has</string>
+    <string name="translator_fit_comfortable">Fits this phone</string>
+    <string name="translator_experimental">Experimental</string>
+    <string name="translator_licence">Licence: %1$s</string>
+    <string name="translator_speed_fast">Fast</string>
+    <string name="translator_speed_medium">Medium</string>
+    <string name="translator_speed_slow">Slow</string>
+    <string name="translator_show_all_models">Show all models</string>
+    <string name="translator_show_all_models_description">Lists every model, including Experimental, Uncensored and larger ones.</string>
+    <string name="translator_more_about">More about %1$s</string>
+    <string name="translator_download_description">Download %1$s, %2$s</string>
+    <plurals name="translator_too_big">
+        <item quantity="one">%1$d model needs more memory than this phone has</item>
+        <item quantity="other">%1$d models need more memory than this phone has</item>
+    </plurals>
+    <string name="translator_group_downloaded">Downloaded</string>
+    <string name="translator_group_to_download">To download</string>
+    <string name="translator_group_more_to_download">More to download</string>
+
+    <!-- Use recommended -->
+    <string name="translator_use_recommended">Use recommended for this phone</string>
+    <string name="translator_use_recommended_title">Use recommended for this phone?</string>
+    <string name="translator_use_recommended_confirm">Use recommended</string>
+    <string name="translator_using_recommended">You\'re using the recommended setup</string>
+    <string name="translator_recommended_badge">Recommended for this phone</string>
+    <string name="translator_recommended_switch_download_reset">Switches to %1$s (%2$s download) and resets Performance to defaults.</string>
+    <string name="translator_recommended_switch_download">Switches to %1$s (%2$s download).</string>
+    <string name="translator_recommended_switch_reset">Switches to %1$s and resets Performance to defaults.</string>
+    <string name="translator_recommended_switch">Switches to %1$s.</string>
+    <string name="translator_recommended_reset">Resets Performance to defaults.</string>
+
+    <!-- Translator page -->
+    <string name="translator_page_subtitle">What turns the %1$s into %2$s.</string>
+    <string name="translator_side_phone">On this phone</string>
+    <string name="translator_side_server">Your server</string>
+    <string name="translator_use_server">Translate on your server</string>
+    <string name="translator_note_phone_server_has">Your server translates the pages until you pick a model here.</string>
+    <string name="translator_note_phone_other_has">%1$s translates the pages until you pick a model here.</string>
+    <string name="translator_note_phone_unknown_has">Another translator has the pages until you pick a model here.</string>
+    <string name="translator_note_server_ready_phone_has">Your server is ready, and pages still translate on this phone.</string>
+    <string name="translator_note_server_phone_has">Pages translate on this phone until your server is connected and a model is picked.</string>
+    <string name="translator_note_server_ready_other_has">Your server is ready, and %1$s still translates the pages.</string>
+    <string name="translator_note_server_ready_unknown_has">Your server is ready, and another translator still translates the pages.</string>
+    <string name="translator_note_server_other_has">%1$s translates the pages until your server is connected and a model is picked.</string>
+    <string name="translator_note_server_unknown_has">Another translator translates the pages until your server is connected and a model is picked.</string>
+    <string name="translator_note_side_phone_has">This phone translates the pages until %1$s can take them.</string>
+    <string name="translator_note_side_server_has">Your server translates the pages until %1$s can take them.</string>
+    <string name="translator_note_side_other_has">%1$s translates the pages until %2$s can take them.</string>
+    <string name="translator_note_side_unknown_has">Another translator translates the pages until %1$s can take them.</string>
+
+    <!-- Server setup -->
+    <string name="translator_server_title">Your server</string>
+    <string name="translator_server_subtitle">A server you run, or a hosted API you have a key for.</string>
+    <string name="translator_server_address">Server address</string>
+    <string name="translator_server_address_hint">Plain http:// reaches only your own network. Anything else needs https://.</string>
+    <string name="translator_server_key">API key (optional)</string>
+    <string name="translator_server_key_hint">Saved and sent to this address only when you tap Connect.</string>
+    <string name="translator_server_connect">Connect</string>
+    <string name="translator_server_connecting">Connecting…</string>
+    <string name="translator_server_not_connected">Connect checks the address and lists the server\'s models.</string>
+    <string name="translator_server_connected">Connected</string>
+    <string name="translator_server_key_not_saved">Your key couldn\'t be saved on this phone. Yomu keeps it until the app closes; enter it again after that.</string>
+    <string name="translator_server_failure_not_an_address">Start the address with http:// or https://, for example http://192.168.1.20:11434.</string>
+    <string name="translator_server_failure_unreachable">Can\'t reach the server. Check the address, and that the server is running and on the same network.</string>
+    <string name="translator_server_failure_key_rejected">The server rejected the key. Check it and tap Connect again.</string>
+    <string name="translator_server_failure_https_required">This address isn\'t on your own network, so it needs https://. Plain http:// only reaches nearby addresses.</string>
+    <string name="translator_server_failure_server_error">The server answered, but not with a list of models. Check the address points to an OpenAI-compatible server.</string>
+    <string name="translator_server_model">Model</string>
+    <string name="translator_server_model_name">Model name</string>
+    <string name="translator_server_model_hint_unconfirmed">Type the model\'s name, or tap Connect to list the server\'s models.</string>
+    <string name="translator_server_model_hint_unlisted">This server doesn\'t list its models. Type the name of the one to use.</string>
+
+    <!-- The network translator's picker entry, Home action, failures and notice -->
+    <string name="translator_network_name">Your server</string>
+    <string name="translator_network_set_up_entry">Set up your server</string>
+    <string name="translator_network_set_up_summary">A server you run, or a hosted API you have a key for</string>
+    <string name="translator_network_set_up_action">Set up server</string>
+    <string name="translator_network_open_translator">Tap to open Translator</string>
+    <string name="translator_network_error_unreachable">Can\'t reach your server. Check it, or switch to a phone model.</string>
+    <string name="translator_network_error_key_rejected">Your server rejected the key. Check the key in Translator.</string>
+    <string name="translator_network_error_model_not_found">Your server doesn\'t have this model. Pick another model in Translator.</string>
+    <string name="translator_network_error_timeout">Your server took too long. Try again, or switch to a phone model.</string>
+    <string name="translator_network_error_https_required">Your server\'s address needs https://. Change it in Translator.</string>
+    <string name="translator_network_error_failed">Your server couldn\'t translate the page. Try again, or switch to a phone model.</string>
+    <string name="translator_network_notice_title">Translate on your server?</string>
+    <string name="translator_network_notice_text">The text of each page you translate will be sent to %1$s. The page itself stays on your phone, and you can pick a phone model here again at any time.</string>
+    <string name="translator_network_notice_confirm">Send to your server</string>
+</resources>

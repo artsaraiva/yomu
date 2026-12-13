@@ -14,6 +14,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import com.yomu.app.R
 import kotlin.math.roundToInt
 
 /**
@@ -74,13 +75,16 @@ class RegionBoxLayer(private val context: Context, private val windowManager: Wi
     }
 }
 
-/** Reports the one drag it takes, the box drawn as it goes. */
+/**
+ * Reports the one drag it takes, the box drawn as it goes. Its edge note shows with gesture navigation only, where a drag
+ * from a side edge outside the claimed middle goes Back (#581).
+ */
 @SuppressLint("ViewConstructor")
 private class DrawBoxView(
     context: Context,
     private val onDrawn: (start: PointF, end: PointF) -> Unit,
     private val onCancelled: () -> Unit
-) : BoxLayerView(context, RegionInstructionView(context, listOf(DRAG_A_BOX), EDGE_NOTE, onCancelled)) {
+) : BoxLayerView(context, RegionInstructionView(context, listOf(R.string.overlay_region_draw_box), R.string.overlay_region_edge_note, onCancelled)) {
     private var downOnScreen: PointF? = null
     private val down = PointF()
     override val box = RectF()
@@ -102,11 +106,6 @@ private class DrawBoxView(
         }
     }
 
-    private companion object {
-        const val DRAG_A_BOX = "Drag a box over the text"
-        /** Shown with gesture navigation only, where a drag from a side edge outside the claimed middle goes Back (#581). */
-        const val EDGE_NOTE = "Start away from the screen edge"
-    }
 }
 
 /**
@@ -195,7 +194,7 @@ private class EditBoxView(
     }
 
     private companion object {
-        val INSTRUCTION = listOf("Drag the box to move it", "Drag a corner to resize it", "Tap outside to finish")
+        val INSTRUCTION = listOf(R.string.overlay_region_move_box, R.string.overlay_region_resize_box, R.string.overlay_region_finish)
         /** Half a 48 dp touch target, so each handle can be grabbed from a finger's width away. */
         const val HANDLE_REACH_DP = 24f
         const val HANDLE_RADIUS_DP = 7f

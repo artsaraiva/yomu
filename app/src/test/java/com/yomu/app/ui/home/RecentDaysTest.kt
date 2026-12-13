@@ -1,5 +1,7 @@
 package com.yomu.app.ui.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.TranslationEntity
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,6 +15,7 @@ import java.util.Locale
 /** Robolectric for the headings, whose date patterns come from Android's locale data. */
 @RunWith(RobolectricTestRunner::class)
 class RecentDaysTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val lisbon = ZoneId.of("Europe/Lisbon")
     private val tokyo = ZoneId.of("Asia/Tokyo")
     private val saoPaulo = ZoneId.of("America/Sao_Paulo")
@@ -70,29 +73,29 @@ class RecentDaysTest {
     fun `today and yesterday are named, and an earlier day this year is dated without its year`() {
         val today = LocalDate.of(2026, 12, 5)
 
-        assertEquals("Today", recentDayHeading(today, today, Locale.US))
-        assertEquals("Yesterday", recentDayHeading(LocalDate.of(2026, 12, 4), today, Locale.US))
-        assertEquals("Wednesday, December 2", recentDayHeading(LocalDate.of(2026, 12, 2), today, Locale.US))
-        assertEquals("Wednesday 2 December", recentDayHeading(LocalDate.of(2026, 12, 2), today, Locale.UK))
+        assertEquals("Today", recentDayHeading(resources, today, today, Locale.US))
+        assertEquals("Yesterday", recentDayHeading(resources, LocalDate.of(2026, 12, 4), today, Locale.US))
+        assertEquals("Wednesday, December 2", recentDayHeading(resources, LocalDate.of(2026, 12, 2), today, Locale.US))
+        assertEquals("Wednesday 2 December", recentDayHeading(resources, LocalDate.of(2026, 12, 2), today, Locale.UK))
     }
 
     @Test
     fun `yesterday is named across the new year, and a day in an earlier year carries its year`() {
-        assertEquals("Yesterday", recentDayHeading(LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1), Locale.US))
-        assertEquals("December 30, 2025", recentDayHeading(LocalDate.of(2025, 12, 30), LocalDate.of(2026, 1, 1), Locale.US))
+        assertEquals("Yesterday", recentDayHeading(resources, LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 1), Locale.US))
+        assertEquals("December 30, 2025", recentDayHeading(resources, LocalDate.of(2025, 12, 30), LocalDate.of(2026, 1, 1), Locale.US))
     }
 
     @Test
     fun `a page saved today says how long ago, in minutes and then hours`() {
-        assertEquals("Just now", recentAgo(now - 59_000, now))
-        assertEquals("1 min ago", recentAgo(now - 60_000, now))
-        assertEquals("59 min ago", recentAgo(now - 59 * 60_000 - 59_000, now))
-        assertEquals("1 hr ago", recentAgo(now - 60 * 60_000, now))
-        assertEquals("5 hr ago", recentAgo(now - 5 * 3_600_000 - 59 * 60_000, now))
+        assertEquals("Just now", recentAgo(resources, now - 59_000, now))
+        assertEquals("1 min ago", recentAgo(resources, now - 60_000, now))
+        assertEquals("59 min ago", recentAgo(resources, now - 59 * 60_000 - 59_000, now))
+        assertEquals("1 hr ago", recentAgo(resources, now - 60 * 60_000, now))
+        assertEquals("5 hr ago", recentAgo(resources, now - 5 * 3_600_000 - 59 * 60_000, now))
     }
 
     @Test
     fun `a page saved after now, as when the clock was set back, reads as just now`() {
-        assertEquals("Just now", recentAgo(now + 120_000, now))
+        assertEquals("Just now", recentAgo(resources, now + 120_000, now))
     }
 }

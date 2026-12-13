@@ -14,6 +14,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
+import com.yomu.app.R
 
 class FloatingButtonOverlay(
     private val context: Context,
@@ -155,11 +156,11 @@ class FloatingButtonOverlay(
         return view
     }
 
-    /** Offers [adjust] to accessibility services as an action of the button named [ADJUST_BOX], but only while [offered]. */
+    /** Offers [adjust] to accessibility services as an action of the button named [R.string.overlay_adjust_box], but only while [offered]. */
     private class AdjustBoxDelegate(private val adjust: () -> Unit, private val offered: () -> Boolean) : View.AccessibilityDelegate() {
         override fun onInitializeAccessibilityNodeInfo(host: View, info: AccessibilityNodeInfo) {
             super.onInitializeAccessibilityNodeInfo(host, info)
-            if (offered()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(ACTION_ID, ADJUST_BOX))
+            if (offered()) info.addAction(AccessibilityNodeInfo.AccessibilityAction(ACTION_ID, host.resources.getString(R.string.overlay_adjust_box)))
         }
 
         override fun performAccessibilityAction(host: View, action: Int, args: Bundle?): Boolean {

@@ -13,7 +13,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.SlotDeliverable
@@ -49,18 +52,22 @@ internal fun PhoneModelList(
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val pick: (SlotDeliverable) -> Unit = { if (state.switchReasons(it).isNotEmpty()) confirmSwitch = it.id else onPick(it.id) }
-    val pickable: (SlotDeliverable) -> Boolean = { state.fits(it) && state.languageBlock(it) == null }
+    val resources = LocalContext.current.resources
+    val pickable: (SlotDeliverable) -> Boolean = { state.fits(it) && state.languageBlock(resources, it) == null }
 
     UseRecommended(state.recommendation, onUseRecommended, Modifier.fillMaxWidth())
     if (groups.downloaded.isNotEmpty()) {
-        SectionLabel("Downloaded", Modifier.padding(start = 4.dp, top = 8.dp))
+        SectionLabel(stringResource(R.string.translator_group_downloaded), Modifier.padding(start = 4.dp, top = 8.dp))
         groups.downloaded.forEach { model ->
             val inUse = state.phoneTranslates && model.id == selectedId
-            DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(model, inUse, state.languageBlock(model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
+            DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(resources, model, inUse, state.languageBlock(resources, model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
         }
     }
     if (groups.toDownload.isNotEmpty()) {
-        SectionLabel(if (groups.downloaded.isEmpty()) "To download" else "More to download", Modifier.padding(start = 4.dp, top = 8.dp))
+        SectionLabel(
+            stringResource(if (groups.downloaded.isEmpty()) R.string.translator_group_to_download else R.string.translator_group_more_to_download),
+            Modifier.padding(start = 4.dp, top = 8.dp)
+        )
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
                 groups.toDownload.forEachIndexed { index, model ->
@@ -69,7 +76,7 @@ internal fun PhoneModelList(
                     val progress = state.downloads[model.id]
                     DownloadRow(
                         model, model.id == state.recommendation.id, status, progress, pickable(model),
-                        downloadNote(status, progress, model.id == pendingId, state.languageBlock(model), state.fitGrade(model)),
+                        downloadNote(resources, status, progress, model.id == pendingId, state.languageBlock(resources, model), state.fitGrade(model)),
                         onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
                     )
                 }
@@ -119,8 +126,9 @@ private fun ModelDetailSheet(model: SlotDeliverable, grade: FitGrade, downloaded
     PaperSheet(model.name, onDismiss) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ModelTags(model)
-            modelFacts(model, grade).forEach { Text(warnedText(it, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodyMedium) }
-            if (downloaded) PaperButton("Delete", onDelete)
+            val resources = LocalContext.current.resources
+            modelFacts(resources, model, grade).forEach { Text(warnedText(it, tightFitLabel(resources)), style = MaterialTheme.typography.bodyMedium) }
+            if (downloaded) PaperButton(stringResource(R.string.translator_delete), onDelete)
         }
     }
 }

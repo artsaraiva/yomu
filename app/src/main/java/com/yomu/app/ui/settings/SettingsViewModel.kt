@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yomu.app.R
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -53,6 +54,7 @@ class SettingsViewModel @Inject constructor(
     private val readingDirectionStore = ReadingDirectionStore(sharedPreferences)
     private val showAllModelsStore = ShowAllModelsStore(sharedPreferences)
     private val resourceMonitor = ResourceMonitor(context)
+    private val appResources = context.resources
     // Held in a field: SharedPreferences keeps listeners weakly. The overlay's reading panel flips recall while this screen may be open (#401).
     private val preferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == PageRecallStore.KEY) _uiState.update { it.copy(pageRecall = pageRecallStore.load()) }
@@ -221,7 +223,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val blocker = slotSelection.limitBlocker(changes, _uiState.value.deviceTotalMemBytes)
             if (blocker == null) apply()
-            val refusal = blocker?.let { LimitRefusal("${it.name} needs more memory than that allows. Pick a smaller model first.") }
+            val refusal = blocker?.let { LimitRefusal(appResources.getString(R.string.settings_limit_refusal, it.name)) }
             _uiState.update { it.copy(limitRefusal = refusal).withSlots() }
         }
     }
@@ -244,8 +246,8 @@ class SettingsViewModel @Inject constructor(
      * and would drop a warning the reader has not reached yet.
      */
     private fun SettingsUiState.withRecoveryWarnings(): SettingsUiState = copy(
-        generationRecoveryWarning = recoveryWarning(modelSelection.generationProfile().recovered.map { it.label }),
-        modelRecoveryWarning = recoveryWarning(listOfNotNull("Model".takeIf { modelSelection.storedLlmModelRecovered() }))
+        generationRecoveryWarning = recoveryWarning(appResources, modelSelection.generationProfile().recovered.map { it.label }),
+        modelRecoveryWarning = recoveryWarning(appResources, listOfNotNull(appResources.getString(R.string.settings_recovered_model).takeIf { modelSelection.storedLlmModelRecovered() }))
     )
 
     /**

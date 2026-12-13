@@ -1,5 +1,6 @@
 package com.yomu.app.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -30,12 +32,17 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.yomu.app.R
+import com.yomu.app.ui.label
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSurface
 
-private val STEPS = listOf("Tap Start reading and share your screen", "Open your manga app", "Tap 読 on a page")
+private val STEPS = listOf(R.string.home_step_start, R.string.home_step_open_app, R.string.home_step_tap_mark)
+
+/** The glyph of Yomu's floating button, which no language translates. */
+private const val MARK = "読"
 
 /**
  * Home's reading control. While reading is off it is the one accent action on Home, over the three steps to a first
@@ -47,7 +54,7 @@ internal fun ReadingHero(state: HomeUiState, onStart: () -> Unit, onStop: () -> 
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (state.readingStatus) {
-                ReadingStatus.Off -> ReadingOff(state.targetLanguage.promptName, onStart)
+                ReadingStatus.Off -> ReadingOff(stringResource(state.targetLanguage.label), onStart)
                 ReadingStatus.On -> ReadingOn(onStop)
                 ReadingStatus.NotReady -> NotReady(state.readiness, onFinishSetup)
             }
@@ -57,10 +64,10 @@ internal fun ReadingHero(state: HomeUiState, onStart: () -> Unit, onStop: () -> 
 
 @Composable
 private fun ReadingOff(language: String, onStart: () -> Unit) {
-    val status = "Reading is off"
+    val status = stringResource(R.string.home_reading_off)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Overline(status)
-        Text("Read any manga app in $language", style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.home_read_any_app, language), style = MaterialTheme.typography.headlineMedium)
     }
     PaperAction(
         onClick = onStart, accented = true,
@@ -68,7 +75,7 @@ private fun ReadingOff(language: String, onStart: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.PlayArrow, contentDescription = null)
-            Text("Start reading", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.home_start_reading), style = MaterialTheme.typography.titleLarge)
         }
     }
     // Three columns of caption text don't fit once the reader's font is large, so the steps stack.
@@ -77,7 +84,7 @@ private fun ReadingOff(language: String, onStart: () -> Unit) {
             STEPS.forEachIndexed { index, step ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StepNumber(index + 1)
-                    Caption(step)
+                    Caption(stringResource(step))
                 }
             }
         }
@@ -86,7 +93,7 @@ private fun ReadingOff(language: String, onStart: () -> Unit) {
             STEPS.forEachIndexed { index, step ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     StepNumber(index + 1)
-                    Caption(step, TextAlign.Center)
+                    Caption(stringResource(step), TextAlign.Center)
                 }
             }
         }
@@ -96,21 +103,21 @@ private fun ReadingOff(language: String, onStart: () -> Unit) {
 @Composable
 private fun ReadingOn(onStop: () -> Unit) {
     val colors = LocalYomuColors.current
-    val status = "Reading is on"
+    val status = stringResource(R.string.home_reading_on)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Default.Check, contentDescription = null, tint = Color(colors.success), modifier = Modifier.size(20.dp))
             Overline(status, Color(colors.success))
         }
-        Text("Open your manga app", style = MaterialTheme.typography.headlineMedium)
-        Text("The 読 button is waiting on top of it.", style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.home_open_manga_app), style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.home_button_waiting), style = MaterialTheme.typography.bodyMedium)
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Gesture("Tap", " to translate the page", "Tap 読 to translate the page") { YomuMark(32.dp) }
-        Gesture("Hold", " for language, text size and more", "Hold 読 for language, text size and more") {
+        Gesture(R.string.home_gesture_tap, R.string.home_gesture_tap_effect, R.string.home_gesture_tap_spoken) { YomuMark(32.dp) }
+        Gesture(R.string.home_gesture_hold, R.string.home_gesture_hold_effect, R.string.home_gesture_hold_spoken) {
             Box(Modifier.border(2.dp, Color(colors.inkMuted), CircleShape).padding(4.dp)) { YomuMark(32.dp) }
         }
-        Gesture("Tap a bubble", " to see the original text", "Tap a bubble to see the original text") {
+        Gesture(R.string.home_gesture_bubble, R.string.home_gesture_bubble_effect, R.string.home_gesture_bubble_spoken) {
             val bubble = RoundedCornerShape(50)
             Box(Modifier.size(32.dp, 26.dp).background(Color.White, bubble).border(2.dp, Color(colors.ink), bubble))
         }
@@ -118,7 +125,7 @@ private fun ReadingOn(onStop: () -> Unit) {
     PaperAction(onClick = onStop, modifier = Modifier.fillMaxWidth().semantics { role = Role.Switch; stateDescription = status }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(StopSquare, contentDescription = null, modifier = Modifier.size(20.dp))
-            Text("Stop reading", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.home_stop_reading), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -126,33 +133,40 @@ private fun ReadingOn(onStop: () -> Unit) {
 @Composable
 private fun NotReady(readiness: Readiness, onFinishSetup: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Overline("Yomu needs a few things first")
-        Text("Finish setup to read", style = MaterialTheme.typography.headlineMedium)
+        Overline(stringResource(R.string.home_needs_setup))
+        Text(stringResource(R.string.home_finish_setup_to_read), style = MaterialTheme.typography.headlineMedium)
     }
-    Text(when (readiness) {
-        Readiness.NeedsModels -> "Download the parts that find the speech bubbles, read the text and translate it."
-        Readiness.NeedsPermission -> "Allow Yomu to display translations over your manga app."
-        Readiness.NeedsBoth -> "Download the parts that find the speech bubbles, read the text and translate it, then allow Yomu to display over other apps."
-        Readiness.Ready -> "Finish the short setup, then turn reading on."
-    })
-    PaperButton("Finish setup", onFinishSetup, Modifier.fillMaxWidth())
+    Text(stringResource(when (readiness) {
+        Readiness.NeedsModels -> R.string.home_needs_models
+        Readiness.NeedsPermission -> R.string.home_needs_permission
+        Readiness.NeedsBoth -> R.string.home_needs_both
+        Readiness.Ready -> R.string.home_needs_short_setup
+    }))
+    PaperButton(stringResource(R.string.home_finish_setup), onFinishSetup, Modifier.fillMaxWidth())
 }
 
 /**
- * One overlay gesture: its picture in a column as wide as the widest one, then what it does. TalkBack reads [spoken],
- * which names what the picture shows.
+ * One overlay gesture: its picture in a column as wide as the widest one, then what it does, [effect] with [action]
+ * in bold where its `%1$s` stands. TalkBack reads [spoken], which names what the picture shows.
  */
 @Composable
-private fun Gesture(action: String, effect: String, spoken: String, picture: @Composable () -> Unit) {
+private fun Gesture(@StringRes action: Int, @StringRes effect: Int, @StringRes spoken: Int, picture: @Composable () -> Unit) {
+    val actionText = stringResource(action)
+    val line = stringResource(effect, actionText)
+    val start = line.indexOf(actionText)
+    val spokenText = stringResource(spoken)
     Row(
-        Modifier.clearAndSetSemantics { contentDescription = spoken },
+        Modifier.clearAndSetSemantics { contentDescription = spokenText },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) { picture() }
         Text(
             buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(action) }
-                append(effect)
+                if (start < 0) append(line) else {
+                    append(line.substring(0, start))
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(actionText) }
+                    append(line.substring(start + actionText.length))
+                }
             },
             style = MaterialTheme.typography.bodyMedium
         )
@@ -177,7 +191,7 @@ private fun StepNumber(number: Int) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     val size = 28.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     Box(Modifier.size(size).border(2.dp, muted, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
-        Text("$number", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = muted)
+        Text(number.toString(), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold), color = muted)
     }
 }
 
@@ -187,6 +201,6 @@ internal fun YomuMark(size: Dp) {
     val colors = LocalYomuColors.current
     Box(Modifier.size(size).background(Color(colors.accent), CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
         val fontSize = with(LocalDensity.current) { (size * 0.55f).toSp() }
-        Text("読", color = Color(colors.onAccent), fontSize = fontSize, fontWeight = FontWeight.Bold)
+        Text(MARK, color = Color(colors.onAccent), fontSize = fontSize, fontWeight = FontWeight.Bold)
     }
 }

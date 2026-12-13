@@ -1,6 +1,8 @@
 package com.yomu.app.overlay
 
+import android.content.res.Resources
 import com.yomu.app.R
+import com.yomu.app.ui.label
 
 /**
  * Swaps the card's texts for a field holding the original text, so the reader can fix an OCR misread before looking its
@@ -9,11 +11,12 @@ import com.yomu.app.R
 internal object EditOriginal : CardAction {
     override val place = CardActionPlace.BELOW
     override val icon = R.drawable.ic_edit
-    override fun label(card: CardBubble) = "Edit the ${card.source.promptName} text"
+    override fun label(resources: Resources, card: CardBubble): String =
+        resources.getString(R.string.overlay_card_edit_original, resources.getString(card.source.label))
     override fun appliesTo(card: CardBubble) = card.learning
     override fun run(scope: CardActionScope) {
         val card = scope.card
-        val field = originalTextField(scope.context, card.originalText, card.source.promptName, save = scope::fixOriginal, onDone = scope.back)
+        val field = originalTextField(scope.context, card.originalText, scope.context.getString(card.source.label), save = scope::fixOriginal, onDone = scope.back)
         scope.open(field, true)
     }
 }

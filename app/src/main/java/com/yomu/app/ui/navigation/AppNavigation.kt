@@ -17,6 +17,8 @@ import androidx.navigation.compose.rememberNavController
 import com.yomu.app.ui.theme.ChromeContent
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
+import com.yomu.app.R
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.yomu.app.translation.AppDestination
@@ -94,7 +96,7 @@ fun AppNavigation(
             // A translator's screen setup opened, such as the server's (#536); closing it returns to setup.
             val destination = setupRoute?.let(::AppDestination)
             when {
-                state.modelsLoading -> PaperLoading("Getting Yomu ready…")
+                state.modelsLoading -> PaperLoading(stringResource(R.string.home_getting_ready))
                 destination != null -> {
                     BackHandler { setupRoute = null }
                     SetupTranslatorScreen(translatorScreens, destination) { setupRoute = null }

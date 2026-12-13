@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.PointF
 import android.graphics.RectF
@@ -22,6 +23,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import com.yomu.app.MainActivity
+import com.yomu.app.R
 import com.yomu.app.capture.ScreenCaptureManager
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.overlay.CardAction
@@ -74,7 +76,6 @@ import com.yomu.pipeline.ModelPaths
 import com.yomu.pipeline.OcrModelSpec
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.TranslationPipeline
-import com.yomu.pipeline.translation.untranslatedNotice
 import com.yomu.pipeline.typesetting.TypesetBubble
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -206,8 +207,6 @@ class OverlayService : Service() {
         const val EXTRA_MEDIA_PROJECTION_DATA = "media_projection_data"
         const val EXTRA_RESULT_CODE = "result_code"
         const val EXTRA_FAILURE_REASON = "failure_reason"
-        private const val CHANNEL_NAME = "Reading"
-        private const val CHANNEL_DESC = "Shown while Yomu is reading, with the 読 button on screen"
         private const val RELEASE_WAIT_MS = 2_000L
         private const val NOTICE_MS = 1_500L
         /** A failure names its cause and what to do, a sentence too long to read in [NOTICE_MS]. */
@@ -389,10 +388,10 @@ class OverlayService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 Constants.OVERLAY_CHANNEL_ID,
-                CHANNEL_NAME,
+                getString(R.string.service_notification_channel_name),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = CHANNEL_DESC
+                description = getString(R.string.service_notification_channel_description)
             }
             val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)
@@ -420,10 +419,9 @@ class OverlayService : Service() {
             Notification.Builder(this)
         }
         return builder
-            .setContentTitle("Yomu")
+            .setContentTitle(getString(R.string.service_notification_title))
             .setContentText(
-                if (autoModeStore.load()) "Auto mode is on: pages translate as you turn them"
-                else "Reading is on. Tap 読 on a page to translate it."
+                getString(if (autoModeStore.load()) R.string.service_notification_auto_mode_on else R.string.service_notification_reading_on)
             )
             .setSmallIcon(android.R.drawable.ic_menu_edit)
             .setOngoing(true)
@@ -483,11 +481,11 @@ class OverlayService : Service() {
         OverlayLanguageSwitch(
             context = this,
             targetLanguage = slotSelection::targetLanguage,
-            unavailable = { slotSelection.languageUnavailable(it, modelManager.deviceTotalMemBytes()) },
+            unavailable = { slotSelection.languageUnavailable(resources, it, modelManager.deviceTotalMemBytes()) },
             onChosen = ::chooseLanguage,
             sourceLanguage = sourceLanguageStore::load,
-            sourceUnavailable = { slotSelection.sourceLanguageUnavailable(it, modelManager.deviceTotalMemBytes()) },
-            sourceHint = { sourceOcrHint(it, downloadedModels) },
+            sourceUnavailable = { slotSelection.sourceLanguageUnavailable(resources, it, modelManager.deviceTotalMemBytes()) },
+            sourceHint = { sourceOcrHint(resources, it, downloadedModels) },
             onSourceChosen = ::chooseSourceLanguage
         )
     }
@@ -665,14 +663,14 @@ class OverlayService : Service() {
         dismissHint()
         val record = lastPage ?: return
         scope.launch {
-            withContext(Dispatchers.Main) { statusOverlay.showOrUpdate("${action.label}…") }
+            withContext(Dispatchers.Main) { statusOverlay.showOrUpdate(getString(R.string.service_page_action_running, action.label)) }
             val outcome = try {
                 action.run(onScreenPage(record.page))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Page action failed ${e.javaClass.simpleName}")
-                PageActionOutcome.Say("Could not finish ${action.label}")
+                PageActionOutcome.Say(getString(R.string.service_page_action_failed, action.label))
             }
             withContext(Dispatchers.Main) {
                 when (outcome) {
@@ -702,7 +700,7 @@ class OverlayService : Service() {
                 if (share != null) {
                     startActivity(share)
                 } else {
-                    statusOverlay.showOrUpdate("Could not write the page report")
+                    statusOverlay.showOrUpdate(getString(R.string.service_page_report_failed))
                     delay(1500)
                     statusOverlay.remove()
                 }
@@ -711,7 +709,7 @@ class OverlayService : Service() {
     }
 
     /** The translator, or its model, that takes the next page, read once as [pageSettings] reads it. */
-    private fun translationModelName(): String = translatorChoice.modelName(translatorChoice.forPage()) ?: "No model selected"
+    private fun translationModelName(): String = translatorChoice.modelName(translatorChoice.forPage()) ?: getString(R.string.service_no_model_selected)
 
     private fun removeReadingPanel() {
         readingPanel?.remove()
@@ -765,7 +763,7 @@ class OverlayService : Service() {
                 withContext(Dispatchers.Main) {
                     // Idle before the notice: a recall is instant, so a spinning button would read as a stall.
                     floatingButton?.setState(FloatingButtonView.State.IDLE)
-                    val notices = listOfNotNull("Already translated", page.translationResult.untranslatedNotice())
+                    val notices = listOfNotNull(getString(R.string.service_already_translated), page.translationResult.untranslatedNotice(resources))
                     showFinishedPage(page, notices.joinToString(" · "))
                 }
                 return@launchTranslation
@@ -838,7 +836,7 @@ class OverlayService : Service() {
         // A box read alone must not leave the page before it to be reported.
         lastPage = joinedTo
         val recallBegunAt = pageRecall.timesTurnedOff
-        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = boxEditHint(touchExploration()).takeIf { editHint })
+        translateCaptured(job, page, settings, autoModeOn, byAutoMode = false, recallBegunAt, region = box, joinedTo = joinedTo, boxEditHint = boxEditHint(resources, touchExploration()).takeIf { editHint })
     }
 
     /**
@@ -886,13 +884,13 @@ class OverlayService : Service() {
         val activeOcrSpec = modelManager.ocrSpecFor(sourceLanguageStore.load())
         val failure = when {
             !slotSelection.ready(statuses) || !readingModelFiles.all { it.exists() } || activeOcrSpec == null ->
-                "Part of the reading kit is missing. Open Yomu to finish setup."
+                getString(R.string.service_reading_kit_missing)
             // Nothing is shown before the capture is in: a capsule on screen would cover part of the page it reads.
-            !screenCaptureManager.isProjectionActive -> "Screen sharing stopped. Stop and start reading again."
+            !screenCaptureManager.isProjectionActive -> getString(R.string.service_screen_sharing_stopped)
             else -> null
         }
         val page = if (failure == null) capturePage(fresh = !byAutoMode) else null
-        if (page == null) failTranslation(job, stoppedPage(failure ?: "Couldn't capture the screen. Try again.", autoModeOn, byAutoMode))
+        if (page == null) failTranslation(job, stoppedPage(resources, failure ?: getString(R.string.service_capture_failed), autoModeOn, byAutoMode))
         return page
     }
 
@@ -1002,6 +1000,7 @@ class OverlayService : Service() {
             override fun onStageProgress(stage: TranslationPipeline.Stage, progress: Float) {
                 Log.i(TAG, "Pipeline progress stage=$stage progress=$progress")
                 val message = stageMessage(
+                    resources,
                     stage,
                     onServer = settings.translator == Translator.NETWORK_ID,
                     sourceLanguage = settings.sourceLanguage
@@ -1014,7 +1013,7 @@ class OverlayService : Service() {
             /** Logs a pipeline error and, while the translation job is active, swaps the progress capsule for its message. */
             override fun onError(stage: TranslationPipeline.Stage, message: String) {
                 Log.e(TAG, "Pipeline error stage=$stage message=$message")
-                showFailure(job, stoppedPage(message, autoModeOn, byAutoMode))
+                showFailure(job, stoppedPage(resources, message, autoModeOn, byAutoMode))
             }
 
             /** Logs the completed page’s bubble count and timing. */
@@ -1045,7 +1044,7 @@ class OverlayService : Service() {
         val ignored = page.ignored.map { RectF(it.left, it.top, it.right, it.bottom) }
         val ocrSpec = modelManager.ocrSpecFor(settings.sourceLanguage)
         if (ocrSpec == null || !translationPipeline.ensureOcr(ocrSpec)) {
-            failTranslation(job, stoppedPage("Couldn't load the reading kit. Try again.", autoModeOn, byAutoMode))
+            failTranslation(job, stoppedPage(resources, getString(R.string.service_reading_kit_load_failed), autoModeOn, byAutoMode))
             return
         }
 
@@ -1083,7 +1082,7 @@ class OverlayService : Service() {
         if (record != null) lastPage = record
         // A joined page's run is the box just added to it; any other page's run is the page.
         val result = if (joinedTo != null) record?.boxes?.last()?.result else record?.page
-        val end = pageEnd(result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode, boxEditHint = boxEditHint)
+        val end = pageEnd(resources, result, translationSelection.translator(settings.translator), autoModeOn, region = region != null, byAutoMode = byAutoMode, boxEditHint = boxEditHint)
         if (end.switchesAutoModeOff) autoModeStore.save(false)
         val shown = end.shown
         if (record != null && shown != null && shown.translationResult.translations.isNotEmpty()) {
@@ -1311,10 +1310,10 @@ internal suspend fun applySourceChoice(
 }
 
 /** Download hint shown beside an on-demand OCR pack in the reading panel until its model is READY (#687). */
-internal fun sourceOcrHint(source: SourceLanguage, readyModelIds: Set<String>): String? {
+internal fun sourceOcrHint(resources: Resources, source: SourceLanguage, readyModelIds: Set<String>): String? {
     val ocrId = ModelManager.ocrModelIdFor(source)
     if (ocrId == ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) || ocrId in readyModelIds) return null
-    return "${ModelManager.totalSizeBytes(ocrId).toFileSizeString()} download (open Yomu)"
+    return resources.getString(R.string.service_ocr_download_hint, ModelManager.totalSizeBytes(ocrId).toFileSizeString())
 }
 
 /** Builds a [PageSettings] snapshot whose [PageSettings.ocrModel] matches [sourceLanguage]'s active OCR pack (#687). */

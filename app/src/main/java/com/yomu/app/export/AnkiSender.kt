@@ -1,5 +1,7 @@
 package com.yomu.app.export
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.db.entities.SavedWordEntity
 import javax.inject.Inject
 
@@ -70,17 +72,18 @@ fun ankiNoteFields(word: SavedWordEntity): List<String> = listOf(
 )
 
 /** What the Saved words screen tells the reader about [result]. */
-fun ankiSendMessage(result: AnkiSend): String = when (result) {
+fun ankiSendMessage(resources: Resources, result: AnkiSend): String = when (result) {
     is AnkiSend.Sent -> when {
-        result.added == 0 && result.skipped == 1 -> "That word was already in AnkiDroid."
-        result.added == 0 -> "All ${words(result.skipped)} were already in AnkiDroid."
-        result.skipped == 0 -> "Added ${words(result.added)} to the Yomu deck in AnkiDroid."
-        else -> "Added ${words(result.added)} to the Yomu deck in AnkiDroid. ${result.skipped} ${if (result.skipped == 1) "was" else "were"} already there."
+        result.added == 0 && result.skipped == 1 -> resources.getString(R.string.settings_anki_one_already_there)
+        result.added == 0 -> resources.getQuantityString(R.plurals.settings_anki_all_already_there, result.skipped, result.skipped)
+        result.skipped == 0 -> resources.getQuantityString(R.plurals.settings_anki_added, result.added, result.added)
+        else -> resources.getString(
+            R.string.settings_anki_added_and_skipped,
+            resources.getQuantityString(R.plurals.settings_anki_added, result.added, result.added),
+            resources.getQuantityString(R.plurals.settings_anki_skipped, result.skipped, result.skipped)
+        )
     }
-    AnkiSend.NoAnkiDroid -> "AnkiDroid isn't installed. You can share an Anki file instead, which Anki and AnkiDroid import."
-    AnkiSend.NeedsPermission, AnkiSend.Refused ->
-        "Without AnkiDroid's permission, Yomu can't add notes to it. You can share an Anki file instead, which Anki and AnkiDroid import."
-    AnkiSend.Failed -> "AnkiDroid couldn't add the words. Open AnkiDroid once and try again, or share an Anki file instead."
+    AnkiSend.NoAnkiDroid -> resources.getString(R.string.settings_anki_not_installed)
+    AnkiSend.NeedsPermission, AnkiSend.Refused -> resources.getString(R.string.settings_anki_no_permission)
+    AnkiSend.Failed -> resources.getString(R.string.settings_anki_failed)
 }
-
-private fun words(count: Int) = if (count == 1) "1 word" else "$count words"

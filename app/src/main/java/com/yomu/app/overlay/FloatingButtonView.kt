@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.View
 import android.view.animation.LinearInterpolator
+import com.yomu.app.R
 import kotlin.math.sin
 import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
@@ -55,9 +56,9 @@ class FloatingButtonView(context: Context) : View(context) {
 
     fun updateAppearance() {
         contentDescription = when {
-            currentState == State.TRANSLATING -> "Stop translating"
-            autoMode -> "Translate screen now. Auto mode is on. Hold for the reading panel."
-            else -> "Translate screen. Hold for the reading panel."
+            currentState == State.TRANSLATING -> resources.getString(R.string.overlay_button_stop_translating)
+            autoMode -> resources.getString(R.string.overlay_button_translate_auto)
+            else -> resources.getString(R.string.overlay_button_translate)
         }
         if (currentState == State.TRANSLATING && isAttachedToWindow && ValueAnimator.areAnimatorsEnabled()) {
             if (animator == null) {

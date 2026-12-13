@@ -1,12 +1,18 @@
 package com.yomu.app.ui.settings
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.service.SwitchReason
 import com.yomu.app.translation.FitGrade
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class SlotPickerTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val gb = 1024L * 1024 * 1024
 
     @Test
@@ -14,8 +20,8 @@ class SlotPickerTest {
         val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", gb, "Apache-2.0", multilingual = true)
         val cat = SlotDeliverable("cat", "CAT-Translate 1.4B", gb, "MIT", experimental = true, multilingual = false)
 
-        assertEquals("1.0 GB · Fast · 6 languages · Apache-2.0 · Fits this phone", deliverableDetail(qwen, FitGrade.COMFORTABLE))
-        assertEquals("1.0 GB · Fast · English only · MIT · Experimental · Needs more memory", deliverableDetail(cat, FitGrade.WONT_FIT))
+        assertEquals("1.0 GB · Fast · 6 languages · Apache-2.0 · Fits this phone", deliverableDetail(resources, qwen, FitGrade.COMFORTABLE))
+        assertEquals("1.0 GB · Fast · English only · MIT · Experimental · Needs more memory", deliverableDetail(resources, cat, FitGrade.WONT_FIT))
     }
 
     @Test
@@ -24,7 +30,7 @@ class SlotPickerTest {
 
         assertEquals(
             "1.0 GB · Fast · 6 languages · Apache-2.0 · Experimental · Tight fit: may close Yomu",
-            deliverableDetail(qwen, FitGrade.TIGHT)
+            deliverableDetail(resources, qwen, FitGrade.TIGHT)
         )
     }
 
@@ -32,7 +38,7 @@ class SlotPickerTest {
     fun `a reading model's detail line carries no language label`() {
         val ocr = SlotDeliverable("ocr", "manga-ocr", gb, "Apache-2.0 (manga-ocr)")
 
-        assertEquals("1.0 GB · Fast · Apache-2.0 (manga-ocr) · Fits this phone", deliverableDetail(ocr, FitGrade.COMFORTABLE))
+        assertEquals("1.0 GB · Fast · Apache-2.0 (manga-ocr) · Fits this phone", deliverableDetail(resources, ocr, FitGrade.COMFORTABLE))
     }
 
     @Test
@@ -41,21 +47,21 @@ class SlotPickerTest {
 
         assertEquals(
             "1.0 GB · Fast · MIT · Fits this phone · Can't write Spanish",
-            deliverableDetail(cat, FitGrade.COMFORTABLE, languageBlock = "Can't write Spanish")
+            deliverableDetail(resources, cat, FitGrade.COMFORTABLE, languageBlock = "Can't write Spanish")
         )
     }
 
     @Test
     fun `the switch dialog says what each reason means for the reader`() {
-        assertEquals("It takes longer to translate each page.", switchReasonText(SwitchReason.SLOW))
-        assertEquals("It needs most of this phone's memory. Yomu may close while translating.", switchReasonText(SwitchReason.TIGHT))
+        assertEquals("It takes longer to translate each page.", switchReasonText(resources, SwitchReason.SLOW))
+        assertEquals("It needs most of this phone's memory. Yomu may close while translating.", switchReasonText(resources, SwitchReason.TIGHT))
     }
 
     @Test
     fun `deleting the model in use warns that reading stops while the phone translates`() {
         assertEquals(
             DeletePrompt("Delete the model in use?", "Yomu can't translate or read until you pick and download a model."),
-            deleteSelectedPrompt(phoneModelIdle = false)
+            deleteSelectedPrompt(resources, phoneModelIdle = false)
         )
     }
 
@@ -67,7 +73,7 @@ class SlotPickerTest {
                 "It isn't translating now, so reading stays on. If the server stops being set up, its pages go to the " +
                     "phone, and Yomu can't translate until you pick and download a model."
             ),
-            deleteSelectedPrompt(phoneModelIdle = true)
+            deleteSelectedPrompt(resources, phoneModelIdle = true)
         )
     }
 }

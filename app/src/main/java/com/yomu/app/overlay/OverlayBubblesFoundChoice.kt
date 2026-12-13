@@ -4,6 +4,7 @@ import android.content.Context
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import com.yomu.app.R
 import com.yomu.app.detection.BubblesFound
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.ui.theme.YomuColors
@@ -17,7 +18,7 @@ import com.yomu.app.ui.theme.paperColors
  */
 class OverlayBubblesFoundChoice(private val context: Context, private val onChosen: (Float) -> Unit) {
     private var label: TextView? = null
-    private val segments = PanelSegments(context, BubblesFound.entries, { it.label }, ::choose)
+    private val segments = PanelSegments(context, BubblesFound.entries, { context.getString(it.label) }, ::choose)
     private var threshold = DetectionThresholdStore.DEFAULT
     private val density = context.resources.displayMetrics.density
 
@@ -52,7 +53,7 @@ class OverlayBubblesFoundChoice(private val context: Context, private val onChos
 
     private fun refresh(colors: YomuColors) {
         val chosen = BubblesFound.of(threshold)
-        label?.text = if (chosen == null) "$LABEL · Custom" else LABEL
+        label?.setText(if (chosen == null) R.string.overlay_panel_bubbles_found_custom else R.string.overlay_panel_bubbles_found)
         segments.show(chosen, colors)
     }
 
@@ -60,8 +61,4 @@ class OverlayBubblesFoundChoice(private val context: Context, private val onChos
         LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { this.topMargin = dp(topMargin) }
 
     private fun dp(value: Int): Int = (value * density).toInt()
-
-    private companion object {
-        const val LABEL = "How many bubbles to find"
-    }
 }

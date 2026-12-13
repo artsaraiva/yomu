@@ -27,13 +27,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.lerp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.yomu.app.R
 
 private const val SHRINK_MS = 200
+
+/** The header animations' names in Android Studio's tools; no reader sees them. */
+private const val SHRINK_ANIMATION = "header shrink"
+private const val ONE_ROW_ANIMATION = "header one row"
 
 /**
  * Below this height the header is one row: a short screen, such as landscape, or one the keyboard leaves under 480dp.
@@ -89,8 +95,8 @@ private fun ScreenHeader(
 ) {
     val reduceMotion = rememberReduceMotion()
     val spec = if (reduceMotion) snap<Float>() else tween(SHRINK_MS)
-    val shrink by animateFloatAsState(if (scrolled) 1f else 0f, spec, label = "header shrink")
-    val oneRow by animateFloatAsState(if (short) 1f else 0f, spec, label = "header one row")
+    val shrink by animateFloatAsState(if (scrolled) 1f else 0f, spec, label = SHRINK_ANIMATION)
+    val oneRow by animateFloatAsState(if (short) 1f else 0f, spec, label = ONE_ROW_ANIMATION)
     // Kept while the title is smaller, even when the resting title took two lines: a shorter header would hand its
     // height to the body, which could then fit, scroll back to the top and grow the header again. A short screen
     // lets it go, since there the header's height follows the screen's alone.
@@ -116,7 +122,7 @@ private fun ScreenHeader(
                 .heightIn(min = HEADER_ROW),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            onBack?.let { IconButton(onClick = it) { Icon(Icons.Default.ArrowBack, contentDescription = "Back") } }
+            onBack?.let { IconButton(onClick = it) { Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.home_paper_back)) } }
             Text(
                 title,
                 Modifier.weight(1f).semantics { heading() },

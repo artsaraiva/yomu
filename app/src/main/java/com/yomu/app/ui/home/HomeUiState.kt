@@ -1,5 +1,7 @@
 package com.yomu.app.ui.home
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.translation.TranslatorHomeAction
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
@@ -92,17 +94,19 @@ data class HomeUiState(
 
     fun switchReasons(deliverable: SlotDeliverable): Set<SwitchReason> = ModelSlotSelection.switchReasons(deliverable, fitBudget)
 
-    fun languageBlock(deliverable: SlotDeliverable): String? =
-        ModelSlotSelection.languageBlock(deliverable, sourceLanguage, targetLanguage)
+    fun languageBlock(resources: Resources, deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(resources, deliverable, sourceLanguage, targetLanguage)
 
-    fun setupLanguageBlock(deliverable: SlotDeliverable): String? =
-        ModelSlotSelection.languageBlock(deliverable, setupSourceLanguage, setupLanguage)
+    fun setupLanguageBlock(resources: Resources, deliverable: SlotDeliverable): String? =
+        ModelSlotSelection.languageBlock(resources, deliverable, setupSourceLanguage, setupLanguage)
 
-    fun languageUnavailable(language: TargetLanguage): String? =
-        ModelSlotSelection.languageUnavailable(language, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits)
+    fun languageUnavailable(resources: Resources, language: TargetLanguage): String? = ModelSlotSelection.languageUnavailable(
+        resources, language, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits
+    )
 
-    fun sourceLanguageUnavailable(source: SourceLanguage): String? =
-        ModelSlotSelection.sourceLanguageUnavailable(source, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits)
+    fun sourceLanguageUnavailable(resources: Resources, source: SourceLanguage): String? = ModelSlotSelection.sourceLanguageUnavailable(
+        resources, source, deliverables[ModelType.LLM].orEmpty(), checkedTranslatorEntry() != null, ::fits
+    )
 
     /**
      * The phone models the picker lists, in catalog order: the downloaded ones, any downloading, and the selected and
@@ -130,14 +134,15 @@ data class HomeUiState(
     private fun checkedTranslatorEntry(): TranslatorPickerEntry? = translatorGroups.flatMap { it.entries }.firstOrNull { it.checked }
 
     /** What translates the next page and where it runs: a translator's entry with its group, or the phone's model. */
-    fun translatorRowLabel(): String {
+    fun translatorRowLabel(resources: Resources): String {
         translatorGroups.forEach { group ->
-            group.entries.firstOrNull { it.checked }?.let { return "${it.name} · ${group.name}" }
+            group.entries.firstOrNull { it.checked }?.let { return resources.getString(R.string.home_translator_entry_in_group, it.name, group.name) }
         }
         val options = deliverables[ModelType.LLM].orEmpty()
         val selected = options.firstOrNull { it.id == translationSelectedId }?.name
-        val pending = options.firstOrNull { it.id == translationPendingId }?.let { "${it.name} when downloaded" }
-        return listOfNotNull(selected ?: "No model selected", "on this phone".takeIf { selected != null }, pending).joinToString(" · ")
+        val pending = options.firstOrNull { it.id == translationPendingId }?.let { resources.getString(R.string.home_translator_when_downloaded, it.name) }
+        val phone = selected?.let { resources.getString(R.string.home_translator_on_this_phone, it) }
+        return listOfNotNull(phone ?: resources.getString(R.string.home_translator_none), pending).joinToString(" · ")
     }
 }
 

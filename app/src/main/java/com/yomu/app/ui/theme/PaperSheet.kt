@@ -1,5 +1,6 @@
 package com.yomu.app.ui.theme
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -37,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.yomu.app.R
 
 /** What the external-link icon on a [PaperLinkRow] tells a screen reader, after the row's own words. */
-internal const val OPENS_OUTSIDE_YOMU = "Opens outside Yomu"
+@StringRes
+internal val OPENS_OUTSIDE_YOMU: Int = R.string.home_paper_opens_outside
 
 /**
  * A bottom sheet with [title] over scrolling [content], on the paper every popup shares with [PaperDialog]: raised
@@ -81,7 +84,7 @@ internal fun PaperSheetRow(title: String, detail: String?, checked: Boolean, ena
         Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        if (checked) Icon(Icons.Default.Check, contentDescription = "Selected") else Spacer(Modifier.size(24.dp))
+        if (checked) Icon(Icons.Default.Check, contentDescription = stringResource(R.string.home_paper_selected)) else Spacer(Modifier.size(24.dp))
         Column {
             Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) LocalContentColor.current else muted)
             detail?.let { Text(warnedText(it, warning), style = MaterialTheme.typography.bodySmall, color = muted) }
@@ -104,7 +107,7 @@ internal fun PaperLinkRow(title: String, detail: String, onClick: () -> Unit) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        Icon(painterResource(R.drawable.ic_external_link), contentDescription = OPENS_OUTSIDE_YOMU, modifier = Modifier.size(20.dp), tint = muted)
+        Icon(painterResource(R.drawable.ic_external_link), contentDescription = stringResource(OPENS_OUTSIDE_YOMU), modifier = Modifier.size(20.dp), tint = muted)
     }
 }
 

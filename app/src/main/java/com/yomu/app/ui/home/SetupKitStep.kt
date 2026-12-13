@@ -15,6 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -23,14 +25,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
 
-internal const val KIT_TITLE = "Download the reading kit"
-internal const val KIT_CAPTION = "Finds the speech bubbles, reads the text and translates it."
+internal val KIT_TITLE: Int = R.string.setup_kit_title
+internal val KIT_CAPTION: Int = R.string.setup_kit_caption
 
 /**
  * Setup's open second step (#547): the three models as one download, with what is inside behind a disclosure. Only the
@@ -50,7 +53,7 @@ internal fun KitStep(
     WatchMeteredNetwork(onConnection)
     val kit = state.setupKit()
     var contentsOpen by rememberSaveable { mutableStateOf(false) }
-    ActiveStep(2, KIT_TITLE, KIT_CAPTION) {
+    ActiveStep(2, stringResource(KIT_TITLE), stringResource(KIT_CAPTION)) {
         KitProgress(kit)
         when (val stage = state.kitStage()) {
             KitStage.Downloading -> Unit
@@ -58,25 +61,25 @@ internal fun KitStep(
                 // Not the accent: spending the data is the reader's choice, not the step's next move, and Wi-Fi resumes it anyway.
                 KitPause.DataLimit -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     StepWarning(DATA_LIMIT_WARNING)
-                    Text("Paused. It carries on by itself on Wi-Fi.", style = MaterialTheme.typography.bodyMedium)
-                    PaperButton("Continue download", onContinueOnMeteredData, Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.setup_kit_paused_data_limit), style = MaterialTheme.typography.bodyMedium)
+                    PaperButton(stringResource(R.string.setup_kit_continue_download), onContinueOnMeteredData, Modifier.fillMaxWidth())
                 }
                 KitPause.Offline ->
-                    Text("No connection. The download carries on by itself once one is back.", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.setup_kit_paused_offline), style = MaterialTheme.typography.bodyMedium)
             }
             KitStage.Failed -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StepError("Couldn't download. Check your connection and storage.")
+                StepError(stringResource(R.string.setup_kit_failed))
                 // Wi-Fi dropping is a common cause, and Try again would then fetch the rest over mobile data.
                 if (state.onMeteredNetwork) StepWarning(DATA_LIMIT_WARNING)
-                PrimaryStepAction("Try again", onDownload)
+                PrimaryStepAction(stringResource(R.string.setup_try_again), onDownload)
             }
             is KitStage.SetUpTranslator -> TranslatorEntries(stage.group, onPickEntry)
             is KitStage.TooBig, is KitStage.Ready -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (stage is KitStage.TooBig) StepError("${stage.row.deliverable.name} is too big for this phone.")
-                if (state.setupLowMemory) StepWarning("This phone has little memory. Yomu may close while translating.")
+                if (stage is KitStage.TooBig) StepError(stringResource(R.string.setup_kit_too_big, stage.row.deliverable.name))
+                if (state.setupLowMemory) StepWarning(R.string.setup_kit_low_memory)
                 if (state.onMeteredNetwork && !kit.downloaded) StepWarning(DATA_LIMIT_WARNING)
-                if (stage is KitStage.TooBig) PrimaryStepAction("Change translator", onChangeTranslator)
-                else PrimaryStepAction(if (kit.downloaded) "Continue" else "Download", onDownload)
+                if (stage is KitStage.TooBig) PrimaryStepAction(stringResource(R.string.setup_change_translator), onChangeTranslator)
+                else PrimaryStepAction(stringResource(if (kit.downloaded) R.string.setup_continue else R.string.setup_download), onDownload)
             }
         }
         Divider()
@@ -96,9 +99,11 @@ internal fun KitStep(
  */
 @Composable
 private fun KitProgress(kit: SetupKit) {
+    val resources = LocalContext.current.resources
+    val announcement = kit.announcement(resources)
     Column(
         Modifier.clearAndSetSemantics {
-            contentDescription = kit.announcement()
+            contentDescription = announcement
             liveRegion = LiveRegionMode.Polite
         },
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -111,8 +116,8 @@ private fun KitProgress(kit: SetupKit) {
             trackColor = MaterialTheme.colorScheme.outlineVariant
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(kit.progressText(), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            if (kit.asksToKeepOpen) Text("Keep Yomu open", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(kit.progressText(resources), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            if (kit.asksToKeepOpen) Text(stringResource(R.string.setup_kit_keep_open), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -120,12 +125,13 @@ private fun KitProgress(kit: SetupKit) {
 @Composable
 private fun ContentsHeader(open: Boolean, onToggle: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val state = stringResource(if (open) R.string.setup_expanded else R.string.setup_collapsed)
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle).heightIn(min = 48.dp)
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+            .semantics { stateDescription = state },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("What's inside", color = muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
+        Text(stringResource(R.string.setup_kit_whats_inside), color = muted, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
         Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, tint = muted)
     }
 }
@@ -134,9 +140,12 @@ private fun ContentsHeader(open: Boolean, onToggle: () -> Unit) {
 private fun KitRow(row: SetupModelRow, canChange: Boolean, onChange: () -> Unit) {
     val colors = LocalYomuColors.current
     val alarming = row.state == SetupModelState.Failed || row.state == SetupModelState.TooBig
+    val resources = LocalContext.current.resources
+    val spokenState = row.spokenState(resources)
+    val changeTranslator = stringResource(R.string.setup_change_translator)
     Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
-            Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = row.spokenState() },
+            Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = spokenState },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             when {
@@ -145,9 +154,9 @@ private fun KitRow(row: SetupModelRow, canChange: Boolean, onChange: () -> Unit)
                 else -> Icon(DownloadArrow, null, Modifier.size(20.dp))
             }
             Column {
-                Text(row.slot)
+                Text(row.slot(resources))
                 Text(
-                    row.detail(), style = MaterialTheme.typography.bodySmall,
+                    row.detail(resources), style = MaterialTheme.typography.bodySmall,
                     color = if (alarming) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -155,8 +164,8 @@ private fun KitRow(row: SetupModelRow, canChange: Boolean, onChange: () -> Unit)
         if (canChange) {
             TextButton(
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-                onClick = onChange, modifier = Modifier.semantics { contentDescription = "Change translator" }
-            ) { Text("Change") }
+                onClick = onChange, modifier = Modifier.semantics { contentDescription = changeTranslator }
+            ) { Text(stringResource(R.string.setup_change)) }
         }
     }
 }
@@ -168,12 +177,12 @@ private fun TranslatorChoice(state: HomeUiState, onChoose: (String?) -> Unit) {
     Column {
         state.setupTranslatorOffers().forEach { group ->
             TextButton(colors = textColors, onClick = { onChoose(group.translatorId) }) {
-                Text("Translate on ${group.name.replaceFirstChar(Char::lowercase)} instead")
+                Text(stringResource(R.string.setup_translate_on_instead, group.name.replaceFirstChar(Char::lowercase)))
             }
         }
         if (state.setupTranslatorId != null) {
-            Text("No translation model is downloaded to this phone.", style = MaterialTheme.typography.bodySmall)
-            TextButton(colors = textColors, onClick = { onChoose(null) }) { Text("Translate on this phone instead") }
+            Text(stringResource(R.string.setup_no_phone_model), style = MaterialTheme.typography.bodySmall)
+            TextButton(colors = textColors, onClick = { onChoose(null) }) { Text(stringResource(R.string.setup_translate_on_phone_instead)) }
         }
     }
 }
@@ -192,7 +201,7 @@ private fun TranslatorEntries(group: PickerGroup, onPick: (PickerGroup, Translat
             PrimaryStepAction(only.name, { onPick(group, only) })
         } else {
             group.entries.forEach { entry ->
-                PaperButton(entry.subtitle?.let { "${entry.name} · $it" } ?: entry.name, { onPick(group, entry) }, Modifier.fillMaxWidth())
+                PaperButton(entry.subtitle?.let { stringResource(R.string.setup_entry_with_subtitle, entry.name, it) } ?: entry.name, { onPick(group, entry) }, Modifier.fillMaxWidth())
             }
         }
     }

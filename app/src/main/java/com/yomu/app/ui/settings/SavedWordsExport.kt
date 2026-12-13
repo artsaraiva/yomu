@@ -11,8 +11,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.export.AnkiSend
 import com.yomu.app.export.ankiSendMessage
 import com.yomu.app.export.exportShareIntent
@@ -31,7 +34,7 @@ data class SavedWordsExport(val title: String, val detail: String, val onClick: 
 /** The Export sheet: a row for each of [exports], in order. Picking one closes the sheet, then runs it. */
 @Composable
 internal fun SavedWordsExportSheet(exports: List<SavedWordsExport>, onDismiss: () -> Unit) {
-    PaperSheet("Export", onDismiss) {
+    PaperSheet(stringResource(R.string.settings_saved_words_export), onDismiss) {
         exports.forEach { export ->
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             Column(
@@ -53,15 +56,18 @@ internal fun SavedWordsExportSheet(exports: List<SavedWordsExport>, onDismiss: (
  */
 @Composable
 internal fun AnkiSendDialog(result: AnkiSend, onShareFile: () -> Unit, onDismiss: () -> Unit) {
+    val ok = DialogAction(stringResource(R.string.settings_ok), onClick = onDismiss)
+    val shareFile = DialogAction(stringResource(R.string.settings_anki_share_file)) { onDismiss(); onShareFile() }
+    val notNow = DialogAction(stringResource(R.string.settings_not_now), onClick = onDismiss)
     PaperDialog(
-        title = "Send to Anki",
+        title = stringResource(R.string.settings_send_to_anki),
         onDismissRequest = onDismiss,
-        confirm = if (result.offersFile) DialogAction("Share file") { onDismiss(); onShareFile() } else DialogAction("OK", onClick = onDismiss),
-        dismiss = if (result.offersFile) listOf(DialogAction("Not now", onClick = onDismiss)) else emptyList()
-    ) { Text(ankiSendMessage(result)) }
+        confirm = if (result.offersFile) shareFile else ok,
+        dismiss = if (result.offersFile) listOf(notNow) else emptyList()
+    ) { Text(ankiSendMessage(LocalContext.current.resources, result)) }
 }
 
 /** The share sheet for [text], an Anki import file, written off the main thread. */
 internal suspend fun Context.ankiFileShareIntent(text: String): Intent = withContext(Dispatchers.IO) {
-    exportShareIntent("yomu-saved-words.txt", "text/plain", text.encodeToByteArray(), "Anki file")
+    exportShareIntent("yomu-saved-words.txt", "text/plain", text.encodeToByteArray(), getString(R.string.settings_anki_file_share))
 }

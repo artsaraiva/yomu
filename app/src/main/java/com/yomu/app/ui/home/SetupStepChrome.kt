@@ -1,5 +1,6 @@
 package com.yomu.app.ui.home
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,6 +28,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperSurface
@@ -74,11 +77,15 @@ internal val PrimaryActionLabel: TextStyle = YomuTypography.titleLarge
 
 /** A caution that doesn't block the step, such as a big download on a metered connection, drawn in `warn`. */
 @Composable
-internal fun StepWarning(text: String) = StepNotice(text, Color(LocalYomuColors.current.warn), "Warning")
+internal fun StepWarning(text: String) = StepNotice(text, Color(LocalYomuColors.current.warn), stringResource(R.string.setup_notice_warning))
+
+/** [StepWarning] with its text from a string resource. */
+@Composable
+internal fun StepWarning(@StringRes text: Int) = StepWarning(stringResource(text))
 
 /** What stops the step, drawn in `error` above the step's action that gets past it. */
 @Composable
-internal fun StepError(text: String) = StepNotice(text, Color(LocalYomuColors.current.error), "Error")
+internal fun StepError(text: String) = StepNotice(text, Color(LocalYomuColors.current.error), stringResource(R.string.setup_notice_error))
 
 /** A notice with an icon TalkBack calls [spoken] and an edge, both in [tone], so it never rests on colour alone. The text stays ink. */
 @Composable
@@ -100,13 +107,14 @@ private fun StepNotice(text: String, tone: Color, spoken: String) {
 /** A finished step on one line: what it settled and, in [action], a way to change it. */
 @Composable
 internal fun DoneStep(label: String, value: String, action: @Composable () -> Unit = {}) {
+    val done = stringResource(R.string.setup_step_done)
     PaperSurface(Modifier.fillMaxWidth()) {
         Row(
             Modifier.heightIn(min = 60.dp).padding(start = 16.dp, top = 8.dp, end = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
-                Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = "Done" },
+                Modifier.weight(1f).semantics(mergeDescendants = true) { stateDescription = done },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 StepBadge(SetupPhase.Done)
@@ -124,12 +132,13 @@ internal fun DoneStep(label: String, value: String, action: @Composable () -> Un
 @Composable
 internal fun LaterStep(number: Int, title: String, caption: String) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val notStarted = stringResource(R.string.setup_step_not_started)
     Surface(
         Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = Color.Transparent,
         border = BorderStroke(1.dp, Color(LocalYomuColors.current.edge))
     ) {
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) { stateDescription = "Not started" },
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp).semantics(mergeDescendants = true) { stateDescription = notStarted },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             StepBadge(SetupPhase.Later, number)
@@ -157,7 +166,7 @@ private fun StepBadge(phase: SetupPhase, number: Int? = null) {
             Icon(Icons.Default.Check, contentDescription = null, tint = Color(colors.paperRaised), modifier = Modifier.size(18.dp))
         } else {
             Text(
-                "${number ?: ""}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                number?.toString().orEmpty(), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
                 color = Color(if (phase == SetupPhase.Active) colors.paperRaised else colors.inkMuted)
             )
         }

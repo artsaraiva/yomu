@@ -4,8 +4,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.annotation.StringRes
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.translation.ResourceLimit
@@ -27,19 +31,25 @@ fun AdvancedSettings(viewModel: SettingsViewModel, onBack: () -> Unit) {
     val section: @Composable (AdvancedSection, (() -> Unit)?, @Composable ColumnScope.() -> Unit) -> Unit = { which, onReset, content ->
         Section(which, state, isOpen = which in open, onToggle = { open = if (which in open) open - which else open + which }, onReset, content)
     }
-    SettingsPage(SettingsSection.Advanced.title, "The defaults suit most pages. Change these only when something looks off.", onBack) {
+    SettingsPage(stringResource(SettingsSection.Advanced.title), stringResource(R.string.translator_advanced_subtitle), onBack) {
         PaperSurface(Modifier.fillMaxWidth()) {
             ReadingDirectionRow(state.readingDirection, viewModel::setReadingDirection)
         }
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
                 section(AdvancedSection.BubbleFinding, viewModel::resetDetectionThreshold) {
-                    ModelSlot(state, viewModel, ModelType.DETECTION, "Detector model", "Finds the speech bubbles on the page.")
+                    ModelSlot(
+                        state, viewModel, ModelType.DETECTION,
+                        stringResource(R.string.translator_advanced_detector_title), stringResource(R.string.translator_advanced_detector_description)
+                    )
                     ThresholdSlider(state.detectionThreshold, viewModel::setDetectionThreshold)
                 }
                 Divider(Modifier.padding(horizontal = 16.dp))
                 section(AdvancedSection.TextReading, null) {
-                    ModelSlot(state, viewModel, ModelType.OCR, "Reading model", "Reads the text inside each bubble.")
+                    ModelSlot(
+                        state, viewModel, ModelType.OCR,
+                        stringResource(R.string.translator_advanced_reader_title), stringResource(R.string.translator_advanced_reader_description)
+                    )
                 }
                 Divider(Modifier.padding(horizontal = 16.dp))
                 section(AdvancedSection.Generation, viewModel::resetGeneration) {
@@ -68,10 +78,11 @@ private fun Section(
     onReset: (() -> Unit)?,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val resources = LocalContext.current.resources
     CollapsibleSection(
-        title = section.title,
+        title = stringResource(section.title),
         // Open, the controls show the state themselves, so the line says when a change takes hold instead.
-        subtitle = section.appliedNote.takeIf { isOpen } ?: state.summary(section),
+        subtitle = section.appliedNote?.takeIf { isOpen }?.let { stringResource(it) } ?: state.summary(resources, section),
         open = isOpen,
         onToggle = onToggle,
         onReset = onReset,
@@ -84,7 +95,10 @@ private fun Section(
 private fun ThresholdSlider(stored: Float, onChange: (Float) -> Unit) {
     // Local while dragging; saved once on release, like the generation sliders.
     var value by remember(stored) { mutableFloatStateOf(stored) }
-    SliderRow("Detection threshold", thresholdText(value), "Lower finds fainter bubbles, higher skips doubtful ones.") {
+    SliderRow(
+        stringResource(R.string.translator_advanced_threshold_label), thresholdText(value),
+        stringResource(R.string.translator_advanced_threshold_consequence)
+    ) {
         SteppedSlider(
             position = DetectionThresholdStore.stepOf(value),
             positions = DetectionThresholdStore.STEPS,
@@ -100,8 +114,9 @@ private fun LimitSlider(limit: ResourceLimit, stored: Map<ResourceLimit, Int>, r
     val storedIndex = options.indexOf(stored.getValue(limit)).coerceAtLeast(0)
     // Local while dragging; saved once on release. Keyed on the refusal so a refused change snaps back.
     var index by remember(storedIndex, refusal) { mutableIntStateOf(storedIndex) }
-    val caption = limitCaption(limit, options[index])
-    SliderRow(limit.label, limitText(limit, options[index]), caption.text, caption.warning) {
+    val resources = LocalContext.current.resources
+    val caption = limitCaption(resources, limit, options[index])
+    SliderRow(stringResource(limit.label), limitText(resources, limit, options[index]), caption.text, caption.warning) {
         // A one-core phone has a single thread count, and a slider needs two ends.
         if (options.size > 1) {
             SteppedSlider(index, options.size - 1, onMove = { index = it }, onRelease = { onChange(limit, options[index]) })
@@ -115,12 +130,22 @@ internal fun ReadingDirectionRow(
     onChange: (ReadingDirectionPreference) -> Unit
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Reading direction", style = MaterialTheme.typography.titleSmall)
-        PaperSegments(ReadingDirectionPreference.entries, selected, { it.label }, onSelect = onChange)
+        Text(stringResource(R.string.translator_reading_direction_title), style = MaterialTheme.typography.titleSmall)
+        val resources = LocalContext.current.resources
+        PaperSegments(ReadingDirectionPreference.entries, selected, { resources.getString(it.title) }, onSelect = onChange)
         Text(
-            "Auto reads Japanese right to left and Korean or Chinese left to right. Override for Traditional Chinese print manhua.",
+            stringResource(R.string.translator_reading_direction_note),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
+
+/** The name the reader sees for a reading direction; [ReadingDirectionPreference.label] stays core's English name. */
+@get:StringRes
+private val ReadingDirectionPreference.title: Int
+    get() = when (this) {
+        ReadingDirectionPreference.AUTO -> R.string.translator_reading_direction_auto
+        ReadingDirectionPreference.RIGHT_TO_LEFT -> R.string.translator_reading_direction_rtl
+        ReadingDirectionPreference.LEFT_TO_RIGHT -> R.string.translator_reading_direction_ltr
+    }

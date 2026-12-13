@@ -2,6 +2,7 @@ package com.yomu.app.overlay
 
 import android.app.Activity
 import android.content.ClipboardManager
+import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.Insets
 import android.graphics.drawable.GradientDrawable
@@ -104,7 +105,7 @@ class BubbleCardTest {
         fun action(label: String, place: CardActionPlace, applies: Boolean) = object : CardAction {
             override val place = place
             override val icon = R.drawable.ic_copy
-            override fun label(card: CardBubble) = label
+            override fun label(resources: Resources, card: CardBubble) = label
             override fun appliesTo(card: CardBubble) = applies
             override fun run(scope: CardActionScope) {
                 ran += "$label ${scope.card.bubble.originalText}"
@@ -139,7 +140,7 @@ class BubbleCardTest {
         val action = object : CardAction {
             override val place = CardActionPlace.BELOW
             override val icon = R.drawable.ic_copy
-            override fun label(card: CardBubble) = "Panel"
+            override fun label(resources: Resources, card: CardBubble) = "Panel"
             override fun run(scope: CardActionScope) = scope.open(TextView(scope.context), false)
             override fun cardClosed() {
                 closed++

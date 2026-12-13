@@ -13,15 +13,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.Translator
 import com.yomu.app.ui.navigation.TranslatorPageSide
 import com.yomu.app.ui.home.TranslatorConfirmDialog
+import com.yomu.app.ui.label
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSegments
 
@@ -49,12 +53,14 @@ fun TranslatorSettings(
     var side by rememberSaveable { mutableStateOf(openOn?.takeIf { it in sides } ?: openingSide(state.activeTranslator, sides)) }
     // The server's fields decide who translates as they change, so each change re-reads who has the pages.
     LaunchedEffect(serverState) { settings.refreshSlots() }
-    SettingsPage(SettingsSection.Translator.title, "What turns the ${state.sourceLanguage.promptName} into ${state.targetLanguage.promptName}.", onBack) {
-        PaperSegments(sides, side, { sideLabel(it, labels) }) {
+    val resources = LocalContext.current.resources
+    val subtitle = stringResource(R.string.translator_page_subtitle, stringResource(state.sourceLanguage.label), stringResource(state.targetLanguage.label))
+    SettingsPage(stringResource(SettingsSection.Translator.title), subtitle, onBack) {
+        PaperSegments(sides, side, { sideLabel(resources, it, labels) }) {
             side = it
             settings.useSide(it)
         }
-        sideNote(side, state.activeTranslator, serverState.ready, labels)?.let { note ->
+        sideNote(resources, side, state.activeTranslator, serverState.ready, labels)?.let { note ->
             SideNote(note, onUseServer = settings::useServer.takeIf { side == Translator.NETWORK_ID && serverState.ready })
         }
         when (side) {
@@ -80,6 +86,6 @@ fun TranslatorSettings(
 private fun SideNote(note: String, onUseServer: (() -> Unit)?) {
     Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        onUseServer?.let { PaperButton("Translate on your server", it) }
+        onUseServer?.let { PaperButton(stringResource(R.string.translator_use_server), it) }
     }
 }

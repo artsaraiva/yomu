@@ -1,6 +1,7 @@
 package com.yomu.app.overlay
 
 import android.app.Activity
+import android.content.res.Resources
 import android.text.Spanned
 import android.text.style.BackgroundColorSpan
 import android.text.style.ClickableSpan
@@ -109,7 +110,7 @@ class BubbleCardWordsTest {
         val ran = mutableListOf<WordActionScope>()
         val keep = object : WordAction {
             override val icon = R.drawable.ic_glossary
-            override fun label(word: Word) = "Keep ${word.dictionaryForm}"
+            override fun label(resources: Resources, word: Word) = "Keep ${word.dictionaryForm}"
             override fun run(scope: WordActionScope) {
                 ran += scope
             }

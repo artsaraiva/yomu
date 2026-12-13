@@ -1,12 +1,18 @@
 package com.yomu.app.ui.home
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class RecentTextTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     @Test
     fun `a saved page reads back as its bubbles, Japanese beside translation`() {
         val saved = "[0] 開けるなと言っただろ → I told you not to open that door.\n[1] もう遅い → It's too late."
@@ -78,25 +84,25 @@ class RecentTextTest {
 
     @Test
     fun `the row's detail line gives the time, the bubble count and the language pair`() {
-        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail("14:32", 9, "ja", "en"))
-        assertEquals("14:30 · 1 bubble · Korean → English", recentDetail("14:30", 1, "ko", "en"))
-        assertEquals("14:30 · 1 bubble · Japanese → Spanish", recentDetail("14:30", 1, "ja", "es"))
+        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail(resources, "14:32", 9, "ja", "en"))
+        assertEquals("14:30 · 1 bubble · Korean → English", recentDetail(resources, "14:30", 1, "ko", "en"))
+        assertEquals("14:30 · 1 bubble · Japanese → Spanish", recentDetail(resources, "14:30", 1, "ja", "es"))
     }
 
     @Test
     fun `an unknown source code defaults to Japanese while an unknown target language is left off`() {
-        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail("14:32", 9, "xx", "en"))
-        assertEquals("14:32 · 9 bubbles", recentDetail("14:32", 9, "ja", "xx"))
+        assertEquals("14:32 · 9 bubbles · Japanese → English", recentDetail(resources, "14:32", 9, "xx", "en"))
+        assertEquals("14:32 · 9 bubbles", recentDetail(resources, "14:32", 9, "ja", "xx"))
     }
 
     @Test
     fun `today's count reads as pages`() {
-        assertEquals("12 pages today", pagesTodayLabel(12))
-        assertEquals("1 page today", pagesTodayLabel(1))
+        assertEquals("12 pages today", pagesTodayLabel(resources, 12))
+        assertEquals("1 page today", pagesTodayLabel(resources, 1))
     }
 
     @Test
     fun `no count shows before the first page of the day`() {
-        assertNull(pagesTodayLabel(0))
+        assertNull(pagesTodayLabel(resources, 0))
     }
 }

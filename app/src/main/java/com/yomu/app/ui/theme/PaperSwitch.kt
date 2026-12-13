@@ -14,6 +14,9 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
+/** The animation's name in Android Studio's tools; no reader sees it. */
+private const val SWITCH_ANIMATION = "paper switch"
+
 /**
  * The paper switch as a picture of [checked]. It takes no taps and says nothing to a screen reader: the row it sits in
  * is the switch, so the whole row toggles and is announced once.
@@ -26,7 +29,7 @@ fun PaperSwitch(checked: Boolean, modifier: Modifier = Modifier) {
     val fraction by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = if (rememberReduceMotion()) snap() else tween(durationMillis = 120),
-        label = "paper switch"
+        label = SWITCH_ANIMATION
     )
     Canvas(modifier.size(PaperSwitchSpec.WIDTH.dp, PaperSwitchSpec.HEIGHT.dp)) {
         drawable.colors = controls

@@ -1,14 +1,20 @@
 package com.yomu.app.export
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.SavedWordEntity
 import com.yomu.core.learning.Sense
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /** Sending saved words to AnkiDroid (#717), against a fake AnkiDroid. */
+@RunWith(RobolectricTestRunner::class)
 class AnkiSenderTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val anki = FakeAnkiDroid()
     private val sender = AnkiSender(anki)
 
@@ -100,13 +106,13 @@ class AnkiSenderTest {
 
     @Test
     fun `each result has a message, and every one but success offers the file`() {
-        assertEquals("Added 2 words to the Yomu deck in AnkiDroid.", ankiSendMessage(AnkiSend.Sent(2, 0)))
-        assertEquals("Added 1 word to the Yomu deck in AnkiDroid. 3 were already there.", ankiSendMessage(AnkiSend.Sent(1, 3)))
-        assertEquals("That word was already in AnkiDroid.", ankiSendMessage(AnkiSend.Sent(0, 1)))
-        assertEquals("All 4 words were already in AnkiDroid.", ankiSendMessage(AnkiSend.Sent(0, 4)))
-        assertTrue(ankiSendMessage(AnkiSend.NoAnkiDroid).startsWith("AnkiDroid isn't installed."))
-        assertTrue(ankiSendMessage(AnkiSend.Refused).startsWith("Without AnkiDroid's permission"))
-        assertTrue(ankiSendMessage(AnkiSend.Failed).startsWith("AnkiDroid couldn't add the words."))
+        assertEquals("Added 2 words to the Yomu deck in AnkiDroid.", ankiSendMessage(resources, AnkiSend.Sent(2, 0)))
+        assertEquals("Added 1 word to the Yomu deck in AnkiDroid. 3 were already there.", ankiSendMessage(resources, AnkiSend.Sent(1, 3)))
+        assertEquals("That word was already in AnkiDroid.", ankiSendMessage(resources, AnkiSend.Sent(0, 1)))
+        assertEquals("All 4 words were already in AnkiDroid.", ankiSendMessage(resources, AnkiSend.Sent(0, 4)))
+        assertTrue(ankiSendMessage(resources, AnkiSend.NoAnkiDroid).startsWith("AnkiDroid isn't installed."))
+        assertTrue(ankiSendMessage(resources, AnkiSend.Refused).startsWith("Without AnkiDroid's permission"))
+        assertTrue(ankiSendMessage(resources, AnkiSend.Failed).startsWith("AnkiDroid couldn't add the words."))
         assertEquals(false, AnkiSend.Sent(1, 0).offersFile)
         assertTrue(listOf(AnkiSend.NoAnkiDroid, AnkiSend.Refused, AnkiSend.Failed).all { it.offersFile })
     }

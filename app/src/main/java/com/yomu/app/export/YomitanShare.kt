@@ -2,6 +2,7 @@ package com.yomu.app.export
 
 import android.content.Context
 import android.content.Intent
+import com.yomu.app.R
 import com.yomu.app.db.entities.SavedWordEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +20,8 @@ private val ZIP_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-
  */
 internal suspend fun Context.yomitanShareIntent(words: List<SavedWordEntity>, exportedAt: ZonedDateTime): Intent =
     withContext(Dispatchers.IO) {
-        exportShareIntent(yomitanZipName(exportedAt), "application/zip", yomitanZip(words, exportedAt), "Export for Yomitan")
+        val title = getString(R.string.settings_export_yomitan)
+        exportShareIntent(yomitanZipName(exportedAt), "application/zip", yomitanZip(words, exportedAt), title)
     }
 
 /** The zip's file name, with [exportedAt] in it, so an app still holding an earlier export's link never gets this one. */

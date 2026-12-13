@@ -1,5 +1,6 @@
 package com.yomu.app.di
 
+import android.content.Context
 import android.content.SharedPreferences
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.yomu.app.translation.NetworkTranslatorEntries
@@ -11,6 +12,7 @@ import com.yomu.ml.ServerModelList
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import okhttp3.OkHttpClient
@@ -25,8 +27,12 @@ object NetworkTranslatorModule {
     @Provides
     @Singleton
     @IntoSet
-    fun provideNetworkTranslator(store: ServerSettingsStore, prefs: SharedPreferences, client: OkHttpClient): Translator =
-        Translator.network(store, prefs, client)
+    fun provideNetworkTranslator(
+        store: ServerSettingsStore,
+        prefs: SharedPreferences,
+        client: OkHttpClient,
+        @ApplicationContext context: Context
+    ): Translator = Translator.network(store, prefs, client, context.resources)
 
     /**
      * The server's setup, which the network translator's picker entry, Home action and failures open. Setup shows

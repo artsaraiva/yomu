@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.core.view.ViewCompat
+import com.yomu.app.R
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.learning.Word
 
@@ -40,7 +41,7 @@ internal class WordText(val view: TextView) {
         }
         lookUps.forEach { ViewCompat.removeAccessibilityAction(view, it) }
         lookUps = tappable.map { word ->
-            ViewCompat.addAccessibilityAction(view, "Look up ${word.surface}") { _, _ ->
+            ViewCompat.addAccessibilityAction(view, view.context.getString(R.string.overlay_word_look_up, word.surface)) { _, _ ->
                 onWord(word)
                 true
             }

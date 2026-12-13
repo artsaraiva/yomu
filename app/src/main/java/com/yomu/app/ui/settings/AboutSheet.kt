@@ -22,8 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.ui.theme.PaperLinkRow
 import com.yomu.app.ui.theme.PaperSheet
 
@@ -43,16 +45,16 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
         return
     }
     val uri = LocalUriHandler.current
-    PaperSheet("About", onDismiss) {
+    PaperSheet(stringResource(R.string.settings_about), onDismiss) {
         Text(
-            "Yomu v${appVersion()}",
+            stringResource(R.string.settings_about_version, appVersion()),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        PaperLinkRow("Source code and licence", "Free software under the GNU AGPL-3.0") { uri.openUri(REPOSITORY) }
-        PaperLinkRow("Report a problem", "Opens a new issue on GitHub") { uri.openUri("$REPOSITORY/issues/new") }
-        PaperEntryRow("Dictionary", "JMdict, Kuromoji and IPADIC") { dictionaryOpen = true }
-        PaperLinkRow("AnkiDroid API", "Sends saved words to AnkiDroid, under the GNU LGPL-3.0") { uri.openUri(ANKIDROID_API) }
+        PaperLinkRow(stringResource(R.string.settings_about_source_title), stringResource(R.string.settings_about_source_detail)) { uri.openUri(REPOSITORY) }
+        PaperLinkRow(stringResource(R.string.settings_about_report_title), stringResource(R.string.settings_about_report_detail)) { uri.openUri("$REPOSITORY/issues/new") }
+        PaperEntryRow(stringResource(R.string.settings_about_dictionary_title), stringResource(R.string.settings_about_dictionary_detail)) { dictionaryOpen = true }
+        PaperLinkRow(stringResource(R.string.settings_about_ankidroid_title), stringResource(R.string.settings_about_ankidroid_detail)) { uri.openUri(ANKIDROID_API) }
     }
 }
 
@@ -64,24 +66,21 @@ internal fun AboutSheet(onDismiss: () -> Unit) {
 @Composable
 private fun DictionarySheet(onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
-    PaperSheet("Dictionary", onDismiss) {
+    PaperSheet(stringResource(R.string.settings_about_dictionary_title), onDismiss) {
         Text(
-            "Yomu uses the JMdict dictionary file. This file is the property of the Electronic Dictionary Research and " +
-                "Development Group, and is used in conformance with the Group's licence, Creative Commons " +
-                "Attribution-ShareAlike 4.0.",
+            stringResource(R.string.settings_about_jmdict_statement),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        PaperLinkRow("JMdict project", "The dictionary and its documentation") { uri.openUri(JMDICT_PROJECT) }
-        PaperLinkRow("Licence", "EDRDG's licence statement") { uri.openUri(EDRDG_LICENCE) }
+        PaperLinkRow(stringResource(R.string.settings_about_jmdict_title), stringResource(R.string.settings_about_jmdict_detail)) { uri.openUri(JMDICT_PROJECT) }
+        PaperLinkRow(stringResource(R.string.settings_about_licence_title), stringResource(R.string.settings_about_licence_detail)) { uri.openUri(EDRDG_LICENCE) }
         Text(
-            "Japanese is split into words by Kuromoji, under the Apache License 2.0, with the IPADIC dictionary " +
-                "(mecab-ipadic 2.7.0), copyright Nara Institute of Science and Technology, under its own licence.",
+            stringResource(R.string.settings_about_kuromoji_statement),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
-        PaperLinkRow("Kuromoji", "Japanese tokenizer, Apache License 2.0") { uri.openUri(KUROMOJI_PROJECT) }
-        PaperLinkRow("IPADIC notice", "The dictionary's copyright and licence") { uri.openUri(IPADIC_NOTICE) }
+        PaperLinkRow(stringResource(R.string.settings_about_kuromoji_title), stringResource(R.string.settings_about_kuromoji_detail)) { uri.openUri(KUROMOJI_PROJECT) }
+        PaperLinkRow(stringResource(R.string.settings_about_ipadic_title), stringResource(R.string.settings_about_ipadic_detail)) { uri.openUri(IPADIC_NOTICE) }
     }
 }
 

@@ -1,12 +1,18 @@
 package com.yomu.app.overlay
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
+@RunWith(RobolectricTestRunner::class)
 class CardActionTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
     private val bubble = TypesetBubble(1, "Luffy is coming", "ルフィは来る", 16f, listOf("Luffy is coming"), floatArrayOf(0f, 0f, 100f, 100f))
 
     @Test
@@ -15,7 +21,7 @@ class CardActionTest {
 
         val offered = bubbleCardActions.filter { it.appliesTo(card) }
 
-        assertEquals(listOf("Copy Japanese", "Read Japanese aloud", "Copy English", "Add a name from this bubble"), offered.map { it.label(card) })
+        assertEquals(listOf("Copy Japanese", "Read Japanese aloud", "Copy English", "Add a name from this bubble"), offered.map { it.label(resources, card) })
     }
 
     @Test
@@ -26,7 +32,7 @@ class CardActionTest {
 
         assertEquals(
             listOf("Copy Japanese", "Read Japanese aloud", "Copy English", "Edit the Japanese text", "Add a name from this bubble"),
-            offered.map { it.label(card) }
+            offered.map { it.label(resources, card) }
         )
     }
 
@@ -56,7 +62,7 @@ class CardActionTest {
     fun `the copy labels name the languages of the page`() {
         val card = CardBubble(bubble, SourceLanguage.KOREAN, TargetLanguage.SPANISH)
 
-        assertEquals(listOf("Copy Korean", "Copy Spanish"), listOf(CopyOriginal, CopyTranslation).map { it.label(card) })
+        assertEquals(listOf("Copy Korean", "Copy Spanish"), listOf(CopyOriginal, CopyTranslation).map { it.label(resources, card) })
     }
 
     @Test

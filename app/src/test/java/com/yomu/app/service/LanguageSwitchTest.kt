@@ -1,5 +1,7 @@
 package com.yomu.app.service
 
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
 import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
@@ -23,9 +25,13 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import org.mockito.Mockito
 
+@RunWith(RobolectricTestRunner::class)
 class LanguageSwitchTest {
+    private val resources = ApplicationProvider.getApplicationContext<Context>().resources
 
     private val prefs = MapSharedPreferences()
     private val eightGb = 8L * 1024 * 1024 * 1024
@@ -225,10 +231,10 @@ class LanguageSwitchTest {
         val qwenEntry = SlotDeliverable(qwen, "Qwen2.5 1.5B Instruct", 1L, "Apache-2.0", multilingual = true)
         val ocrEntry = SlotDeliverable("ocr", "manga-ocr", 1L, "Apache-2.0")
 
-        assertEquals("Can't write Spanish", ModelSlotSelection.languageBlock(catEntry, TargetLanguage.SPANISH))
-        assertNull(ModelSlotSelection.languageBlock(catEntry, TargetLanguage.ENGLISH))
-        assertNull(ModelSlotSelection.languageBlock(qwenEntry, TargetLanguage.SPANISH))
-        assertNull(ModelSlotSelection.languageBlock(ocrEntry, TargetLanguage.SPANISH))
+        assertEquals("Can't write Spanish", ModelSlotSelection.languageBlock(resources, catEntry, TargetLanguage.SPANISH))
+        assertNull(ModelSlotSelection.languageBlock(resources, catEntry, TargetLanguage.ENGLISH))
+        assertNull(ModelSlotSelection.languageBlock(resources, qwenEntry, TargetLanguage.SPANISH))
+        assertNull(ModelSlotSelection.languageBlock(resources, ocrEntry, TargetLanguage.SPANISH))
     }
 
     @Test
@@ -240,25 +246,25 @@ class LanguageSwitchTest {
 
         assertEquals(
             "No model for other languages fits this phone",
-            ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry, qwenEntry), onServer = false, fits = noneFit)
+            ModelSlotSelection.languageUnavailable(resources, TargetLanguage.FRENCH, listOf(catEntry, qwenEntry), onServer = false, fits = noneFit)
         )
         assertEquals(
             "No model for other languages fits this phone",
-            ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry), onServer = false, fits = allFit)
+            ModelSlotSelection.languageUnavailable(resources, TargetLanguage.FRENCH, listOf(catEntry), onServer = false, fits = allFit)
         )
-        assertNull(ModelSlotSelection.languageUnavailable(TargetLanguage.ENGLISH, listOf(catEntry), onServer = false, fits = noneFit))
-        assertNull(ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry, qwenEntry), onServer = false, fits = allFit))
+        assertNull(ModelSlotSelection.languageUnavailable(resources, TargetLanguage.ENGLISH, listOf(catEntry), onServer = false, fits = noneFit))
+        assertNull(ModelSlotSelection.languageUnavailable(resources, TargetLanguage.FRENCH, listOf(catEntry, qwenEntry), onServer = false, fits = allFit))
     }
 
     @Test
     fun `while a server model takes the pages no language is unavailable, even with no Multilingual phone model`() {
         val catEntry = SlotDeliverable(cat, "CAT-Translate 0.8B", 1L, "MIT", multilingual = false)
 
-        assertNull(ModelSlotSelection.languageUnavailable(TargetLanguage.FRENCH, listOf(catEntry), onServer = true) { false })
+        assertNull(ModelSlotSelection.languageUnavailable(resources, TargetLanguage.FRENCH, listOf(catEntry), onServer = true) { false })
     }
 
     @Test
     fun `the default keeps other languages available on any device, even with unknown memory`() {
-        assertNull(newSelection().languageUnavailable(TargetLanguage.FRENCH, 0L))
+        assertNull(newSelection().languageUnavailable(resources, TargetLanguage.FRENCH, 0L))
     }
 }

@@ -13,9 +13,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.ui.theme.PaperSlider
 import kotlin.math.roundToInt
 
@@ -34,11 +36,14 @@ internal fun CollapsibleSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val action = stringResource(if (open) R.string.translator_fold_close_action else R.string.translator_fold_open_action)
+    val state = stringResource(if (open) R.string.translator_fold_state_open else R.string.translator_fold_state_closed)
+    val resetDescription = stringResource(R.string.translator_section_reset_description, title)
     Column {
         Row(
             Modifier.fillMaxWidth()
-                .clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle)
-                .semantics { stateDescription = if (open) "Open" else "Closed" }
+                .clickable(role = Role.Button, onClickLabel = action, onClick = onToggle)
+                .semantics { stateDescription = state }
                 .heightIn(min = 60.dp)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -53,8 +58,8 @@ internal fun CollapsibleSection(
                     onClick = onReset,
                     enabled = resetEnabled,
                     colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
-                    modifier = Modifier.semantics { contentDescription = "Reset $title" }
-                ) { Text("Reset") }
+                    modifier = Modifier.semantics { contentDescription = resetDescription }
+                ) { Text(stringResource(R.string.translator_section_reset)) }
             }
             Icon(if (open) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown, contentDescription = null, tint = muted)
         }
@@ -79,7 +84,7 @@ internal fun SliderRow(label: String, text: SliderText, consequence: String, war
         }
         slider()
         Text(consequence, style = MaterialTheme.typography.bodySmall, color = if (warning) MaterialTheme.colorScheme.error else muted)
-        text.default?.let { Text("Default $it", style = MaterialTheme.typography.bodySmall, color = muted) }
+        text.default?.let { Text(stringResource(R.string.translator_slider_default, it), style = MaterialTheme.typography.bodySmall, color = muted) }
     }
 }
 

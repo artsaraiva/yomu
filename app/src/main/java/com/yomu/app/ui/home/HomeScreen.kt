@@ -8,9 +8,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.ui.settings.SaveToRecentViewModel
 import com.yomu.app.translation.AppDestination
 import com.yomu.app.ui.settings.SettingsSection
@@ -48,17 +51,17 @@ fun HomeScreen(
         item {
             Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 YomuMark(36.dp)
-                Text("Yomu", style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.home_app_name), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() })
                 Spacer(Modifier.weight(1f))
                 state.homeAction?.let { HomeAction(it.label) { onOpenDestination(it.destination) } }
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = "Settings") }
+                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings)) }
             }
         }
         // Above the reading control: it says why Yomu closed last time before the reader starts again (#594).
         state.crashOffer?.let { offer -> item { CrashCard(offer, viewModel::answerCrashOffer) } }
         item { ReadingHero(state, onRequestScreenCapture, viewModel::stopService, viewModel::openSetup) }
         if (state.serviceError) item {
-            PaperError("Couldn't start reading. Tap Start reading to try again.", viewModel::dismissServiceError)
+            PaperError(stringResource(R.string.home_service_error), viewModel::dismissServiceError)
         }
         if (state.readingStatus != ReadingStatus.NotReady) item {
             ReadingChoices(
@@ -75,26 +78,26 @@ fun HomeScreen(
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Recent", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+                        Text(stringResource(R.string.home_recent), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
                         // It counts saved pages, so while saving is off it would undercount what was translated today (#454).
-                        if (saving) pagesTodayLabel(state.pagesTranslatedToday)?.let {
+                        if (saving) pagesTodayLabel(LocalContext.current.resources, state.pagesTranslatedToday)?.let {
                             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (state.translations.isNotEmpty()) {
-                        TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onOpenRecent) { Text("See all") }
+                        TextButton(colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface), onClick = onOpenRecent) { Text(stringResource(R.string.home_see_all)) }
                     }
                 }
             }
             if (!saving) item {
-                Text("Saving is off, so new pages aren't added. You can switch it back on in Settings under Keep pages in Recent.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.home_saving_off), style = MaterialTheme.typography.bodySmall)
             }
             when {
-                state.historyLoading -> item { PaperLoading("Loading recent translations…") }
-                state.historyError -> item { PaperError("Couldn't load recent translations.", viewModel::loadRecentHistory) }
+                state.historyLoading -> item { PaperLoading(stringResource(R.string.home_recent_loading)) }
+                state.historyError -> item { PaperError(stringResource(R.string.home_recent_load_error), viewModel::loadRecentHistory) }
                 // Not while saving is off: the next translation won't appear, and the note above says why.
                 state.translations.isEmpty() -> if (saving) item {
-                    PaperEmpty("Your next translation will appear here.")
+                    PaperEmpty(stringResource(R.string.home_recent_empty))
                 }
                 else -> item { RecentCard(state.translations.take(RECENT_ON_HOME), openRecent::open) }
             }

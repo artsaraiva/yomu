@@ -10,7 +10,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.FitGrade
@@ -18,9 +21,9 @@ import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.settings.BeforeYouSwitchDialog
 import com.yomu.app.ui.settings.LanguageSheet
 import com.yomu.app.ui.settings.SettingsSection
-import com.yomu.app.ui.settings.TIGHT_FIT_LABEL
 import com.yomu.app.ui.settings.deliverableStatus
 import com.yomu.app.ui.settings.fitWarning
+import com.yomu.app.ui.settings.tightFitLabel
 import com.yomu.app.ui.settings.languageRowLabel
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSheetRow
@@ -50,25 +53,26 @@ internal fun ReadingChoices(
     var open by rememberSaveable { mutableStateOf<Choice?>(null) }
     var confirmSwitch by rememberSaveable { mutableStateOf<String?>(null) }
     val close = { open = null }
+    val resources = LocalContext.current.resources
     PaperSurface(Modifier.fillMaxWidth()) {
         Column {
-            ChoiceRow(Globe, "Language", languageRowLabel(state.sourceLanguage, state.targetLanguage, state.setupSourceLanguage)) { open = Choice.Language }
+            ChoiceRow(Globe, stringResource(R.string.home_choice_language), languageRowLabel(state.sourceLanguage, state.targetLanguage, state.setupSourceLanguage)) { open = Choice.Language }
             Divider(Modifier.padding(horizontal = 16.dp))
-            ChoiceRow(PhoneOutline, "Translator", state.translatorRowLabel()) { open = Choice.Translator }
+            ChoiceRow(PhoneOutline, stringResource(R.string.home_choice_translator), state.translatorRowLabel(resources)) { open = Choice.Translator }
         }
     }
     when (open) {
         Choice.Language -> LanguageSheet(
             source = state.sourceLanguage,
             target = state.targetLanguage,
-            sourceUnavailable = state::sourceLanguageUnavailable,
-            targetUnavailable = state::languageUnavailable,
+            sourceUnavailable = { state.sourceLanguageUnavailable(resources, it) },
+            targetUnavailable = { state.languageUnavailable(resources, it) },
             onChooseSource = onChooseSourceLanguage,
             onChooseTarget = onChooseLanguage,
             onDismiss = close,
             offerOpen = state.languageOffer != null || state.sourceLanguageOffer != null
         )
-        Choice.Translator -> PaperSheet("Translator", close) {
+        Choice.Translator -> PaperSheet(stringResource(R.string.home_choice_translator), close) {
             TranslatorRows(
                 state,
                 onPickModel = { id, asks ->
@@ -101,25 +105,26 @@ private fun TranslatorRows(
     onMoreModels: () -> Unit
 ) {
     val statuses = state.models.associate { it.id to it.status }
-    SectionLabel("On this phone", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    val resources = LocalContext.current.resources
+    SectionLabel(stringResource(R.string.home_on_this_phone), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     state.phoneRows().forEach { deliverable ->
         val selected = state.checked(deliverable)
         val grade = state.fitGrade(deliverable)
-        val languageBlock = state.languageBlock(deliverable)
+        val languageBlock = state.languageBlock(resources, deliverable)
         val detail = listOfNotNull(
-            deliverableStatus(statuses[deliverable.id], null, selected, deliverable.id == state.translationPendingId),
+            deliverableStatus(resources, statuses[deliverable.id], null, selected, deliverable.id == state.translationPendingId),
             deliverable.sizeBytes.toFileSizeString(),
-            deliverable.speed.label,
+            resources.getString(deliverable.speed.label),
             // A blocked model says why instead; "English only" beside "Can't write French" says it twice.
-            deliverable.languageLabel.takeIf { languageBlock == null },
-            fitWarning(grade),
+            deliverable.languageLabel(resources).takeIf { languageBlock == null },
+            fitWarning(resources, grade),
             languageBlock
         ).joinToString(" · ")
-        PaperSheetRow(deliverable.name, detail, selected, enabled = grade != FitGrade.WONT_FIT && languageBlock == null, warning = TIGHT_FIT_LABEL) {
+        PaperSheetRow(deliverable.name, detail, selected, enabled = grade != FitGrade.WONT_FIT && languageBlock == null, warning = tightFitLabel(resources)) {
             onPickModel(deliverable.id, state.switchReasons(deliverable).isNotEmpty())
         }
     }
-    PaperSheetRow("More models", null, checked = false, onClick = onMoreModels)
+    PaperSheetRow(stringResource(R.string.home_more_models), null, checked = false, onClick = onMoreModels)
     state.translatorGroups.forEach { group ->
         Divider(Modifier.padding(horizontal = 16.dp))
         SectionLabel(group.name, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))

@@ -1,6 +1,8 @@
 package com.yomu.app.translation
 
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
+import com.yomu.app.R
 import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
 import com.yomu.core.ModelProfile
@@ -92,7 +94,11 @@ data class LlmModelOption(
 }
 
 /** The speed label a deliverable shows in the picker (ADR-0017). */
-enum class DeliverableSpeed(val label: String) { FAST("Fast"), MEDIUM("Medium"), SLOW("Slow") }
+enum class DeliverableSpeed(@StringRes val label: Int) {
+    FAST(R.string.translator_speed_fast),
+    MEDIUM(R.string.translator_speed_medium),
+    SLOW(R.string.translator_speed_slow)
+}
 
 /** How a translation model fits this phone's memory (#590): what the picker labels it and what a switch to it warns of. */
 enum class FitGrade {

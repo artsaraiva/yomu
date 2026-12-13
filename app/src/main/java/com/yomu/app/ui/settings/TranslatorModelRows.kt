@@ -31,12 +31,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.ui.home.DownloadArrow
@@ -66,11 +69,11 @@ internal fun DownloadedCard(model: SlotDeliverable, recommended: Boolean, inUse:
                         model.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                         color = if (pickable) LocalContentColor.current else muted
                     )
-                    Text(warnedText(line, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = muted)
+                    Text(warnedText(line, stringResource(R.string.translator_fit_tight)), style = MaterialTheme.typography.bodySmall, color = muted)
                 }
                 ModelTags(model)
             }
-            IconButton(onClick = onMore) { Icon(Icons.Default.MoreVert, contentDescription = "More about ${model.name}") }
+            IconButton(onClick = onMore) { Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.translator_more_about, model.name)) }
         }
     }
 }
@@ -96,8 +99,8 @@ internal fun DownloadRow(
         ) {
             ModelSummary(model, recommended, pickable, note, failed, Modifier.weight(1f), onMore)
             when {
-                progress != null -> PaperButton("Cancel", onCancel)
-                failed -> PaperButton("Retry", onPick, enabled = pickable)
+                progress != null -> PaperButton(stringResource(R.string.translator_cancel), onCancel)
+                failed -> PaperButton(stringResource(R.string.translator_retry), onPick, enabled = pickable)
                 else -> DownloadButton(model, onPick, pickable)
             }
         }
@@ -112,20 +115,21 @@ internal fun DownloadRow(
 private fun ModelSummary(model: SlotDeliverable, recommended: Boolean, pickable: Boolean, note: String?, failed: Boolean, modifier: Modifier, onMore: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = "More about ${model.name}", onClick = onMore),
+        modifier.clip(MaterialTheme.shapes.extraSmall).clickable(onClickLabel = stringResource(R.string.translator_more_about, model.name), onClick = onMore),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (recommended) RecommendedBadge()
         Text(model.name, style = MaterialTheme.typography.titleMedium, color = if (pickable) LocalContentColor.current else muted)
         ModelTags(model)
-        note?.let { Text(warnedText(it, TIGHT_FIT_LABEL), style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else muted) }
+        note?.let { Text(warnedText(it, stringResource(R.string.translator_fit_tight)), style = MaterialTheme.typography.bodySmall, color = if (failed) MaterialTheme.colorScheme.error else muted) }
     }
 }
 
 @Composable
 private fun DownloadButton(model: SlotDeliverable, onClick: () -> Unit, enabled: Boolean) {
     val size = model.sizeBytes.toFileSizeString()
-    PaperAction(onClick, Modifier.semantics { contentDescription = "Download ${model.name}, $size" }, enabled) {
+    val description = stringResource(R.string.translator_download_description, model.name, size)
+    PaperAction(onClick, Modifier.semantics { contentDescription = description }, enabled) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(DownloadArrow, contentDescription = null, modifier = Modifier.size(20.dp))
             Text(size, style = MaterialTheme.typography.labelLarge)
@@ -145,7 +149,7 @@ internal fun TooBigCard(models: List<SlotDeliverable>, open: Boolean, onToggle: 
             drawOutline(shape.createOutline(size, layoutDirection, this), edge, style = Stroke(1.dp.toPx(), pathEffect = dash))
         }
     ) {
-        FoldRow(tooBigLabel(models.size), open, onToggle)
+        FoldRow(tooBigLabel(LocalContext.current.resources, models.size), open, onToggle)
         if (open) models.forEach { model ->
             Divider(Modifier.padding(horizontal = 16.dp))
             Row(
@@ -162,10 +166,12 @@ internal fun TooBigCard(models: List<SlotDeliverable>, open: Boolean, onToggle: 
 /** A row that folds the rows after it away; [label] says what is behind it. */
 @Composable
 internal fun FoldRow(label: String, open: Boolean, onToggle: () -> Unit) {
+    val action = stringResource(if (open) R.string.translator_fold_close_action else R.string.translator_fold_open_action)
+    val state = stringResource(if (open) R.string.translator_fold_state_open else R.string.translator_fold_state_closed)
     Row(
         Modifier.fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onToggle)
-            .semantics { stateDescription = if (open) "Open" else "Closed" }
+            .clickable(role = Role.Button, onClickLabel = action, onClick = onToggle)
+            .semantics { stateDescription = state }
             .heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -180,7 +186,7 @@ internal fun FoldRow(label: String, open: Boolean, onToggle: () -> Unit) {
 @Composable
 internal fun ModelTags(model: SlotDeliverable) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        modelTags(model).forEach { ModelTag(it) }
+        modelTags(LocalContext.current.resources, model).forEach { ModelTag(it) }
     }
 }
 

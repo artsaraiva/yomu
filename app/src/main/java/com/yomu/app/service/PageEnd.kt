@@ -1,12 +1,11 @@
 package com.yomu.app.service
 
-import com.yomu.app.overlay.ADJUST_BOX
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.translation.ReaderAction
 import com.yomu.app.translation.Translator
 import com.yomu.pipeline.PipelineResult
 import com.yomu.pipeline.NO_BUBBLES_FOUND
-import com.yomu.pipeline.translation.readerFailure
-import com.yomu.pipeline.translation.untranslatedNotice
 
 /**
  * How a finished page ends on screen: [shown] is the page to draw, or null when there is none worth drawing;
@@ -22,15 +21,13 @@ internal data class PageEnd(
     val switchesAutoModeOff: Boolean = false
 )
 
-/** What a region whose bubbles all failed OCR's gates says. */
-private const val NOTHING_READABLE = "Nothing readable in the box"
-
 /**
  * What a box just drawn says until the reader has opened one for an edit (#608). With [touchExploration], a screen
  * reader's, a double-tap reaches the button as a click, so the hint names the action the button offers instead.
  */
-internal fun boxEditHint(touchExploration: Boolean): String =
-    if (touchExploration) "To move or resize the box, use the button's $ADJUST_BOX action" else "Double-tap the button to move or resize the box"
+internal fun boxEditHint(resources: Resources, touchExploration: Boolean): String =
+    if (touchExploration) resources.getString(R.string.service_box_edit_hint_screen_reader, resources.getString(R.string.overlay_adjust_box))
+    else resources.getString(R.string.service_box_edit_hint)
 
 /**
  * How a page that stopped before the pipeline gave a result ends: [statusLine] is what the status line says, or null
@@ -50,6 +47,7 @@ internal data class StoppedPage(val statusLine: String?, val switchesAutoModeOff
  * failure ends on [boxEditHint] when given, on a line of its own (#608).
  */
 internal fun pageEnd(
+    resources: Resources,
     result: PipelineResult?,
     translator: Translator?,
     autoModeOn: Boolean = false,
@@ -59,15 +57,20 @@ internal fun pageEnd(
 ): PageEnd {
     val translation = result?.translationResult
     val message = translation?.errorCode?.let { translator?.readerMessage(it) }
-    val failure = translation?.let { page -> message?.text ?: page.readerFailure() }
+    val failure = translation?.let { page -> message?.text ?: page.readerFailure(resources) }
     val shown = result?.takeIf { failure == null || it.translationResult.translations.any { bubble -> bubble.answered } }
     // A null result has no failure here: the pipeline already put its own "Failed: …" on the status line.
+    val offNotice = resources.getString(R.string.service_auto_mode_off).takeIf { autoModeOn }
     val failureLine = failure?.let { text ->
-        listOfNotNull(if (shown != null) text else "Failed: $text", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
+        listOfNotNull(if (shown != null) text else resources.getString(R.string.service_page_failed, text), offNotice).joinToString("\n")
     }
     val statusLine = failureLine ?: shown?.let {
-        val lines = if (region && it.translationResult.translations.isEmpty()) listOfNotNull(NOTHING_READABLE.takeUnless { byAutoMode })
-        else listOfNotNull(it.translationResult.untranslatedNotice(), translator?.pageNote())
+        // A region whose bubbles all failed OCR's gates says nothing was readable.
+        val lines = if (region && it.translationResult.translations.isEmpty()) {
+            listOfNotNull(resources.getString(R.string.service_nothing_readable).takeUnless { byAutoMode })
+        } else {
+            listOfNotNull(it.translationResult.untranslatedNotice(resources), translator?.pageNote())
+        }
         (lines + listOfNotNull(boxEditHint)).joinToString("\n").ifEmpty { null }
     }
     val action = message?.action
@@ -79,8 +82,9 @@ internal fun pageEnd(
  * says (#573), unless it found no bubbles: auto mode reacts to any screen that settles, so that is no failure, and a
  * page auto mode started, [byAutoMode], then draws nothing. A page the reader tapped says so as it always has.
  */
-internal fun stoppedPage(reason: String, autoModeOn: Boolean, byAutoMode: Boolean): StoppedPage {
-    if (reason == NO_BUBBLES_FOUND) return StoppedPage("Failed: $reason".takeUnless { byAutoMode }, switchesAutoModeOff = false)
-    val line = listOfNotNull("Failed: $reason", AutoModeStore.OFF_NOTICE.takeIf { autoModeOn }).joinToString("\n")
+internal fun stoppedPage(resources: Resources, reason: String, autoModeOn: Boolean, byAutoMode: Boolean): StoppedPage {
+    val failed = resources.getString(R.string.service_page_failed, pipelineMessage(resources, reason))
+    if (reason == NO_BUBBLES_FOUND) return StoppedPage(failed.takeUnless { byAutoMode }, switchesAutoModeOff = false)
+    val line = listOfNotNull(failed, resources.getString(R.string.service_auto_mode_off).takeIf { autoModeOn }).joinToString("\n")
     return StoppedPage(line, switchesAutoModeOff = autoModeOn)
 }

@@ -1,6 +1,8 @@
 package com.yomu.app.translation
 
 import android.content.SharedPreferences
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.core.GenerationParams
 import com.yomu.core.TranslationSlot
 import com.yomu.ml.LlamaTranslationBridge
@@ -61,7 +63,10 @@ class Translator(
     companion object {
         const val ON_DEVICE_ID = "on-device"
 
-        /** The llama.cpp slot, which is also the fallback when the reader's choice can't run. */
+        /**
+         * The llama.cpp slot, which is also the fallback when the reader's choice can't run. Its name is never shown:
+         * the phone's own models and the Translator page's "On this phone" side speak for it.
+         */
         fun onDevice(llamaSlot: LlamaTranslationBridge): Translator =
             Translator(ON_DEVICE_ID, "On this phone", { true }, lazyOf(llamaSlot))
 
@@ -69,19 +74,19 @@ class Translator(
 
         /**
          * The network translator (ADR-0023): it can run once [store] is set up. Its slot reads the server's
-         * settings and the reader's sampler fields in [prefs] again for every page.
+         * settings and the reader's sampler fields in [prefs] again for every page. Its texts come from [resources].
          */
-        fun network(store: ServerSettingsStore, prefs: SharedPreferences, client: OkHttpClient): Translator =
+        fun network(store: ServerSettingsStore, prefs: SharedPreferences, client: OkHttpClient, resources: Resources): Translator =
             Translator(
-                NETWORK_ID, "Your server", store::isSetUp,
+                NETWORK_ID, resources.getString(R.string.translator_network_name), store::isSetUp,
                 slot = lazy {
                     NetworkTranslationSlot(client, config = {
                         store.translatorConfig()?.copy(generation = readerGeneration(prefs)) ?: NOT_SET_UP
                     })
                 },
-                readerMessages = NetworkTranslatorEntries.readerMessages,
-                pickerEntries = { active -> NetworkTranslatorEntries.pickerEntries(store, active) },
-                homeAction = { chosen -> NetworkTranslatorEntries.homeAction(store, chosen) }
+                readerMessages = NetworkTranslatorEntries.readerMessages(resources),
+                pickerEntries = { active -> NetworkTranslatorEntries.pickerEntries(resources, store, active) },
+                homeAction = { chosen -> NetworkTranslatorEntries.homeAction(resources, store, chosen) }
             )
 
         // No address, so the slot fails the page before any request: canRun said yes, then the address changed.

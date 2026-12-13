@@ -11,8 +11,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.TranslationEntity
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSurface
@@ -68,7 +71,7 @@ private fun RecentRow(translation: TranslationEntity, time: String, onClick: () 
                     maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    recentDetail(time, translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
+                    recentDetail(LocalContext.current.resources, time, translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted
                 )
@@ -81,11 +84,11 @@ private fun RecentRow(translation: TranslationEntity, time: String, onClick: () 
 @Composable
 private fun RecentTextSheet(translation: TranslationEntity, onDismiss: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    PaperSheet("Translation", onDismiss) {
+    PaperSheet(stringResource(R.string.home_recent_translation_sheet), onDismiss) {
         SelectionContainer {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    recentDetail(savedAt(translation), translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
+                    recentDetail(LocalContext.current.resources, savedAt(translation), translation.bubbleCount, translation.sourceLanguage, translation.targetLanguage),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted
                 )

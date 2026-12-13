@@ -1,5 +1,8 @@
 package com.yomu.app.ui.settings
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.detection.DetectionThresholdStore
 import com.yomu.app.translation.LlmModelCatalog
@@ -9,32 +12,38 @@ import com.yomu.core.RuntimeLimits
 import kotlin.math.abs
 
 /** The Advanced page's sections, in the order it lists them (#549). */
-internal enum class AdvancedSection(val title: String, val appliedNote: String? = null) {
-    BubbleFinding("Bubble finding", "Applied on the next page"),
-    TextReading("Text reading"),
-    Generation("Generation", "Applied on the next page"),
-    Performance("Performance", "Applied on the next page"),
-    LiveUsage("Live usage")
+internal enum class AdvancedSection(@StringRes val title: Int, @StringRes val appliedNote: Int? = null) {
+    BubbleFinding(R.string.translator_section_bubble_finding, R.string.translator_section_applied_next_page),
+    TextReading(R.string.translator_section_text_reading),
+    Generation(R.string.translator_section_generation, R.string.translator_section_applied_next_page),
+    Performance(R.string.translator_section_performance, R.string.translator_section_applied_next_page),
+    LiveUsage(R.string.translator_section_live_usage)
 }
 
 /** The one line a closed section shows about its current state. */
-internal fun SettingsUiState.summary(section: AdvancedSection): String = when (section) {
+internal fun SettingsUiState.summary(resources: Resources, section: AdvancedSection): String = when (section) {
     AdvancedSection.BubbleFinding -> {
         val threshold = thresholdText(detectionThreshold)
-        "${selectedName(ModelType.DETECTION)} · threshold ${if (threshold.default == null) "at default" else threshold.value}"
+        val detector = selectedName(resources, ModelType.DETECTION)
+        if (threshold.default == null) resources.getString(R.string.translator_summary_bubble_finding_default, detector)
+        else resources.getString(R.string.translator_summary_bubble_finding_changed, detector, threshold.value)
     }
-    AdvancedSection.TextReading -> selectedName(ModelType.OCR)
-    AdvancedSection.Generation -> "Sampler · ${if (generationOverridden) "changed from this model's defaults" else "this model's defaults"}"
+    AdvancedSection.TextReading -> selectedName(resources, ModelType.OCR)
+    AdvancedSection.Generation -> resources.getString(
+        if (generationOverridden) R.string.translator_summary_generation_changed else R.string.translator_summary_generation_default
+    )
     AdvancedSection.Performance -> {
         val threads = resourceLimits.getValue(ResourceLimit.THREADS)
-        "$threads ${if (threads == 1) "thread" else "threads"} · ${resourceLimits.getValue(ResourceLimit.CONTEXT_TOKENS)} tokens · " +
-            "${resourceLimits.getValue(ResourceLimit.FIT_BUDGET_PERCENT)}% memory"
+        resources.getQuantityString(
+            R.plurals.translator_summary_performance, threads,
+            threads, resourceLimits.getValue(ResourceLimit.CONTEXT_TOKENS), resourceLimits.getValue(ResourceLimit.FIT_BUDGET_PERCENT)
+        )
     }
-    AdvancedSection.LiveUsage -> "Memory, CPU and the last page's time"
+    AdvancedSection.LiveUsage -> resources.getString(R.string.translator_summary_live_usage)
 }
 
-private fun SettingsUiState.selectedName(type: ModelType): String =
-    deliverables[type].orEmpty().firstOrNull { it.id == selectedIds[type] }?.name ?: "No model selected"
+private fun SettingsUiState.selectedName(resources: Resources, type: ModelType): String =
+    deliverables[type].orEmpty().firstOrNull { it.id == selectedIds[type] }?.name ?: resources.getString(R.string.translator_no_model_selected)
 
 /** Whether [section] holds a value off its default, which is when its Reset does anything. */
 internal fun SettingsUiState.canReset(section: AdvancedSection): Boolean = when (section) {
@@ -45,8 +54,8 @@ internal fun SettingsUiState.canReset(section: AdvancedSection): Boolean = when 
 }
 
 /** One message naming every stored value in [labels] that was recovered to its default, or null for none. */
-internal fun recoveryWarning(labels: List<String>): String? =
-    labels.takeIf { it.isNotEmpty() }?.let { "Some saved settings were invalid and are using their defaults: ${it.joinToString()}." }
+internal fun recoveryWarning(resources: Resources, labels: List<String>): String? =
+    labels.takeIf { it.isNotEmpty() }?.let { resources.getString(R.string.translator_recovery_warning, it.joinToString()) }
 
 /** What a slider row says beside its label: the value now, and the default only while the value differs from it. */
 internal data class SliderText(val value: String, val default: String?)
@@ -54,12 +63,12 @@ internal data class SliderText(val value: String, val default: String?)
 private fun <T> sliderText(value: T, default: T, format: (T) -> String): SliderText =
     SliderText(format(value), format(default).takeIf { value != default })
 
-internal fun limitText(limit: ResourceLimit, value: Int, cores: Int = RuntimeLimits.MAX_THREADS): SliderText =
+internal fun limitText(resources: Resources, limit: ResourceLimit, value: Int, cores: Int = RuntimeLimits.MAX_THREADS): SliderText =
     sliderText(value, limit.default) {
         when (limit) {
-            ResourceLimit.THREADS -> "$it of $cores cores"
-            ResourceLimit.CONTEXT_TOKENS -> "$it tokens"
-            ResourceLimit.FIT_BUDGET_PERCENT -> "$it% of this phone"
+            ResourceLimit.THREADS -> resources.getString(R.string.translator_limit_threads_value, it, cores)
+            ResourceLimit.CONTEXT_TOKENS -> resources.getString(R.string.translator_limit_tokens_value, it)
+            ResourceLimit.FIT_BUDGET_PERCENT -> resources.getString(R.string.translator_limit_budget_value, it)
         }
     }
 
@@ -81,18 +90,20 @@ internal fun generationText(bound: GenerationBound, value: Float, default: Float
 internal val GenerationBound.label: String
     get() = name.lowercase().replace('_', '-').replaceFirstChar { it.uppercase() }
 
-internal val GenerationBound.consequence: String
+@get:StringRes
+internal val GenerationBound.consequence: Int
     get() = when (this) {
-        GenerationBound.TEMPERATURE -> "Lower keeps to the likeliest wording, higher varies it."
-        GenerationBound.TOP_K -> "How many candidate words each step picks from. On the phone only."
-        GenerationBound.TOP_P -> "Lower drops more of the unlikely words."
+        GenerationBound.TEMPERATURE -> R.string.translator_generation_temperature_consequence
+        GenerationBound.TOP_K -> R.string.translator_generation_top_k_consequence
+        GenerationBound.TOP_P -> R.string.translator_generation_top_p_consequence
     }
 
-internal val ResourceLimit.label: String
+@get:StringRes
+internal val ResourceLimit.label: Int
     get() = when (this) {
-        ResourceLimit.THREADS -> "Threads"
-        ResourceLimit.CONTEXT_TOKENS -> "Context size"
-        ResourceLimit.FIT_BUDGET_PERCENT -> "Memory budget"
+        ResourceLimit.THREADS -> R.string.translator_limit_threads
+        ResourceLimit.CONTEXT_TOKENS -> R.string.translator_limit_context
+        ResourceLimit.FIT_BUDGET_PERCENT -> R.string.translator_limit_budget
     }
 
 /** What a limit's slider says below it: what moving it costs, or a [warning] the slider shows in the error colour. */
@@ -102,15 +113,18 @@ internal data class LimitCaption(val text: String, val warning: Boolean = false)
  * The caption under [limit]'s slider at [value]. A memory budget above the shipped default warns (#595): the S23 kills
  * that set the default don't move with the slider, so the larger models it lets in may close Yomu.
  */
-internal fun limitCaption(limit: ResourceLimit, value: Int): LimitCaption {
+internal fun limitCaption(resources: Resources, limit: ResourceLimit, value: Int): LimitCaption {
     val default = LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT
-    if (limit == ResourceLimit.FIT_BUDGET_PERCENT && value > default) return LimitCaption("Above $default%, larger models may close Yomu.", warning = true)
-    return LimitCaption(limit.consequence)
+    if (limit == ResourceLimit.FIT_BUDGET_PERCENT && value > default) {
+        return LimitCaption(resources.getString(R.string.translator_limit_budget_warning, default), warning = true)
+    }
+    return LimitCaption(resources.getString(limit.consequence))
 }
 
-private val ResourceLimit.consequence: String
+@get:StringRes
+private val ResourceLimit.consequence: Int
     get() = when (this) {
-        ResourceLimit.THREADS -> "Fewer keeps the phone responsive but translates slower."
-        ResourceLimit.CONTEXT_TOKENS -> "Smaller uses less memory; a long page may go line by line."
-        ResourceLimit.FIT_BUDGET_PERCENT -> "Models that need more are not offered."
+        ResourceLimit.THREADS -> R.string.translator_limit_threads_consequence
+        ResourceLimit.CONTEXT_TOKENS -> R.string.translator_limit_context_consequence
+        ResourceLimit.FIT_BUDGET_PERCENT -> R.string.translator_limit_budget_consequence
     }

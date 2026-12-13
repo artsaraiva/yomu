@@ -8,7 +8,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.core.GenerationBound
 import com.yomu.core.GenerationParams
 import kotlin.math.roundToInt
@@ -26,7 +28,7 @@ internal fun RecoveryWarning(message: String) {
         border = BorderStroke(2.dp, MaterialTheme.colorScheme.error), modifier = Modifier.fillMaxWidth()
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Default.Warning, contentDescription = "Warning", tint = MaterialTheme.colorScheme.error)
+            Icon(Icons.Default.Warning, contentDescription = stringResource(R.string.translator_warning_description), tint = MaterialTheme.colorScheme.error)
             Text(message, style = MaterialTheme.typography.bodyMedium)
         }
     }
@@ -42,8 +44,7 @@ internal fun GenerationControls(
 ) {
     warning?.let { RecoveryWarning(it) }
     Text(
-        "For the translation model, on this phone or on your server. A value you change applies to every model; " +
-            "the rest follow what each model's maker recommends.",
+        stringResource(R.string.translator_generation_intro),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -54,7 +55,7 @@ internal fun GenerationControls(
 private fun GenerationSlider(bound: GenerationBound, stored: Float, default: Float, onChange: (GenerationBound, Float) -> Unit) {
     // Local while dragging; saved once on release so a drag does not queue a profile swap per frame.
     var value by remember(stored) { mutableFloatStateOf(stored) }
-    SliderRow(bound.label, generationText(bound, value, default), bound.consequence) {
+    SliderRow(bound.label, generationText(bound, value, default), stringResource(bound.consequence)) {
         SteppedSlider(
             position = ((value - bound.min) / bound.step).roundToInt(),
             positions = bound.positions,

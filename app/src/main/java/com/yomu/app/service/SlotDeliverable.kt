@@ -1,5 +1,7 @@
 package com.yomu.app.service
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.DeliverableSpeed
 import com.yomu.app.translation.FitBudget
@@ -25,7 +27,11 @@ data class SlotDeliverable(
     /** Null for reading models and custom models, which carry no curated source-language gate. */
     val sourceLanguages: Set<SourceLanguage>? = null
 ) {
-    val languageLabel: String? get() = multilingual?.let { if (it) "${TargetLanguage.entries.size} languages" else "English only" }
+    /** The languages it writes, as the reader reads them, or null for a reading model. */
+    fun languageLabel(resources: Resources): String? = multilingual?.let {
+        val count = TargetLanguage.entries.size
+        if (it) resources.getQuantityString(R.plurals.service_languages_count, count, count) else resources.getString(R.string.service_english_only)
+    }
 
     /** Read off the download size unless the entry states its own, so a reader is told the same thing on every device. */
     val speed: DeliverableSpeed

@@ -1,5 +1,7 @@
 package com.yomu.app.service
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.FitBudget
@@ -88,7 +90,7 @@ class ModelSlotSelection(
         if (!pickable(type, id, totalMemBytes)) return false
         if (type == ModelType.LLM) {
             val deliverable = deliverables(type).firstOrNull { it.id == id }
-            pendingLanguages.dropUnless(id) { source -> deliverable == null || sourceLanguageBlock(deliverable, source) == null }
+            pendingLanguages.dropUnless(id) { source -> deliverable == null || !cannotRead(deliverable, source) }
         }
         when {
             id == selectedId(type) -> {
@@ -109,8 +111,8 @@ class ModelSlotSelection(
     fun pickable(type: ModelType, id: String, totalMemBytes: Long): Boolean {
         val deliverable = deliverables(type).firstOrNull { it.id == id } ?: return false
         return fits(id, fitBudget(totalMemBytes)) &&
-            languageBlock(deliverable, languages.load()) == null &&
-            sourceLanguageBlock(deliverable, sourceLanguage()) == null
+            !cannotWrite(deliverable, languages.load()) &&
+            !cannotRead(deliverable, sourceLanguage())
     }
 
     fun fitBudget(totalMemBytes: Long): FitBudget = FitBudget(
@@ -157,7 +159,7 @@ class ModelSlotSelection(
      */
     suspend fun switchLanguage(language: TargetLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
-        val englishOnly = blockedLlm(options) { languageBlock(it, language) != null }
+        val englishOnly = blockedLlm(options) { cannotWrite(it, language) }
         if (englishOnly == null) {
             pendingLanguages.clearTarget()
             languages.save(language)
@@ -173,7 +175,7 @@ class ModelSlotSelection(
      */
     suspend fun switchSourceLanguage(source: SourceLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
-        val blocked = blockedLlm(options) { sourceLanguageBlock(it, source) != null }
+        val blocked = blockedLlm(options) { cannotRead(it, source) }
         val neededOcr = ocrModelId(source)
             .takeIf { it != ModelManager.SLOT_DEFAULTS.getValue(ModelType.OCR) && models.getModel(it)?.status != ModelStatus.READY }
         if (blocked == null && neededOcr == null) {
@@ -221,12 +223,12 @@ class ModelSlotSelection(
     )
 
     /** Why [language] can't be chosen on this device, or null; never while an off-device translator takes the pages. */
-    fun languageUnavailable(language: TargetLanguage, totalMemBytes: Long): String? =
-        fitBudget(totalMemBytes).let { budget -> languageUnavailable(language, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
+    fun languageUnavailable(resources: Resources, language: TargetLanguage, totalMemBytes: Long): String? =
+        fitBudget(totalMemBytes).let { budget -> languageUnavailable(resources, language, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
 
     /** Why [source] can't be chosen on this device, or null; never while an off-device translator takes the pages. */
-    fun sourceLanguageUnavailable(source: SourceLanguage, totalMemBytes: Long): String? =
-        fitBudget(totalMemBytes).let { budget -> sourceLanguageUnavailable(source, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
+    fun sourceLanguageUnavailable(resources: Resources, source: SourceLanguage, totalMemBytes: Long): String? =
+        fitBudget(totalMemBytes).let { budget -> sourceLanguageUnavailable(resources, source, deliverables(ModelType.LLM), translatesOffDevice()) { fits(it.id, budget) } }
 
     private fun translatesOffDevice(): Boolean = !translation.phoneTranslates()
 
@@ -277,14 +279,18 @@ class ModelSlotSelection(
     }
 
     companion object {
-        const val NO_MULTILINGUAL_FIT = NO_MULTILINGUAL_FIT_MESSAGE
-        fun languageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? = targetLanguageBlock(deliverable, language)
-        fun languageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? = combinedLanguageBlock(deliverable, source, target)
-        fun languageUnavailable(language: TargetLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
-            targetLanguageUnavailable(language, deliverables, onServer, fits)
-        fun sourceLanguageBlock(deliverable: SlotDeliverable, source: SourceLanguage): String? = sourceLanguageBlockFor(deliverable, source)
-        fun sourceLanguageUnavailable(source: SourceLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
-            sourceLanguageUnavailableFor(source, deliverables, onServer, fits)
+        @StringRes
+        val NO_MULTILINGUAL_FIT: Int = NO_MULTILINGUAL_FIT_MESSAGE
+        fun languageBlock(resources: Resources, deliverable: SlotDeliverable, language: TargetLanguage): String? =
+            targetLanguageBlock(resources, deliverable, language)
+        fun languageBlock(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
+            combinedLanguageBlock(resources, deliverable, source, target)
+        fun languageUnavailable(resources: Resources, language: TargetLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
+            targetLanguageUnavailable(resources, language, deliverables, onServer, fits)
+        fun sourceLanguageBlock(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage): String? =
+            sourceLanguageBlockFor(resources, deliverable, source)
+        fun sourceLanguageUnavailable(resources: Resources, source: SourceLanguage, deliverables: List<SlotDeliverable>, onServer: Boolean, fits: (SlotDeliverable) -> Boolean): String? =
+            sourceLanguageUnavailableFor(resources, source, deliverables, onServer, fits)
         fun switchReasons(deliverable: SlotDeliverable, budget: FitBudget): Set<SwitchReason> = deliverableSwitchReasons(deliverable, budget)
         fun fitGrade(id: String, budget: FitBudget): FitGrade = deliverableFitGrade(id, budget)
         // Unreadable RAM (0 bytes) leaves only the exempt default (#298).

@@ -30,15 +30,16 @@ import org.robolectric.annotation.Config
 @Config(qualifiers = "w360dp-h1200dp-xhdpi")
 class LanguageSheetTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+    private val resources get() = compose.activity.resources
 
     private val cat = SlotDeliverable("cat", "CAT-Translate 1.4B", 900_000_000L, "MIT", multilingual = false, sourceLanguages = setOf(SourceLanguage.JAPANESE))
     private val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", 1_073_741_824L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
 
     @Test
     fun `languageLabel formats source arrow target`() {
-        assertEquals("Japanese → English", languageLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
-        assertEquals("Korean → English", languageLabel(SourceLanguage.KOREAN, TargetLanguage.ENGLISH))
-        assertEquals("Korean → Brazilian Portuguese", languageLabel(SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE))
+        assertEquals("Japanese → English", languageLabel(resources, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
+        assertEquals("Korean → English", languageLabel(resources, SourceLanguage.KOREAN, TargetLanguage.ENGLISH))
+        assertEquals("Korean → Brazilian Portuguese", languageLabel(resources, SourceLanguage.KOREAN, TargetLanguage.BRAZILIAN_PORTUGUESE))
     }
 
     @Test
@@ -48,11 +49,11 @@ class LanguageSheetTest {
 
         assertEquals(
             "CAT-Translate 1.4B can't read Korean. Qwen2.5 1.5B Instruct can read Korean. It downloads 1.0 GB first.",
-            sourceLanguageOfferText(withDownload)
+            sourceLanguageOfferText(resources, withDownload)
         )
         assertEquals(
             "CAT-Translate 1.4B can't read Korean. Qwen2.5 1.5B Instruct can read Korean. It's already on this phone.",
-            sourceLanguageOfferText(alreadyOnPhone)
+            sourceLanguageOfferText(resources, alreadyOnPhone)
         )
     }
 
@@ -142,7 +143,7 @@ class LanguageSheetTest {
 
         compose.onNodeWithText("Download Chinese text reader?").assertIsDisplayed()
         compose.onNodeWithText("Reading Chinese needs the Chinese text reader. It downloads 22 MB first.").assertIsDisplayed()
-        compose.onNodeWithText(DATA_LIMIT_WARNING).assertDoesNotExist()
+        compose.onNodeWithText(resources.getString(DATA_LIMIT_WARNING)).assertDoesNotExist()
         compose.onNodeWithText("Download").performClick()
         assertTrue(accepted)
     }
@@ -175,7 +176,7 @@ class LanguageSheetTest {
         compose.onNodeWithText(
             "CAT-Translate 1.4B can't read Chinese. Switching to Qwen2.5 1.5B Instruct and adding the Chinese text reader downloads 1.0 GB total."
         ).assertIsDisplayed()
-        compose.onNodeWithText(DATA_LIMIT_WARNING).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(DATA_LIMIT_WARNING)).assertIsDisplayed()
         compose.onNodeWithText("Switch and download").performClick()
         assertTrue(accepted)
     }
@@ -193,17 +194,17 @@ class LanguageSheetTest {
 
         assertEquals(
             "CAT-Translate 1.4B can't read Chinese. Qwen2.5 1.5B Instruct is already on this phone, and adding the Chinese text reader downloads 22 MB.",
-            sourceLanguageOfferText(offer)
+            sourceLanguageOfferText(resources, offer)
         )
     }
 
     @Test
     fun `languageRowLabel appends pending source language while its download is running`() {
-        assertEquals("Japanese → English", languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, null))
-        assertEquals("Japanese → English", languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.JAPANESE))
+        assertEquals("Japanese → English", languageRowLabel(resources, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, null))
+        assertEquals("Japanese → English", languageRowLabel(resources, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.JAPANESE))
         assertEquals(
             "Japanese → English · Chinese when downloaded",
-            languageRowLabel(SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.CHINESE)
+            languageRowLabel(resources, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, SourceLanguage.CHINESE)
         )
     }
 }

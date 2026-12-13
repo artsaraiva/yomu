@@ -5,6 +5,7 @@ import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Switch
 import android.widget.TextView
+import com.yomu.app.R
 import com.yomu.app.service.AutoModeStore
 import com.yomu.app.ui.theme.YomuColors
 
@@ -32,20 +33,20 @@ class OverlayAutoModeSwitch(
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(TextView(context).apply {
-                text = "Auto mode"
+                setText(R.string.overlay_panel_auto_mode)
                 textSize = 16f
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 label = this
             })
             addView(Switch(context).apply {
-                styleAsPanelSwitch("Auto mode")
+                styleAsPanelSwitch(context.getString(R.string.overlay_panel_auto_mode))
                 isChecked = on
                 setOnCheckedChangeListener { _, checked -> flipped(checked) }
                 switch = this
             })
         })
         addView(TextView(context).apply {
-            text = AutoModeStore.description(translatesOnServer())
+            setText(AutoModeStore.description(translatesOnServer()))
             textSize = 13f
             description = this
         })

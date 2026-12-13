@@ -90,14 +90,14 @@ class OverlaySourceSwitchTest {
 
     @Test
     fun `sourceOcrHint shows 22 MB download hint for Chinese until pp_ocrv6_zh is ready`() {
-        assertNull(sourceOcrHint(SourceLanguage.JAPANESE, emptySet()))
-        assertNull(sourceOcrHint(SourceLanguage.KOREAN, emptySet()))
-        assertEquals("22 MB download (open Yomu)", sourceOcrHint(SourceLanguage.CHINESE, emptySet()))
+        assertNull(sourceOcrHint(RuntimeEnvironment.getApplication().resources, SourceLanguage.JAPANESE, emptySet()))
+        assertNull(sourceOcrHint(RuntimeEnvironment.getApplication().resources, SourceLanguage.KOREAN, emptySet()))
+        assertEquals("22 MB download (open Yomu)", sourceOcrHint(RuntimeEnvironment.getApplication().resources, SourceLanguage.CHINESE, emptySet()))
         assertEquals(
             "22 MB download (open Yomu)",
-            sourceOcrHint(SourceLanguage.CHINESE, setOf(Constants.HAYAI_OCR_MODEL_ID))
+            sourceOcrHint(RuntimeEnvironment.getApplication().resources, SourceLanguage.CHINESE, setOf(Constants.HAYAI_OCR_MODEL_ID))
         )
-        assertNull(sourceOcrHint(SourceLanguage.CHINESE, setOf(Constants.PP_OCRV6_ZH_MODEL_ID)))
+        assertNull(sourceOcrHint(RuntimeEnvironment.getApplication().resources, SourceLanguage.CHINESE, setOf(Constants.PP_OCRV6_ZH_MODEL_ID)))
     }
 
     @Test

@@ -1,5 +1,8 @@
 package com.yomu.app.ui.home
 
+import android.content.res.Resources
+import com.yomu.app.R
+import com.yomu.app.ui.label
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
@@ -50,13 +53,19 @@ fun recentPreview(saved: String): String = recentBubbles(saved).joinToString(" "
  * A Recent row's small print: [time], the bubble count and the language pair [sourceLanguageCode] and
  * [targetLanguageCode] name, when Yomu knows the target language (ADR-0027).
  */
-fun recentDetail(time: String, bubbleCount: Int, sourceLanguageCode: String, targetLanguageCode: String): String = listOfNotNull(
-    time,
-    "$bubbleCount ${if (bubbleCount == 1) "bubble" else "bubbles"}",
-    TargetLanguage.fromCode(targetLanguageCode)?.let { target ->
-        "${SourceLanguage.fromCode(sourceLanguageCode).promptName} → ${target.promptName}"
-    }
-).joinToString(" · ")
+fun recentDetail(resources: Resources, time: String, bubbleCount: Int, sourceLanguageCode: String, targetLanguageCode: String): String =
+    listOfNotNull(
+        time,
+        resources.getQuantityString(R.plurals.home_recent_bubbles, bubbleCount, bubbleCount),
+        TargetLanguage.fromCode(targetLanguageCode)?.let { target ->
+            resources.getString(
+                R.string.home_recent_language_pair,
+                resources.getString(SourceLanguage.fromCode(sourceLanguageCode).label),
+                resources.getString(target.label)
+            )
+        }
+    ).joinToString(" · ")
 
 /** Today's count of saved pages, or null before the first, so Home shows no "0 pages today" over older pages (#631). */
-fun pagesTodayLabel(pages: Int): String? = if (pages == 0) null else "$pages ${if (pages == 1) "page" else "pages"} today"
+fun pagesTodayLabel(resources: Resources, pages: Int): String? =
+    if (pages == 0) null else resources.getQuantityString(R.plurals.home_pages_today, pages, pages)

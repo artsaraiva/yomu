@@ -1,6 +1,10 @@
 package com.yomu.app.service
 
+import android.content.res.Resources
+import androidx.annotation.StringRes
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
+import com.yomu.app.ui.label
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
@@ -34,32 +38,42 @@ sealed interface LanguageSwitch {
     }
 }
 
-internal const val NO_MULTILINGUAL_FIT_MESSAGE = "No model for other languages fits this phone"
+@StringRes
+internal val NO_MULTILINGUAL_FIT_MESSAGE: Int = R.string.service_no_multilingual_model_fits
+
+/** Whether [deliverable] can't translate into [language]. Reading models write no language. */
+internal fun cannotWrite(deliverable: SlotDeliverable, language: TargetLanguage): Boolean =
+    language != TargetLanguage.ENGLISH && deliverable.multilingual == false
+
+/** Whether [deliverable] can't read [source]. Reading and custom models carry no curated gate. */
+internal fun cannotRead(deliverable: SlotDeliverable, source: SourceLanguage): Boolean =
+    deliverable.sourceLanguages?.let { source !in it } == true
 
 /** Why [deliverable] can't translate into [language], or null when it can. Reading models write no language. */
-internal fun targetLanguageBlock(deliverable: SlotDeliverable, language: TargetLanguage): String? =
-    "Can't write ${language.promptName}".takeIf { language != TargetLanguage.ENGLISH && deliverable.multilingual == false }
+internal fun targetLanguageBlock(resources: Resources, deliverable: SlotDeliverable, language: TargetLanguage): String? =
+    if (cannotWrite(deliverable, language)) resources.getString(R.string.service_cannot_write_language, resources.getString(language.label)) else null
 
 /**
  * Why [language] can't be chosen, or null: any language but English needs a Multilingual model that [fits].
  * English only is a phone-model rule, so nothing is refused while an off-device translator takes the pages ([onServer]).
  */
 internal fun targetLanguageUnavailable(
+    resources: Resources,
     language: TargetLanguage,
     deliverables: List<SlotDeliverable>,
     onServer: Boolean,
     fits: (SlotDeliverable) -> Boolean
-): String? = NO_MULTILINGUAL_FIT_MESSAGE.takeIf {
+): String? = resources.getString(NO_MULTILINGUAL_FIT_MESSAGE).takeIf {
     !onServer && language != TargetLanguage.ENGLISH && deliverables.none { it.multilingual == true && fits(it) }
 }
 
 /** Why [deliverable] can't read [source], or null when it can. Reading and custom models carry no curated gate. */
-internal fun sourceLanguageBlockFor(deliverable: SlotDeliverable, source: SourceLanguage): String? =
-    "Can't read ${source.promptName}".takeIf { deliverable.sourceLanguages?.let { source !in it } == true }
+internal fun sourceLanguageBlockFor(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage): String? =
+    if (cannotRead(deliverable, source)) resources.getString(R.string.service_cannot_read_language, resources.getString(source.label)) else null
 
 /** Why [deliverable] can't handle [source] or [target], or null when it can. */
-internal fun combinedLanguageBlock(deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
-    listOfNotNull(sourceLanguageBlockFor(deliverable, source), targetLanguageBlock(deliverable, target))
+internal fun combinedLanguageBlock(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
+    listOfNotNull(sourceLanguageBlockFor(resources, deliverable, source), targetLanguageBlock(resources, deliverable, target))
         .joinToString(" · ")
         .ifEmpty { null }
 
@@ -68,11 +82,12 @@ internal fun combinedLanguageBlock(deliverable: SlotDeliverable, source: SourceL
  * Curated phone-model rules don't apply while an off-device translator takes the pages ([onServer]).
  */
 internal fun sourceLanguageUnavailableFor(
+    resources: Resources,
     source: SourceLanguage,
     deliverables: List<SlotDeliverable>,
     onServer: Boolean,
     fits: (SlotDeliverable) -> Boolean
-): String? = "No model for ${source.promptName} fits this phone".takeIf {
+): String? = resources.getString(R.string.service_no_model_fits_language, resources.getString(source.label)).takeIf {
     !onServer && source != SourceLanguage.JAPANESE && deliverables.none {
         it.sourceLanguages?.let { sources -> source in sources } == true && fits(it)
     }

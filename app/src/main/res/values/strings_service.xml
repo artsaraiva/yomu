@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Reading notification -->
+    <string name="service_notification_title" translatable="false">Yomu</string>
+    <string name="service_notification_channel_name">Reading</string>
+    <string name="service_notification_channel_description">Shown while Yomu is reading, with the 読 button on screen</string>
+    <string name="service_notification_auto_mode_on">Auto mode is on: pages translate as you turn them</string>
+    <string name="service_notification_reading_on">Reading is on. Tap 読 on a page to translate it.</string>
+
+    <!-- Auto mode and learning mode switches -->
+    <string name="service_auto_mode_off">Auto mode is off</string>
+    <string name="service_auto_mode_description">Translates each new page once the screen is still.</string>
+    <string name="service_auto_mode_description_on_server">Translates each new page once the screen is still.\nEach page you turn is sent to your server.</string>
+    <string name="service_learning_mode_description">Furigana and word meanings in the bubble card, for Japanese pages.</string>
+
+    <!-- Status line -->
+    <string name="service_page_failed">Failed: %1$s</string>
+    <string name="service_nothing_readable">Nothing readable in the box</string>
+    <string name="service_box_edit_hint">Double-tap the button to move or resize the box</string>
+    <string name="service_box_edit_hint_screen_reader">To move or resize the box, use the button\'s %1$s action</string>
+    <string name="service_already_translated">Already translated</string>
+    <string name="service_reading_kit_missing">Part of the reading kit is missing. Open Yomu to finish setup.</string>
+    <string name="service_reading_kit_load_failed">Couldn\'t load the reading kit. Try again.</string>
+    <string name="service_screen_sharing_stopped">Screen sharing stopped. Stop and start reading again.</string>
+    <string name="service_capture_failed">Couldn\'t capture the screen. Try again.</string>
+    <string name="service_no_bubbles_found">No speech bubbles found on this page</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">Could not finish %1$s</string>
+    <string name="service_page_report_failed">Could not write the page report</string>
+    <string name="service_page_report_chooser">Report page</string>
+    <string name="service_no_model_selected">No model selected</string>
+
+    <!-- Translation outcomes the pipeline reports -->
+    <string name="service_model_english_only">This model writes English only. Pick another translator, or set Language to English.</string>
+    <string name="service_model_missing">Translation model is missing — download it again in Settings</string>
+    <string name="service_model_load_failed">Translation model could not be loaded (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">%1$d of %2$d bubbles not translated</item>
+        <item quantity="other">%1$d of %2$d bubbles not translated</item>
+    </plurals>
+
+    <!-- Languages and models -->
+    <string name="service_ocr_download_hint">%1$s download (open Yomu)</string>
+    <string name="service_cannot_write_language">Can\'t write %1$s</string>
+    <string name="service_cannot_read_language">Can\'t read %1$s</string>
+    <string name="service_no_model_fits_language">No model for %1$s fits this phone</string>
+    <string name="service_no_multilingual_model_fits">No model for other languages fits this phone</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d language</item>
+        <item quantity="other">%1$d languages</item>
+    </plurals>
+    <string name="service_english_only">English only</string>
+
+    <!-- Bubbles found choice -->
+    <string name="service_bubbles_found_fewer">Fewer</string>
+    <string name="service_bubbles_found_default">Default</string>
+    <string name="service_bubbles_found_more">More</string>
+</resources>

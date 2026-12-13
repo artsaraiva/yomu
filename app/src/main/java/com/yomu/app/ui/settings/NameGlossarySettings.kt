@@ -1,14 +1,17 @@
 package com.yomu.app.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.yomu.app.R
 import com.yomu.app.ui.navigation.GlossarySection
 import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
@@ -19,8 +22,9 @@ import com.yomu.core.GlossaryEntry
 import com.yomu.core.SourceLanguage
 
 /** Hint for entering source-language names, shown when [sourceLanguage] needs base stems without particles (ADR-0027). */
-internal fun glossaryTermTip(sourceLanguage: SourceLanguage): String? = when (sourceLanguage) {
-    SourceLanguage.KOREAN -> "For Korean, enter the base name without particles (e.g., 철수, not 철수가)."
+@StringRes
+internal fun glossaryTermTip(sourceLanguage: SourceLanguage): Int? = when (sourceLanguage) {
+    SourceLanguage.KOREAN -> R.string.settings_names_korean_tip
     SourceLanguage.JAPANESE, SourceLanguage.CHINESE -> null
 }
 
@@ -43,18 +47,18 @@ fun NameGlossarySettings(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    SettingsPage(SettingsSection.NameGlossary.title, SettingsSection.NameGlossary.description, onBack) {
-        SwitchPanel("Use these names", "When off, pages translate as if the list were empty. Your names are kept.", enabled, viewModel::setEnabled)
+    SettingsPage(stringResource(SettingsSection.NameGlossary.title), stringResource(SettingsSection.NameGlossary.description), onBack) {
+        SwitchPanel(stringResource(R.string.settings_names_use_title), stringResource(R.string.settings_names_use_description), enabled, viewModel::setEnabled)
         sections.forEach { it.content(viewModel::refresh) }
-        PaperButton("Add name", { editing = GlossaryEntry("", "") })
+        PaperButton(stringResource(R.string.settings_names_add), { editing = GlossaryEntry("", "") })
         glossaryTermTip(sourceLanguage)?.let { tip ->
-            Text(tip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(tip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         PaperSurface(Modifier.fillMaxWidth()) {
             Column {
                 if (entries.isEmpty()) {
                     Text(
-                        "No names yet. Add one here, or tap a bubble on a translated page and choose Add a name from this bubble.",
+                        stringResource(R.string.settings_names_empty),
                         Modifier.padding(16.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -96,10 +100,13 @@ private fun GlossaryEntryDialog(
     var term by remember { mutableStateOf(entry.term) }
     var rendering by remember { mutableStateOf(entry.rendering) }
     PaperDialog(
-        title = if (onDelete == null) "Add name" else "Edit name",
+        title = stringResource(if (onDelete == null) R.string.settings_names_add else R.string.settings_names_edit),
         onDismissRequest = onDismiss,
-        confirm = DialogAction("Save", enabled = term.isNotBlank() && rendering.isNotBlank()) { onSave(term, rendering) },
-        dismiss = listOfNotNull(onDelete?.let { DialogAction("Delete", onClick = it) }, DialogAction("Cancel", onClick = onDismiss))
+        confirm = DialogAction(stringResource(R.string.settings_save), enabled = term.isNotBlank() && rendering.isNotBlank()) { onSave(term, rendering) },
+        dismiss = listOfNotNull(
+            onDelete?.let { DialogAction(stringResource(R.string.settings_delete), onClick = it) },
+            DialogAction(stringResource(R.string.settings_cancel), onClick = onDismiss)
+        )
     ) {
         GlossaryEntryFields(term, { term = it }, rendering, { rendering = it }, sourceLanguage)
     }
@@ -114,7 +121,8 @@ internal fun GlossaryEntryFields(
     sourceLanguage: SourceLanguage
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        PaperTextField(term, onTermChange, "Original term", supportingText = glossaryTermTip(sourceLanguage))
-        PaperTextField(rendering, onRenderingChange, "Always translate as")
+        val tip = glossaryTermTip(sourceLanguage)?.let { stringResource(it) }
+        PaperTextField(term, onTermChange, stringResource(R.string.settings_names_original_term), supportingText = tip)
+        PaperTextField(rendering, onRenderingChange, stringResource(R.string.settings_names_rendering))
     }
 }

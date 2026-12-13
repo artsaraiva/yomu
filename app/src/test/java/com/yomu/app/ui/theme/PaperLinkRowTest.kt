@@ -33,9 +33,9 @@ class PaperLinkRowTest {
     fun `a screen reader hears a button that leaves the app, with the row`() {
         show()
 
-        compose.onNode(hasClickAction()).assertContentDescriptionEquals(OPENS_OUTSIDE_YOMU)
+        compose.onNode(hasClickAction()).assertContentDescriptionEquals(RuntimeEnvironment.getApplication().getString(OPENS_OUTSIDE_YOMU))
         compose.onNodeWithText("Report a problem")
-            .assertContentDescriptionEquals(OPENS_OUTSIDE_YOMU)
+            .assertContentDescriptionEquals(RuntimeEnvironment.getApplication().getString(OPENS_OUTSIDE_YOMU))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
     }
 

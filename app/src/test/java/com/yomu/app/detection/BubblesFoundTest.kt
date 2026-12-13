@@ -20,7 +20,7 @@ class BubblesFoundTest {
 
     @Test
     fun everyChoiceIsAThresholdTheStoreAccepts() {
-        BubblesFound.entries.forEach { assertTrue(it.label, DetectionThresholdStore.accepts(it.threshold)) }
+        BubblesFound.entries.forEach { assertTrue(it.name, DetectionThresholdStore.accepts(it.threshold)) }
     }
 
     @Test

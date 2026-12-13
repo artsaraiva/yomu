@@ -16,20 +16,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.AppDestination
+import com.yomu.app.ui.label
 import com.yomu.app.ui.settings.SlotPickerSheet
 import com.yomu.app.ui.settings.languageLabel
 import com.yomu.app.ui.theme.*
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
-
-private const val PERMISSION_TITLE = "Let Yomu draw over your manga app"
 
 /**
  * First-run setup as one stepper (#547): the language, the reading kit, then permission to draw over other apps. The
@@ -47,8 +48,10 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
     val view = LocalView.current
     val kitDone = phases.getValue(SetupStepId.Kit) == SetupPhase.Done
     var wasRunning by remember { mutableStateOf(false) }
+    val kitDownloaded = stringResource(R.string.setup_kit_announce_downloaded)
+    val permissionTitle = stringResource(R.string.setup_permission_title)
     LaunchedEffect(state.setupRunning, kitDone) {
-        if (wasRunning && kitDone) view.announceForAccessibility("Reading kit downloaded")
+        if (wasRunning && kitDone) view.announceForAccessibility(kitDownloaded)
         wasRunning = state.setupRunning
     }
     // The server's setup and Settings change which translator takes the pages, and with it whether the phone model is needed.
@@ -62,52 +65,53 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             YomuMark(48.dp)
-            Text("Let's get you reading", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
-            Text(if (state.setupSkipsPhoneModel) "Three steps." else "Three steps. After that, translation runs on this phone.")
+            Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+            Text(stringResource(if (state.setupSkipsPhoneModel) R.string.setup_three_steps else R.string.setup_three_steps_on_phone))
         }
         when (phases.getValue(SetupStepId.Language)) {
-            SetupPhase.Done -> DoneStep("Language", languageLabel(state.setupSourceLanguage, state.setupLanguage)) {
+            SetupPhase.Done -> DoneStep(stringResource(R.string.setup_language), languageLabel(state.setupSourceLanguage, state.setupLanguage)) {
                 // Not mid-download: another language can swap the translator being fetched.
                 if (!state.setupRunning) {
-                    TextButton(colors = textColors, onClick = viewModel::reopenSetupLanguage, modifier = Modifier.semantics { contentDescription = "Change language" }) { Text("Change") }
+                    val changeLanguage = stringResource(R.string.setup_change_language)
+                    TextButton(colors = textColors, onClick = viewModel::reopenSetupLanguage, modifier = Modifier.semantics { contentDescription = changeLanguage }) { Text(stringResource(R.string.setup_change)) }
                 }
             }
             else -> LanguageStep(state, viewModel::chooseSetupSourceLanguage, viewModel::chooseSetupLanguage, viewModel::confirmSetupLanguage)
         }
         when (phases.getValue(SetupStepId.Kit)) {
-            SetupPhase.Done -> DoneStep("Reading kit", state.setupKit().progressText())
+            SetupPhase.Done -> DoneStep(stringResource(R.string.setup_reading_kit), state.setupKit().progressText(context.resources))
             SetupPhase.Active -> KitStep(
                 state, viewModel::prepareSetup, { changingTranslator = true }, viewModel::setupWith,
                 { group, entry -> viewModel.pickTranslatorEntry(group, entry)?.let(onOpenDestination) },
                 viewModel::setConnection, viewModel::continueKitOnMeteredData
             )
-            SetupPhase.Later -> LaterStep(2, KIT_TITLE, KIT_CAPTION)
+            SetupPhase.Later -> LaterStep(2, stringResource(KIT_TITLE), stringResource(KIT_CAPTION))
         }
         when (phases.getValue(SetupStepId.Permission)) {
-            SetupPhase.Done -> DoneStep("Draw over your manga app", "Allowed")
-            SetupPhase.Active -> ActiveStep(3, PERMISSION_TITLE, "Yomu draws its button and translations on top of the page you're reading.") {
-                PrimaryStepAction("Open Android settings", {
+            SetupPhase.Done -> DoneStep(stringResource(R.string.setup_permission_done), stringResource(R.string.setup_permission_allowed))
+            SetupPhase.Active -> ActiveStep(3, permissionTitle, stringResource(R.string.setup_permission_caption)) {
+                PrimaryStepAction(stringResource(R.string.setup_open_android_settings), {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
                 })
             }
-            SetupPhase.Later -> LaterStep(3, PERMISSION_TITLE, "Opens Android settings. Then you can start reading.")
+            SetupPhase.Later -> LaterStep(3, permissionTitle, stringResource(R.string.setup_permission_later_caption))
         }
         if (allDone) {
-            PrimaryStepAction("Start reading", { if (viewModel.completeSetup()) onStartReading() }, icon = Icons.Default.PlayArrow)
+            PrimaryStepAction(stringResource(R.string.home_start_reading), { if (viewModel.completeSetup()) onStartReading() }, icon = Icons.Default.PlayArrow)
             Text(
-                "Android asks to share your screen each time you turn reading on.",
+                stringResource(R.string.setup_share_screen_note),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             // With every step done there is nothing to finish later, so the quiet way out completes setup too.
-            if (allDone) TextButton(colors = textColors, onClick = { viewModel.completeSetup() }) { Text("Go to Home") }
-            else TextButton(colors = textColors, onClick = viewModel::dismissSetup) { Text("Finish later") }
+            if (allDone) TextButton(colors = textColors, onClick = { viewModel.completeSetup() }) { Text(stringResource(R.string.setup_go_home)) }
+            else TextButton(colors = textColors, onClick = viewModel::dismissSetup) { Text(stringResource(R.string.setup_finish_later)) }
         }
     }
     if (changingTranslator) {
         SlotPickerSheet(
-            title = "Translator",
+            title = stringResource(R.string.home_choice_translator),
             deliverables = state.listedModels(),
             selectedId = state.chosenIds[ModelType.LLM],
             pendingId = null,
@@ -115,7 +119,7 @@ fun SetupScreen(state: HomeUiState, viewModel: HomeViewModel, onStartReading: ()
             downloads = emptyMap(),
             fitGrade = state::fitGrade,
             switchReasons = state::switchReasons,
-            languageBlock = state::setupLanguageBlock,
+            languageBlock = { state.setupLanguageBlock(context.resources, it) },
             phoneModelIdle = !state.phoneTranslates,
             onPick = {
                 viewModel.pickSetupModel(ModelType.LLM, it)
@@ -143,33 +147,34 @@ internal fun LanguageStep(
     onChooseTarget: (TargetLanguage) -> Unit,
     onConfirm: () -> Unit
 ) {
-    ActiveStep(1, "Language", "Pick what you read and the language you read in.") {
+    val resources = LocalContext.current.resources
+    ActiveStep(1, stringResource(R.string.setup_language), stringResource(R.string.setup_language_caption)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionLabel("Read from")
+            SectionLabel(stringResource(R.string.setup_read_from))
             Column {
                 SourceLanguage.entries.forEach { language ->
                     LanguageOptionRow(
-                        label = language.promptName,
-                        reason = state.sourceLanguageUnavailable(language),
+                        label = stringResource(language.label),
+                        reason = state.sourceLanguageUnavailable(resources, language),
                         selected = language == state.setupSourceLanguage,
                         onClick = { onChooseSource(language) }
                     )
                 }
             }
             Divider()
-            SectionLabel("Translate into")
+            SectionLabel(stringResource(R.string.setup_translate_into))
             Column {
                 TargetLanguage.entries.forEach { language ->
                     LanguageOptionRow(
-                        label = language.promptName,
-                        reason = state.languageUnavailable(language),
+                        label = stringResource(language.label),
+                        reason = state.languageUnavailable(resources, language),
                         selected = language == state.setupLanguage,
                         onClick = { onChooseTarget(language) }
                     )
                 }
             }
         }
-        PrimaryStepAction("Continue", onConfirm)
+        PrimaryStepAction(stringResource(R.string.setup_continue), onConfirm)
     }
 }
 

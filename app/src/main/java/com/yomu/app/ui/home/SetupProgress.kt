@@ -1,5 +1,7 @@
 package com.yomu.app.ui.home
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.ModelManager
@@ -9,7 +11,9 @@ import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
+import com.yomu.app.ui.label
 import com.yomu.core.RuntimeLimits
+import com.yomu.core.SourceLanguage
 import com.yomu.core.toFileSizeString
 
 /** Where one chosen model stands in setup's download (#464). */
@@ -21,35 +25,49 @@ sealed interface SetupModelState {
     data object TooBig : SetupModelState
 }
 
-/** One model in the reading kit: the one setup downloads for its slot, and how far that download is. */
+/**
+ * One model in the reading kit: the one setup downloads for its slot, and how far that download is. [sourceReader] is
+ * the source language an extra OCR pack reads, for the row that names it.
+ */
 data class SetupModelRow(
     val type: ModelType,
     val deliverable: SlotDeliverable,
     val state: SetupModelState,
-    val slot: String = SLOT_NAMES.getValue(type)
+    val sourceReader: SourceLanguage? = null
 ) {
 
+    /** The slot's name, such as Bubble finder, or the source language's text reader. */
+    fun slot(resources: Resources): String = sourceReader
+        ?.let { resources.getString(R.string.setup_slot_source_text_reader, resources.getString(it.label)) }
+        ?: resources.getString(SLOT_NAMES.getValue(type))
+
     /** The line under the row's name: its size, or what went wrong. Only the translator names its model, the one a reader chooses. */
-    fun detail(): String {
+    fun detail(resources: Resources): String {
         val status = when (state) {
-            SetupModelState.Failed -> "Couldn't download"
-            SetupModelState.TooBig -> "Too big for this phone"
+            SetupModelState.Failed -> resources.getString(R.string.setup_model_failed)
+            SetupModelState.TooBig -> resources.getString(R.string.setup_model_too_big)
             else -> deliverable.sizeBytes.toFileSizeString()
         }
         return listOfNotNull(deliverable.name.takeIf { type == ModelType.LLM }, status).joinToString(" · ")
     }
 
     /** The row's state as TalkBack says it. */
-    fun spokenState(): String = when (state) {
-        SetupModelState.Missing -> "Not downloaded"
-        is SetupModelState.Downloading -> "Downloading"
-        SetupModelState.Done -> "Downloaded"
-        SetupModelState.Failed -> "Couldn't download"
-        SetupModelState.TooBig -> "Too big for this phone"
-    }
+    fun spokenState(resources: Resources): String = resources.getString(
+        when (state) {
+            SetupModelState.Missing -> R.string.setup_model_not_downloaded
+            is SetupModelState.Downloading -> R.string.setup_model_downloading
+            SetupModelState.Done -> R.string.setup_model_downloaded
+            SetupModelState.Failed -> R.string.setup_model_failed
+            SetupModelState.TooBig -> R.string.setup_model_too_big
+        }
+    )
 
     private companion object {
-        val SLOT_NAMES = mapOf(ModelType.DETECTION to "Bubble finder", ModelType.OCR to "Text reader", ModelType.LLM to "Translator")
+        val SLOT_NAMES = mapOf(
+            ModelType.DETECTION to R.string.setup_slot_bubble_finder,
+            ModelType.OCR to R.string.setup_slot_text_reader,
+            ModelType.LLM to R.string.setup_slot_translator
+        )
     }
 }
 
@@ -84,9 +102,9 @@ data class SetupKit(
     /** The chosen model setup refuses to download, or null. */
     val tooBig: SetupModelRow? get() = rows.firstOrNull { it.state == SetupModelState.TooBig }
 
-    fun progressText(): String = when {
-        downloaded -> "Downloaded · ${totalBytes.toFileSizeString()}"
-        running -> "${downloadedBytes.toFileSizeString()} of ${totalBytes.toFileSizeString()}"
+    fun progressText(resources: Resources): String = when {
+        downloaded -> resources.getString(R.string.setup_kit_downloaded_size, totalBytes.toFileSizeString())
+        running -> resources.getString(R.string.setup_kit_progress, downloadedBytes.toFileSizeString(), totalBytes.toFileSizeString())
         else -> totalBytes.toFileSizeString()
     }
 
@@ -94,14 +112,14 @@ data class SetupKit(
      * What TalkBack announces, in place of the size shown before the download. It leaves out the bytes that have arrived,
      * so the download is announced when it starts and ends, not on every update.
      */
-    fun announcement(): String = "Reading kit, " + when {
-        tooBig != null -> "a model is too big for this phone"
-        failed -> "download failed"
-        downloaded -> "downloaded"
-        paused && offline -> "download paused, no connection"
-        paused -> "download paused"
-        running -> "downloading"
-        else -> "not downloaded, ${totalBytes.toFileSizeString()}"
+    fun announcement(resources: Resources): String = when {
+        tooBig != null -> resources.getString(R.string.setup_kit_spoken_too_big)
+        failed -> resources.getString(R.string.setup_kit_spoken_failed)
+        downloaded -> resources.getString(R.string.setup_kit_spoken_downloaded)
+        paused && offline -> resources.getString(R.string.setup_kit_spoken_offline)
+        paused -> resources.getString(R.string.setup_kit_spoken_paused)
+        running -> resources.getString(R.string.setup_kit_spoken_downloading)
+        else -> resources.getString(R.string.setup_kit_spoken_not_downloaded, totalBytes.toFileSizeString())
     }
 }
 
@@ -180,7 +198,7 @@ fun HomeUiState.setupRows(): List<SetupModelRow> = buildList {
             val sourceOcrId = ModelManager.ocrModelIdFor(setupSourceLanguage)
             if (sourceOcrId != chosen.id) {
                 deliverables[ModelType.OCR].orEmpty().firstOrNull { it.id == sourceOcrId }?.let { extra ->
-                    add(setupRowFor(ModelType.OCR, extra, "${setupSourceLanguage.promptName} text reader"))
+                    add(setupRowFor(ModelType.OCR, extra, setupSourceLanguage))
                 }
             }
         }
@@ -190,7 +208,7 @@ fun HomeUiState.setupRows(): List<SetupModelRow> = buildList {
 private fun HomeUiState.setupRowFor(
     type: ModelType,
     deliverable: SlotDeliverable,
-    slotLabel: String? = null
+    sourceReader: SourceLanguage? = null
 ): SetupModelRow {
     val download = setupDownload?.takeIf { it.modelId == deliverable.id }
     val state = when {
@@ -200,5 +218,5 @@ private fun HomeUiState.setupRowFor(
         setupFailedId == deliverable.id -> SetupModelState.Failed
         else -> SetupModelState.Missing
     }
-    return if (slotLabel != null) SetupModelRow(type, deliverable, state, slotLabel) else SetupModelRow(type, deliverable, state)
+    return SetupModelRow(type, deliverable, state, sourceReader)
 }

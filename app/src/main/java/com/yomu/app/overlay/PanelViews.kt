@@ -68,7 +68,7 @@ internal class PanelViews(private val context: Context) {
         fun unfold(open: Boolean) {
             content.visibility = if (open) View.VISIBLE else View.GONE
             setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (open) R.drawable.ic_chevron_up else R.drawable.ic_chevron_down, 0)
-            ViewCompat.setStateDescription(this, if (open) "Expanded" else "Collapsed")
+            ViewCompat.setStateDescription(this, context.getString(if (open) R.string.overlay_state_expanded else R.string.overlay_state_collapsed))
         }
         setOnClickListener {
             val open = content.visibility != View.VISIBLE

@@ -1,5 +1,6 @@
 package com.yomu.app.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -12,11 +13,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.yomu.app.R
 import com.yomu.app.overlay.FontSizeSteps
 import com.yomu.app.service.AutoModeStore
 import com.yomu.app.service.LearningModeStore
@@ -25,11 +29,11 @@ import com.yomu.app.translation.Translator
 import com.yomu.app.ui.home.Minus
 import com.yomu.app.ui.theme.*
 
-enum class SettingsSection(val route: String, val title: String, val description: String) {
-    Translator("settings/translator", "Translator", "A model on this phone, or your own server."),
-    NameGlossary("settings/name-glossary", "Names", "Names Yomu always translates the same way."),
-    SavedWords("settings/saved-words", "Saved words", "Words you saved from a bubble, with the sentence."),
-    Advanced("settings/advanced", "Advanced", "Bubble finding, text reading, speed and memory.")
+enum class SettingsSection(val route: String, @StringRes val title: Int, @StringRes val description: Int) {
+    Translator("settings/translator", R.string.settings_section_translator_title, R.string.settings_section_translator_description),
+    NameGlossary("settings/name-glossary", R.string.settings_section_names_title, R.string.settings_section_names_description),
+    SavedWords("settings/saved-words", R.string.settings_section_saved_words_title, R.string.settings_section_saved_words_description),
+    Advanced("settings/advanced", R.string.settings_section_advanced_title, R.string.settings_section_advanced_description)
 }
 
 /**
@@ -54,47 +58,48 @@ fun SettingsScreen(
     val summaries = remember(translatorRows) { translatorRows.map { it.summary() } }
     var languageOpen by rememberSaveable { mutableStateOf(false) }
     var aboutOpen by rememberSaveable { mutableStateOf(false) }
+    val resources = LocalContext.current.resources
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
-    SettingsPage("Settings", onBack = onBack) {
-        SettingsGroup("Reading") {
-            SettingsEntry("Language", languageRowLabel(state.sourceLanguage, state.targetLanguage, state.pendingSourceLanguage), onClick = { languageOpen = true })
+    SettingsPage(stringResource(R.string.settings_title), onBack = onBack) {
+        SettingsGroup(stringResource(R.string.settings_group_reading)) {
+            SettingsEntry(stringResource(R.string.settings_language), languageRowLabel(state.sourceLanguage, state.targetLanguage, state.pendingSourceLanguage), onClick = { languageOpen = true })
             GroupDivider()
             TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
             GroupDivider()
             ThemeRow(state.theme, viewModel::setTheme)
             GroupDivider()
-            SwitchRow("Reuse translated pages", "A page you already translated shows at once.", state.pageRecall, viewModel::setPageRecall)
+            SwitchRow(stringResource(R.string.settings_page_recall_title), stringResource(R.string.settings_page_recall_description), state.pageRecall, viewModel::setPageRecall)
             GroupDivider()
-            SwitchRow("Auto mode", AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID), autoModeOn, autoMode::setEnabled)
+            SwitchRow(stringResource(R.string.settings_auto_mode_title), stringResource(AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID)), autoModeOn, autoMode::setEnabled)
             GroupDivider()
-            SwitchRow("Keep pages in Recent", "Saved on this phone only. When off, new pages aren't saved.", saving, saveToRecent::setEnabled)
+            SwitchRow(stringResource(R.string.settings_save_to_recent_title), stringResource(R.string.settings_save_to_recent_description), saving, saveToRecent::setEnabled)
         }
-        SettingsGroup("Learning") {
-            SwitchRow("Learning mode", LearningModeStore.DESCRIPTION, learningOn, learningMode::setEnabled)
+        SettingsGroup(stringResource(R.string.settings_group_learning)) {
+            SwitchRow(stringResource(R.string.settings_learning_mode_title), stringResource(LearningModeStore.DESCRIPTION), learningOn, learningMode::setEnabled)
             GroupDivider()
-            SettingsEntry(SettingsSection.SavedWords.title, SettingsSection.SavedWords.description, onClick = { onOpen(SettingsSection.SavedWords) })
+            SettingsEntry(stringResource(SettingsSection.SavedWords.title), stringResource(SettingsSection.SavedWords.description), onClick = { onOpen(SettingsSection.SavedWords) })
         }
-        SettingsGroup("Translation") {
-            SettingsEntry(SettingsSection.Translator.title, state.translatorSummary(), onClick = { onOpen(SettingsSection.Translator) })
+        SettingsGroup(stringResource(R.string.settings_group_translation)) {
+            SettingsEntry(stringResource(SettingsSection.Translator.title), state.translatorSummary(resources), onClick = { onOpen(SettingsSection.Translator) })
             GroupDivider()
-            SettingsEntry(SettingsSection.NameGlossary.title, SettingsSection.NameGlossary.description, onClick = { onOpen(SettingsSection.NameGlossary) })
+            SettingsEntry(stringResource(SettingsSection.NameGlossary.title), stringResource(SettingsSection.NameGlossary.description), onClick = { onOpen(SettingsSection.NameGlossary) })
             translatorRows.zip(summaries).forEach { (row, summary) ->
                 GroupDivider()
                 SettingsEntry(row.title, summary, onClick = { onOpenDestination(row.destination) })
             }
         }
-        SettingsGroup("More") {
-            SettingsEntry(SettingsSection.Advanced.title, SettingsSection.Advanced.description, onClick = { onOpen(SettingsSection.Advanced) })
+        SettingsGroup(stringResource(R.string.settings_group_more)) {
+            SettingsEntry(stringResource(SettingsSection.Advanced.title), stringResource(SettingsSection.Advanced.description), onClick = { onOpen(SettingsSection.Advanced) })
             GroupDivider()
-            SettingsEntry("About", "Yomu v${appVersion()} · licence · report a problem", onClick = { aboutOpen = true })
+            SettingsEntry(stringResource(R.string.settings_about), stringResource(R.string.settings_about_summary, appVersion()), onClick = { aboutOpen = true })
         }
     }
     if (languageOpen) {
         LanguageSheet(
             source = state.sourceLanguage,
             target = state.targetLanguage,
-            sourceUnavailable = state::sourceLanguageUnavailable,
-            targetUnavailable = state::languageUnavailable,
+            sourceUnavailable = { state.sourceLanguageUnavailable(resources, it) },
+            targetUnavailable = { state.languageUnavailable(resources, it) },
             onChooseSource = viewModel::setSourceLanguage,
             onChooseTarget = viewModel::setTargetLanguage,
             onDismiss = { languageOpen = false },
@@ -143,11 +148,11 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("Text size", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.settings_text_size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
         val smaller = FontSizeSteps.smaller(scale)
         val larger = FontSizeSteps.larger(scale)
         IconButton(onClick = { onChange(smaller) }, enabled = smaller < scale) {
-            Icon(Minus, contentDescription = "Smaller text")
+            Icon(Minus, contentDescription = stringResource(R.string.settings_text_smaller))
         }
         Text(
             FontSizeSteps.label(scale),
@@ -156,7 +161,7 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
             modifier = Modifier.widthIn(min = 48.dp).semantics { liveRegion = LiveRegionMode.Polite }
         )
         IconButton(onClick = { onChange(larger) }, enabled = larger > scale) {
-            Icon(Icons.Default.Add, contentDescription = "Larger text")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.settings_text_larger))
         }
     }
 }
@@ -164,9 +169,13 @@ private fun TextSizeRow(scale: Float, onChange: (Float) -> Unit) {
 /** System, Day paper, Night paper as one segmented row. */
 @Composable
 private fun ThemeRow(theme: String, onChange: (String) -> Unit) {
-    val labels = mapOf("system" to "System", "day" to "Day paper", "night" to "Night paper")
+    val labels = mapOf(
+        "system" to stringResource(R.string.settings_theme_system),
+        "day" to stringResource(R.string.settings_theme_day),
+        "night" to stringResource(R.string.settings_theme_night)
+    )
     Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Theme", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleSmall)
         PaperSegments(labels.keys.toList(), theme, { labels.getValue(it) }, onSelect = onChange)
     }
 }

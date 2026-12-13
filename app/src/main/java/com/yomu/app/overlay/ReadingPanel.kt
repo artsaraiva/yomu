@@ -11,7 +11,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.core.view.doOnNextLayout
+import com.yomu.app.R
 import com.yomu.app.translation.TranslatorPageAction
 import com.yomu.app.ui.theme.overlayControlPaper
 import com.yomu.app.ui.theme.paperColors
@@ -176,12 +178,12 @@ class ReadingPanel(
                 addView(languageSwitch.createView())
                 addView(views.caption(modelName()))
             })
-            addView(views.textButton("✕") { remove() }.apply { contentDescription = "Close reading panel" })
+            addView(views.textButton("✕") { remove() }.apply { contentDescription = context.getString(R.string.overlay_panel_close_description) })
         })
         addView(regionRow())
         addView(views.row(topMargin = 8).apply {
-            addView(lastPageButton("Translate again", onTranslateAgainRequested))
-            addView(lastPageButton("Report page", onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = views.dp(8) })
+            addView(lastPageButton(context.getString(R.string.overlay_panel_translate_again), onTranslateAgainRequested))
+            addView(lastPageButton(context.getString(R.string.overlay_panel_report_page), onReportRequested).apply { (layoutParams as LinearLayout.LayoutParams).marginStart = views.dp(8) })
         })
         pageAction()?.let { addPageAction(it) }
         val tuning = views.column().apply {
@@ -189,7 +191,7 @@ class ReadingPanel(
             addView(bubblesFoundChoice.createView())
             addView(recallSwitch.createView())
         }
-        addView(views.disclosure("More settings", tuning) { row ->
+        addView(views.disclosure(context.getString(R.string.overlay_panel_more_settings), tuning) { row ->
             // Rows unfolded below the fold would look like nothing happened; the panel then grows to show as many as fit.
             doOnNextLayout { (parent as? ScrollView)?.scrollTo(0, row.top) }
         })
@@ -209,8 +211,8 @@ class ReadingPanel(
     }
 
     private fun textSizeRow(): LinearLayout = views.row(topMargin = 8).apply {
-        addView(views.label("Text size").apply { layoutParams = views.weighted() })
-        addView(views.glyphButton("−", "Smaller text") { stepFontSize(FontSizeSteps.smaller(fontSizeScale)) }.also { smallerText = it })
+        addView(views.label(context.getString(R.string.overlay_panel_text_size)).apply { layoutParams = views.weighted() })
+        addView(views.glyphButton("−", context.getString(R.string.overlay_panel_smaller_text)) { stepFontSize(FontSizeSteps.smaller(fontSizeScale)) }.also { smallerText = it })
         addView(views.label("").apply {
             gravity = Gravity.CENTER
             minWidth = views.dp(64)
@@ -218,7 +220,7 @@ class ReadingPanel(
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             fontSizeLabel = this
         })
-        addView(views.glyphButton("+", "Larger text") { stepFontSize(FontSizeSteps.larger(fontSizeScale)) }.also { largerText = it })
+        addView(views.glyphButton("+", context.getString(R.string.overlay_panel_larger_text)) { stepFontSize(FontSizeSteps.larger(fontSizeScale)) }.also { largerText = it })
     }
 
     private fun stepFontSize(scale: Float) {
@@ -240,17 +242,17 @@ class ReadingPanel(
      */
     private fun regionRow(): LinearLayout = views.row(topMargin = 12).apply {
         if (!hasKeptBox()) {
-            addView(regionButton("Translate part of the screen", onRegionRequested).apply { enabledWhen[this] = { !isTranslating() } })
+            addView(regionButton(R.string.overlay_panel_translate_region, onRegionRequested).apply { enabledWhen[this] = { !isTranslating() } })
             return@apply
         }
-        addView(regionButton(ADJUST_BOX, onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
-        addView(regionButton("Stop translating part of the screen", onLetGoRequested).apply {
+        addView(regionButton(R.string.overlay_adjust_box, onAdjustRequested).apply { enabledWhen[this] = { !isTranslating() } })
+        addView(regionButton(R.string.overlay_let_go_of_box, onLetGoRequested).apply {
             (layoutParams as LinearLayout.LayoutParams).apply { marginStart = views.dp(8); weight = 2f }
         })
     }
 
     /** A button of the region row; each is as tall as its neighbour, whose label may wrap. */
-    private fun regionButton(label: String, action: () -> Unit): Button = views.shapedButton(label) { remove(); action() }.apply {
+    private fun regionButton(@StringRes label: Int, action: () -> Unit): Button = views.shapedButton(context.getString(label)) { remove(); action() }.apply {
         layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
     }
 

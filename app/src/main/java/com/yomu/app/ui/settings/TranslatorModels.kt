@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import android.content.res.Resources
+import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.FitGrade
@@ -18,9 +20,9 @@ private const val SERVER = Translator.NETWORK_ID
 internal fun pageSides(registered: List<String>): List<String> = listOf(PHONE) + registered.filterNot { it == PHONE || it == SERVER } + SERVER
 
 /** What [side]'s segment says; [registered] maps each registered side to its label. */
-internal fun sideLabel(side: String, registered: Map<String, String> = emptyMap()): String = when (side) {
-    PHONE -> "On this phone"
-    SERVER -> "Your server"
+internal fun sideLabel(resources: Resources, side: String, registered: Map<String, String> = emptyMap()): String = when (side) {
+    PHONE -> resources.getString(R.string.translator_side_phone)
+    SERVER -> resources.getString(R.string.translator_side_server)
     else -> registered[side] ?: side
 }
 
@@ -31,28 +33,37 @@ internal fun openingSide(activeTranslator: String, sides: List<String>): String 
  * What [side] says while [activeTranslator] has the pages instead, or null when it is that side's own. The reader can
  * look at a side before it is able to translate, so the page never lets the control alone claim who translates.
  */
-internal fun sideNote(side: String, activeTranslator: String, serverReady: Boolean, registered: Map<String, String> = emptyMap()): String? {
+internal fun sideNote(
+    resources: Resources,
+    side: String,
+    activeTranslator: String,
+    serverReady: Boolean,
+    registered: Map<String, String> = emptyMap()
+): String? {
     if (side == activeTranslator) return null
     val holder = registered[activeTranslator]
     return when (side) {
         PHONE -> when {
-            activeTranslator == SERVER -> "Your server translates the pages until you pick a model here."
-            holder != null -> "$holder translates the pages until you pick a model here."
-            else -> "Another translator has the pages until you pick a model here."
+            activeTranslator == SERVER -> resources.getString(R.string.translator_note_phone_server_has)
+            holder != null -> resources.getString(R.string.translator_note_phone_other_has, holder)
+            else -> resources.getString(R.string.translator_note_phone_unknown_has)
         }
         SERVER -> when {
-            activeTranslator == PHONE && serverReady -> "Your server is ready, and pages still translate on this phone."
-            activeTranslator == PHONE -> "Pages translate on this phone until your server is connected and a model is picked."
-            serverReady -> "Your server is ready, and ${holder ?: "another translator"} still translates the pages."
-            else -> "${holder ?: "Another translator"} translates the pages until your server is connected and a model is picked."
+            activeTranslator == PHONE && serverReady -> resources.getString(R.string.translator_note_server_ready_phone_has)
+            activeTranslator == PHONE -> resources.getString(R.string.translator_note_server_phone_has)
+            serverReady && holder != null -> resources.getString(R.string.translator_note_server_ready_other_has, holder)
+            serverReady -> resources.getString(R.string.translator_note_server_ready_unknown_has)
+            holder != null -> resources.getString(R.string.translator_note_server_other_has, holder)
+            else -> resources.getString(R.string.translator_note_server_unknown_has)
         }
         else -> {
-            val who = when (activeTranslator) {
-                PHONE -> "This phone"
-                SERVER -> "Your server"
-                else -> holder ?: "Another translator"
+            val label = sideLabel(resources, side, registered)
+            when {
+                activeTranslator == PHONE -> resources.getString(R.string.translator_note_side_phone_has, label)
+                activeTranslator == SERVER -> resources.getString(R.string.translator_note_side_server_has, label)
+                holder != null -> resources.getString(R.string.translator_note_side_other_has, holder, label)
+                else -> resources.getString(R.string.translator_note_side_unknown_has, label)
             }
-            "$who translates the pages until ${sideLabel(side, registered)} can take them."
         }
     }
 }
@@ -85,15 +96,15 @@ internal fun phoneModels(
 }
 
 /** The two tags on a model's card: how fast it is and the languages it writes. */
-internal fun modelTags(deliverable: SlotDeliverable): List<String> = listOfNotNull(
-    deliverable.speed.label,
-    deliverable.languageLabel
+internal fun modelTags(resources: Resources, deliverable: SlotDeliverable): List<String> = listOfNotNull(
+    resources.getString(deliverable.speed.label),
+    deliverable.languageLabel(resources)
 )
 
-internal fun downloadedLine(deliverable: SlotDeliverable, inUse: Boolean, languageBlock: String?, grade: FitGrade): String = listOfNotNull(
-    deliverableStatus(ModelStatus.READY, null, inUse, pending = false),
+internal fun downloadedLine(resources: Resources, deliverable: SlotDeliverable, inUse: Boolean, languageBlock: String?, grade: FitGrade): String = listOfNotNull(
+    deliverableStatus(resources, ModelStatus.READY, null, inUse, pending = false),
     deliverable.sizeBytes.toFileSizeString(),
-    fitWarning(grade),
+    fitWarning(resources, grade),
     languageBlock
 ).joinToString(" · ")
 
@@ -101,23 +112,29 @@ internal fun downloadedLine(deliverable: SlotDeliverable, inUse: Boolean, langua
  * What a model that isn't downloaded says under its name: its download's state, a fit that isn't Comfortable, or why it
  * can't be picked. Null for none.
  */
-internal fun downloadNote(status: ModelStatus?, progress: Int?, pending: Boolean, languageBlock: String?, grade: FitGrade): String? = listOfNotNull(
-    deliverableStatus(status, progress, selected = false, pending).takeIf { progress != null || pending || status == ModelStatus.ERROR },
-    fitWarning(grade),
+internal fun downloadNote(
+    resources: Resources,
+    status: ModelStatus?,
+    progress: Int?,
+    pending: Boolean,
+    languageBlock: String?,
+    grade: FitGrade
+): String? = listOfNotNull(
+    deliverableStatus(resources, status, progress, selected = false, pending).takeIf { progress != null || pending || status == ModelStatus.ERROR },
+    fitWarning(resources, grade),
     languageBlock
 ).joinToString(" · ").ifEmpty { null }
 
 /** What a model's detail lists: the facts its card leaves out. */
-internal fun modelFacts(deliverable: SlotDeliverable, grade: FitGrade): List<String> = listOfNotNull(
+internal fun modelFacts(resources: Resources, deliverable: SlotDeliverable, grade: FitGrade): List<String> = listOfNotNull(
     deliverable.sizeBytes.toFileSizeString(),
-    "Licence: ${deliverable.licence}",
-    "Experimental".takeIf { deliverable.experimental },
+    resources.getString(R.string.translator_licence, deliverable.licence),
+    resources.getString(R.string.translator_experimental).takeIf { deliverable.experimental },
     when (grade) {
         FitGrade.COMFORTABLE -> null
-        FitGrade.TIGHT -> TIGHT_FIT_LABEL
-        FitGrade.WONT_FIT -> "Needs more memory than this phone has"
+        FitGrade.TIGHT -> tightFitLabel(resources)
+        FitGrade.WONT_FIT -> resources.getString(R.string.translator_fit_wont_fit_detail)
     }
 )
 
-internal fun tooBigLabel(count: Int): String =
-    if (count == 1) "1 model needs more memory than this phone has" else "$count models need more memory than this phone has"
+internal fun tooBigLabel(resources: Resources, count: Int): String = resources.getQuantityString(R.plurals.translator_too_big, count, count)

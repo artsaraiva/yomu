@@ -13,6 +13,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import com.yomu.app.R
 import com.yomu.app.ui.theme.overlayShadow
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.app.ui.theme.shadow
@@ -62,7 +63,7 @@ class ProgressCapsuleView(context: Context) : View(context) {
     fun show(message: String, step: Int) {
         this.message = message
         this.step = step
-        contentDescription = "$message. ${caption()}"
+        contentDescription = resources.getString(R.string.overlay_progress_description, message, caption())
         if (visibility != VISIBLE) {
             visibility = VISIBLE
             grow()
@@ -116,7 +117,7 @@ class ProgressCapsuleView(context: Context) : View(context) {
         grown = 1f
     }
 
-    private fun caption() = "Step $step of $PROGRESS_STEPS"
+    private fun caption() = resources.getString(R.string.overlay_progress_step, step, PROGRESS_STEPS)
 
     private fun marksWidth() = (PROGRESS_STEPS * MARK_WIDTH_DP + (PROGRESS_STEPS - 1) * MARK_GAP_DP) * density
 
