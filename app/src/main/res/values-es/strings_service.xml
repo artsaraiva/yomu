@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_notification_channel_name">Lectura</string>
+    <string name="service_notification_channel_description">Se muestra mientras Yomu lee, con el botón 読 en pantalla</string>
+    <string name="service_notification_auto_mode_on">Modo automático activado: las páginas se traducen al pasarlas</string>
+    <string name="service_notification_reading_on">La lectura está activada. Toca 読 en una página para traducirla.</string>
+
+    <string name="service_auto_mode_off">El modo automático está desactivado</string>
+    <string name="service_auto_mode_description">Traduce cada página nueva en cuanto la pantalla se queda quieta.</string>
+    <string name="service_auto_mode_description_on_server">Traduce cada página nueva en cuanto la pantalla se queda quieta.\nCada página que pasas se envía a tu servidor.</string>
+    <string name="service_learning_mode_description">Furigana y significados de palabras en la tarjeta del globo, para páginas en japonés.</string>
+
+    <string name="service_page_failed">Error: %1$s</string>
+    <string name="service_nothing_readable">No hay nada legible en el recuadro</string>
+    <string name="service_box_edit_hint">Toca dos veces el botón para mover o cambiar el tamaño del recuadro</string>
+    <string name="service_box_edit_hint_screen_reader">Para mover o cambiar el tamaño del recuadro, usa la acción %1$s del botón</string>
+    <string name="service_already_translated">Ya traducida</string>
+    <string name="service_reading_kit_missing">Falta parte del kit de lectura. Abre Yomu para completar la configuración.</string>
+    <string name="service_reading_kit_load_failed">No se pudo cargar el kit de lectura. Vuelve a intentarlo.</string>
+    <string name="service_screen_sharing_stopped">Se dejó de compartir la pantalla. Deja de leer y vuelve a empezar.</string>
+    <string name="service_capture_failed">No se pudo capturar la pantalla. Vuelve a intentarlo.</string>
+    <string name="service_no_bubbles_found">No se encontraron globos de diálogo en esta página</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">No se pudo completar: %1$s</string>
+    <string name="service_page_report_failed">No se pudo crear el informe de la página</string>
+    <string name="service_page_report_chooser">Informar de la página</string>
+    <string name="service_no_model_selected">Ningún modelo seleccionado</string>
+
+    <string name="service_model_english_only">Este modelo solo escribe en inglés. Elige otro traductor o cambia Idioma a Inglés.</string>
+    <string name="service_model_missing">Falta el modelo de traducción: vuelve a descargarlo en Ajustes</string>
+    <string name="service_model_load_failed">No se pudo cargar el modelo de traducción (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">%1$d de %2$d globos sin traducir</item>
+        <item quantity="many">%1$d de %2$d globos sin traducir</item>
+        <item quantity="other">%1$d de %2$d globos sin traducir</item>
+    </plurals>
+
+    <string name="service_ocr_download_hint">Descarga de %1$s (abre Yomu)</string>
+    <string name="service_cannot_write_language">No escribe en %1$s</string>
+    <string name="service_cannot_read_language">No lee %1$s</string>
+    <string name="service_no_model_fits_language">Ningún modelo para %1$s cabe en este teléfono</string>
+    <string name="service_no_multilingual_model_fits">Ningún modelo para otros idiomas cabe en este teléfono</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="many">%1$d idiomas</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
+    <string name="service_english_only">Solo inglés</string>
+
+    <string name="service_bubbles_found_fewer">Menos</string>
+    <string name="service_bubbles_found_default">Predeterminado</string>
+    <string name="service_bubbles_found_more">Más</string>
+</resources>

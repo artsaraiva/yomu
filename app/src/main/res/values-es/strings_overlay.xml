@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_state_expanded">Expandido</string>
+    <string name="overlay_state_collapsed">Contraído</string>
+    <string name="overlay_cancel">Cancelar</string>
+    <string name="overlay_save">Guardar</string>
+    <string name="overlay_close">Cerrar</string>
+    <string name="overlay_label_with_detail">%1$s · %2$s</string>
+
+    <string name="overlay_button_stop_translating">Dejar de traducir</string>
+    <string name="overlay_button_translate_auto">Traducir la pantalla ahora. El modo automático está activado. Mantén presionado para el panel de lectura.</string>
+    <string name="overlay_button_translate">Traducir la pantalla. Mantén presionado para el panel de lectura.</string>
+    <string name="overlay_progress_step">Paso %1$d de %2$d</string>
+    <string name="overlay_progress_description">%1$s. %2$s</string>
+    <string name="overlay_stage_bubble_detection">Buscando globos de diálogo</string>
+    <string name="overlay_stage_ocr">Leyendo el texto en %1$s</string>
+    <string name="overlay_stage_context_assembly">Ordenando la página</string>
+    <string name="overlay_stage_translation_on_server">Traduciendo en tu servidor</string>
+    <string name="overlay_stage_translation">Traduciendo</string>
+    <string name="overlay_stage_done">Dibujando la traducción</string>
+    <string name="overlay_stage_error">Error</string>
+
+    <string name="overlay_adjust_box">Ajustar el recuadro</string>
+    <string name="overlay_let_go_of_box">Dejar de traducir parte de la pantalla</string>
+    <string name="overlay_region_draw_box">Arrastra un recuadro sobre el texto</string>
+    <string name="overlay_region_edge_note">Empieza lejos del borde de la pantalla</string>
+    <string name="overlay_region_move_box">Arrastra el recuadro para moverlo</string>
+    <string name="overlay_region_resize_box">Arrastra una esquina para cambiar el tamaño</string>
+    <string name="overlay_region_finish">Toca fuera para terminar</string>
+    <string name="overlay_region_cancel_description">Cancelar la traducción de parte de la pantalla</string>
+
+    <string name="overlay_panel_close_description">Cerrar el panel de lectura</string>
+    <string name="overlay_panel_translate_region">Traducir parte de la pantalla</string>
+    <string name="overlay_panel_translate_again">Volver a traducir</string>
+    <string name="overlay_panel_report_page">Informar de la página</string>
+    <string name="overlay_panel_more_settings">Más ajustes</string>
+    <string name="overlay_panel_text_size">Tamaño del texto</string>
+    <string name="overlay_panel_smaller_text">Texto más pequeño</string>
+    <string name="overlay_panel_larger_text">Texto más grande</string>
+    <string name="overlay_panel_languages">%1$s → %2$s</string>
+    <string name="overlay_panel_read_from">Idioma original</string>
+    <string name="overlay_panel_translate_into">Traducir a</string>
+    <string name="overlay_panel_auto_mode">Modo automático</string>
+    <string name="overlay_panel_reuse_pages">Reutilizar páginas traducidas</string>
+    <string name="overlay_panel_bubbles_found">Cuántos globos buscar</string>
+    <string name="overlay_panel_bubbles_found_custom">Cuántos globos buscar · Personalizado</string>
+    <string name="overlay_panel_open_app">Abrir Yomu</string>
+    <string name="overlay_panel_stop_reading">Dejar de leer</string>
+    <string name="overlay_panel_stop_question">¿Dejar de leer?</string>
+    <string name="overlay_panel_stop">Detener</string>
+    <string name="overlay_panel_keep_reading">Seguir leyendo</string>
+
+    <string name="overlay_card_copy">Copiar (%1$s)</string>
+    <string name="overlay_card_copied">Copiado</string>
+    <string name="overlay_card_read_aloud">Leer en voz alta en %1$s</string>
+    <string name="overlay_card_no_voice">Este teléfono no tiene voz en %1$s</string>
+    <string name="overlay_card_edit_original">Editar el texto en %1$s</string>
+    <string name="overlay_card_add_name">Añadir un nombre de este globo</string>
+    <string name="overlay_card_original">Original</string>
+    <string name="overlay_card_always_translate_as">Traducir siempre como</string>
+
+    <string name="overlay_word_heading">Palabra en %1$s</string>
+    <string name="overlay_word_back">Volver al globo</string>
+    <string name="overlay_word_no_entry">No hay entrada en el diccionario para %1$s</string>
+    <string name="overlay_word_written_as">Escrito aquí como %1$s</string>
+    <string name="overlay_word_sense">%1$d. %2$s</string>
+    <string name="overlay_word_english_meanings">Los significados están en inglés, de JMdict.</string>
+    <string name="overlay_word_look_up">Buscar %1$s</string>
+    <string name="overlay_word_save">Guardar palabra</string>
+    <string name="overlay_word_saved">Guardada</string>
+</resources>

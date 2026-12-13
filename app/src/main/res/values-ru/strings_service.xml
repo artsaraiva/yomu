@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_notification_channel_name">Чтение</string>
+    <string name="service_notification_channel_description">Показывается, пока Yomu читает и кнопка 読 на экране</string>
+    <string name="service_notification_auto_mode_on">Авторежим включён: страницы переводятся, когда вы их листаете</string>
+    <string name="service_notification_reading_on">Чтение включено. Нажмите 読 на странице, чтобы перевести её.</string>
+
+    <string name="service_auto_mode_off">Авторежим выключен</string>
+    <string name="service_auto_mode_description">Переводит каждую новую страницу, когда экран замирает.</string>
+    <string name="service_auto_mode_description_on_server">Переводит каждую новую страницу, когда экран замирает.\nКаждая перелистнутая страница отправляется на ваш сервер.</string>
+    <string name="service_learning_mode_description">Фуригана и значения слов в карточке облачка для японских страниц.</string>
+
+    <string name="service_page_failed">Ошибка: %1$s</string>
+    <string name="service_nothing_readable">В рамке нечего прочитать</string>
+    <string name="service_box_edit_hint">Нажмите на кнопку дважды, чтобы сдвинуть рамку или изменить её размер</string>
+    <string name="service_box_edit_hint_screen_reader">Чтобы сдвинуть рамку или изменить её размер, используйте действие кнопки «%1$s»</string>
+    <string name="service_already_translated">Уже переведено</string>
+    <string name="service_reading_kit_missing">Части набора для чтения не хватает. Откройте Yomu, чтобы завершить настройку.</string>
+    <string name="service_reading_kit_load_failed">Не удалось загрузить набор для чтения. Попробуйте снова.</string>
+    <string name="service_screen_sharing_stopped">Доступ к экрану прекращён. Остановите и снова начните чтение.</string>
+    <string name="service_capture_failed">Не удалось сделать снимок экрана. Попробуйте снова.</string>
+    <string name="service_no_bubbles_found">На этой странице не найдено облачков</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">Не удалось выполнить: %1$s</string>
+    <string name="service_page_report_failed">Не удалось создать отчёт о странице</string>
+    <string name="service_page_report_chooser">Сообщить о странице</string>
+    <string name="service_no_model_selected">Модель не выбрана</string>
+
+    <string name="service_model_english_only">Эта модель пишет только по-английски. Выберите другой переводчик или установите английский язык перевода.</string>
+    <string name="service_model_missing">Модель перевода отсутствует — скачайте её снова в настройках</string>
+    <string name="service_model_load_failed">Не удалось загрузить модель перевода (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">Не переведено облачков: %1$d из %2$d</item>
+        <item quantity="few">Не переведено облачков: %1$d из %2$d</item>
+        <item quantity="many">Не переведено облачков: %1$d из %2$d</item>
+        <item quantity="other">Не переведено облачков: %1$d из %2$d</item>
+    </plurals>
+
+    <string name="service_ocr_download_hint">Нужно скачать %1$s (откройте Yomu)</string>
+    <string name="service_cannot_write_language">Не пишет на языке «%1$s»</string>
+    <string name="service_cannot_read_language">Не читает язык «%1$s»</string>
+    <string name="service_no_model_fits_language">Ни одна модель для языка «%1$s» не помещается на этом телефоне</string>
+    <string name="service_no_multilingual_model_fits">Ни одна модель для других языков не помещается на этом телефоне</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d язык</item>
+        <item quantity="few">%1$d языка</item>
+        <item quantity="many">%1$d языков</item>
+        <item quantity="other">%1$d языка</item>
+    </plurals>
+    <string name="service_english_only">Только английский</string>
+
+    <string name="service_bubbles_found_fewer">Меньше</string>
+    <string name="service_bubbles_found_default">По умолчанию</string>
+    <string name="service_bubbles_found_more">Больше</string>
+</resources>

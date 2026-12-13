@@ -33,7 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import com.yomu.app.R
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
 import com.yomu.app.ui.theme.PaperButton
@@ -54,7 +54,7 @@ internal fun ReadingHero(state: HomeUiState, onStart: () -> Unit, onStop: () -> 
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when (state.readingStatus) {
-                ReadingStatus.Off -> ReadingOff(stringResource(state.targetLanguage.label), onStart)
+                ReadingStatus.Off -> ReadingOff(stringResource(state.targetLanguage.inlineLabel), onStart)
                 ReadingStatus.On -> ReadingOn(onStop)
                 ReadingStatus.NotReady -> NotReady(state.readiness, onFinishSetup)
             }

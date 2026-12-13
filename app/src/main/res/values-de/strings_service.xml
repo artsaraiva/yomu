@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_notification_channel_name">Lesen</string>
+    <string name="service_notification_channel_description">Wird angezeigt, während Yomu liest und der 読-Button auf dem Bildschirm ist</string>
+    <string name="service_notification_auto_mode_on">Auto-Modus ist an: Seiten werden beim Umblättern übersetzt</string>
+    <string name="service_notification_reading_on">Lesen ist an. Tippe auf einer Seite auf 読, um sie zu übersetzen.</string>
+
+    <string name="service_auto_mode_off">Auto-Modus ist aus</string>
+    <string name="service_auto_mode_description">Übersetzt jede neue Seite, sobald der Bildschirm ruhig ist.</string>
+    <string name="service_auto_mode_description_on_server">Übersetzt jede neue Seite, sobald der Bildschirm ruhig ist.\nJede Seite, die du umblätterst, wird an deinen Server gesendet.</string>
+    <string name="service_learning_mode_description">Furigana und Wortbedeutungen in der Sprechblasen-Karte, für japanische Seiten.</string>
+
+    <string name="service_page_failed">Fehlgeschlagen: %1$s</string>
+    <string name="service_nothing_readable">Nichts Lesbares im Rahmen</string>
+    <string name="service_box_edit_hint">Tippe doppelt auf den Button, um den Rahmen zu verschieben oder seine Größe zu ändern</string>
+    <string name="service_box_edit_hint_screen_reader">Um den Rahmen zu verschieben oder seine Größe zu ändern, nutze die Aktion „%1$s“ des Buttons</string>
+    <string name="service_already_translated">Schon übersetzt</string>
+    <string name="service_reading_kit_missing">Ein Teil des Lese-Kits fehlt. Öffne Yomu, um die Einrichtung abzuschließen.</string>
+    <string name="service_reading_kit_load_failed">Das Lese-Kit konnte nicht geladen werden. Versuch es erneut.</string>
+    <string name="service_screen_sharing_stopped">Bildschirmfreigabe beendet. Beende das Lesen und starte es neu.</string>
+    <string name="service_capture_failed">Bildschirm konnte nicht aufgenommen werden. Versuch es erneut.</string>
+    <string name="service_no_bubbles_found">Keine Sprechblasen auf dieser Seite gefunden</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">%1$s konnte nicht abgeschlossen werden</string>
+    <string name="service_page_report_failed">Der Seitenbericht konnte nicht erstellt werden</string>
+    <string name="service_page_report_chooser">Seite melden</string>
+    <string name="service_no_model_selected">Kein Modell ausgewählt</string>
+
+    <string name="service_model_english_only">Dieses Modell schreibt nur Englisch. Wähle einen anderen Übersetzer oder stell die Sprache auf Englisch.</string>
+    <string name="service_model_missing">Übersetzungsmodell fehlt – lade es in den Einstellungen erneut herunter</string>
+    <string name="service_model_load_failed">Übersetzungsmodell konnte nicht geladen werden (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">%1$d von %2$d Sprechblasen nicht übersetzt</item>
+        <item quantity="other">%1$d von %2$d Sprechblasen nicht übersetzt</item>
+    </plurals>
+
+    <string name="service_ocr_download_hint">%1$s Download (Yomu öffnen)</string>
+    <string name="service_cannot_write_language">Kann kein %1$s schreiben</string>
+    <string name="service_cannot_read_language">Kann kein %1$s lesen</string>
+    <string name="service_no_model_fits_language">Kein Modell für %1$s passt auf dieses Handy</string>
+    <string name="service_no_multilingual_model_fits">Kein Modell für andere Sprachen passt auf dieses Handy</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d Sprache</item>
+        <item quantity="other">%1$d Sprachen</item>
+    </plurals>
+    <string name="service_english_only">Nur Englisch</string>
+
+    <string name="service_bubbles_found_fewer">Weniger</string>
+    <string name="service_bubbles_found_default">Standard</string>
+    <string name="service_bubbles_found_more">Mehr</string>
+</resources>

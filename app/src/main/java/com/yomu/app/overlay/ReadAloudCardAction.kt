@@ -7,7 +7,7 @@ import android.content.res.Resources
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import com.yomu.app.R
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 
 /**
  * Reads the bubble's original text aloud with the phone's own voice for the source language (ADR-0028); a tap while it
@@ -20,7 +20,7 @@ internal class ReadAloud(private val newSpeech: (Context) -> Speech = ::AndroidS
     override val place = CardActionPlace.BESIDE_ORIGINAL
     override val icon = R.drawable.ic_speaker
     override fun label(resources: Resources, card: CardBubble): String =
-        resources.getString(R.string.overlay_card_read_aloud, resources.getString(card.source.label))
+        resources.getString(R.string.overlay_card_read_aloud, resources.getString(card.source.inlineLabel))
 
     override fun run(scope: CardActionScope) {
         val speech = speech ?: newSpeech(scope.context).also { speech = it }
@@ -58,7 +58,7 @@ internal class ReadAloud(private val newSpeech: (Context) -> Speech = ::AndroidS
 
     private fun noVoice(scope: CardActionScope) {
         val context = scope.context
-        val message = context.getString(R.string.overlay_card_no_voice, context.getString(scope.card.source.label))
+        val message = context.getString(R.string.overlay_card_no_voice, context.getString(scope.card.source.inlineLabel))
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 }

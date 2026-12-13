@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_notification_channel_name">Leitura</string>
+    <string name="service_notification_channel_description">Aparece enquanto o Yomu está lendo, com o botão 読 na tela</string>
+    <string name="service_notification_auto_mode_on">Modo automático ativado: as páginas são traduzidas conforme você as vira</string>
+    <string name="service_notification_reading_on">Leitura ativada. Toque em 読 numa página para traduzi-la.</string>
+
+    <string name="service_auto_mode_off">Modo automático desativado</string>
+    <string name="service_auto_mode_description">Traduz cada página nova assim que a tela para.</string>
+    <string name="service_auto_mode_description_on_server">Traduz cada página nova assim que a tela para.\nCada página que você vira é enviada para seu servidor.</string>
+    <string name="service_learning_mode_description">Furigana e significados das palavras no cartão do balão, para páginas em japonês.</string>
+
+    <string name="service_page_failed">Falhou: %1$s</string>
+    <string name="service_nothing_readable">Nada legível na caixa</string>
+    <string name="service_box_edit_hint">Toque duas vezes no botão para mover ou redimensionar a caixa</string>
+    <string name="service_box_edit_hint_screen_reader">Para mover ou redimensionar a caixa, use a ação %1$s do botão</string>
+    <string name="service_already_translated">Já traduzida</string>
+    <string name="service_reading_kit_missing">Falta parte do kit de leitura. Abra o Yomu para terminar a configuração.</string>
+    <string name="service_reading_kit_load_failed">Não foi possível carregar o kit de leitura. Tente de novo.</string>
+    <string name="service_screen_sharing_stopped">O compartilhamento de tela parou. Pare e comece a ler de novo.</string>
+    <string name="service_capture_failed">Não foi possível capturar a tela. Tente de novo.</string>
+    <string name="service_no_bubbles_found">Nenhum balão de fala encontrado nesta página</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">Não foi possível concluir: %1$s</string>
+    <string name="service_page_report_failed">Não foi possível gerar o relatório da página</string>
+    <string name="service_page_report_chooser">Relatar página</string>
+    <string name="service_no_model_selected">Nenhum modelo selecionado</string>
+
+    <string name="service_model_english_only">Este modelo só escreve em inglês. Escolha outro tradutor ou defina o Idioma como Inglês.</string>
+    <string name="service_model_missing">O modelo de tradução está faltando — baixe-o de novo em Configurações</string>
+    <string name="service_model_load_failed">Não foi possível carregar o modelo de tradução (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">%1$d de %2$d balões sem tradução</item>
+        <item quantity="many">%1$d de %2$d balões sem tradução</item>
+        <item quantity="other">%1$d de %2$d balões sem tradução</item>
+    </plurals>
+
+    <string name="service_ocr_download_hint">Download de %1$s (abra o Yomu)</string>
+    <string name="service_cannot_write_language">Não escreve em %1$s</string>
+    <string name="service_cannot_read_language">Não lê %1$s</string>
+    <string name="service_no_model_fits_language">Nenhum modelo para %1$s cabe neste celular</string>
+    <string name="service_no_multilingual_model_fits">Nenhum modelo para outros idiomas cabe neste celular</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d idioma</item>
+        <item quantity="many">%1$d idiomas</item>
+        <item quantity="other">%1$d idiomas</item>
+    </plurals>
+    <string name="service_english_only">Só inglês</string>
+
+    <string name="service_bubbles_found_fewer">Menos</string>
+    <string name="service_bubbles_found_default">Padrão</string>
+    <string name="service_bubbles_found_more">Mais</string>
+</resources>

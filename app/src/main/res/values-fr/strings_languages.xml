@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="language_japanese">Japonais</string>
+    <string name="language_korean">Coréen</string>
+    <string name="language_chinese">Chinois</string>
+    <string name="language_english">Anglais</string>
+    <string name="language_brazilian_portuguese">Portugais brésilien</string>
+    <string name="language_spanish">Espagnol</string>
+    <string name="language_french">Français</string>
+    <string name="language_german">Allemand</string>
+    <string name="language_russian">Russe</string>
+    <string name="language_japanese_inline">japonais</string>
+    <string name="language_korean_inline">coréen</string>
+    <string name="language_chinese_inline">chinois</string>
+    <string name="language_english_inline">anglais</string>
+    <string name="language_brazilian_portuguese_inline">portugais brésilien</string>
+    <string name="language_spanish_inline">espagnol</string>
+    <string name="language_french_inline">français</string>
+    <string name="language_german_inline">allemand</string>
+    <string name="language_russian_inline">russe</string>
+</resources>

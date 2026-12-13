@@ -7,7 +7,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.view.ViewCompat
 import com.yomu.app.R
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.core.learning.Word
 
@@ -31,7 +31,7 @@ internal fun wordPanel(scope: CardActionScope, original: OriginalText, word: Wor
         orientation = LinearLayout.VERTICAL
         setPadding(0, 0, (8 * dp).toInt(), 0)
         addView(cardRow(context).apply {
-            addView(cardLabel(context, context.getString(R.string.overlay_word_heading, context.getString(scope.card.source.label))).apply {
+            addView(cardLabel(context, context.getString(R.string.overlay_word_heading, context.getString(scope.card.source.inlineLabel))).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             addView(iconButton(context, R.drawable.ic_close, context.getString(R.string.overlay_word_back), scope.back))

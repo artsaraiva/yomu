@@ -11,7 +11,7 @@ import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.FitGrade
 import com.yomu.app.translation.LlmModelCatalog
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.core.RuntimeLimits
 import com.yomu.core.SourceLanguage
 import com.yomu.core.toFileSizeString
@@ -38,7 +38,7 @@ data class SetupModelRow(
 
     /** The slot's name, such as Bubble finder, or the source language's text reader. */
     fun slot(resources: Resources): String = sourceReader
-        ?.let { resources.getString(R.string.setup_slot_source_text_reader, resources.getString(it.label)) }
+        ?.let { resources.getString(R.string.setup_slot_source_text_reader, resources.getString(it.inlineLabel)) }
         ?: resources.getString(SLOT_NAMES.getValue(type))
 
     /** The line under the row's name: its size, or what went wrong. Only the translator names its model, the one a reader chooses. */

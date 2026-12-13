@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_state_expanded">Развёрнуто</string>
+    <string name="overlay_state_collapsed">Свёрнуто</string>
+    <string name="overlay_cancel">Отмена</string>
+    <string name="overlay_save">Сохранить</string>
+    <string name="overlay_close">Закрыть</string>
+    <string name="overlay_label_with_detail">%1$s · %2$s</string>
+
+    <string name="overlay_button_stop_translating">Остановить перевод</string>
+    <string name="overlay_button_translate_auto">Перевести экран сейчас. Авторежим включён. Удерживайте, чтобы открыть панель чтения.</string>
+    <string name="overlay_button_translate">Перевести экран. Удерживайте, чтобы открыть панель чтения.</string>
+    <string name="overlay_progress_step">Шаг %1$d из %2$d</string>
+    <string name="overlay_progress_description">%1$s. %2$s</string>
+    <string name="overlay_stage_bubble_detection">Ищем облачки</string>
+    <string name="overlay_stage_ocr">Читаем текст (%1$s)</string>
+    <string name="overlay_stage_context_assembly">Собираем страницу</string>
+    <string name="overlay_stage_translation_on_server">Переводим на вашем сервере</string>
+    <string name="overlay_stage_translation">Переводим</string>
+    <string name="overlay_stage_done">Рисуем перевод</string>
+    <string name="overlay_stage_error">Ошибка</string>
+
+    <string name="overlay_adjust_box">Изменить рамку</string>
+    <string name="overlay_let_go_of_box">Перестать переводить часть экрана</string>
+    <string name="overlay_region_draw_box">Обведите текст рамкой</string>
+    <string name="overlay_region_edge_note">Начните подальше от края экрана</string>
+    <string name="overlay_region_move_box">Перетащите рамку, чтобы сдвинуть её</string>
+    <string name="overlay_region_resize_box">Потяните за угол, чтобы изменить размер</string>
+    <string name="overlay_region_finish">Нажмите снаружи, чтобы закончить</string>
+    <string name="overlay_region_cancel_description">Отменить перевод части экрана</string>
+
+    <string name="overlay_panel_close_description">Закрыть панель чтения</string>
+    <string name="overlay_panel_translate_region">Перевести часть экрана</string>
+    <string name="overlay_panel_translate_again">Перевести заново</string>
+    <string name="overlay_panel_report_page">Сообщить о странице</string>
+    <string name="overlay_panel_more_settings">Другие настройки</string>
+    <string name="overlay_panel_text_size">Размер текста</string>
+    <string name="overlay_panel_smaller_text">Текст мельче</string>
+    <string name="overlay_panel_larger_text">Текст крупнее</string>
+    <string name="overlay_panel_languages">%1$s → %2$s</string>
+    <string name="overlay_panel_read_from">Язык оригинала</string>
+    <string name="overlay_panel_translate_into">Язык перевода</string>
+    <string name="overlay_panel_auto_mode">Авторежим</string>
+    <string name="overlay_panel_reuse_pages">Повторно показывать переводы</string>
+    <string name="overlay_panel_bubbles_found">Сколько облачков искать</string>
+    <string name="overlay_panel_bubbles_found_custom">Сколько облачков искать · Свой вариант</string>
+    <string name="overlay_panel_open_app">Открыть Yomu</string>
+    <string name="overlay_panel_stop_reading">Остановить чтение</string>
+    <string name="overlay_panel_stop_question">Остановить чтение?</string>
+    <string name="overlay_panel_stop">Остановить</string>
+    <string name="overlay_panel_keep_reading">Читать дальше</string>
+
+    <string name="overlay_card_copy">Копировать (%1$s)</string>
+    <string name="overlay_card_copied">Скопировано</string>
+    <string name="overlay_card_read_aloud">Прочитать вслух (%1$s)</string>
+    <string name="overlay_card_no_voice">На этом телефоне нет голоса для языка «%1$s»</string>
+    <string name="overlay_card_edit_original">Изменить текст (%1$s)</string>
+    <string name="overlay_card_add_name">Добавить имя из этого облачка</string>
+    <string name="overlay_card_original">Оригинал</string>
+    <string name="overlay_card_always_translate_as">Всегда переводить как</string>
+
+    <string name="overlay_word_heading">Слово (%1$s)</string>
+    <string name="overlay_word_back">Назад к облачку</string>
+    <string name="overlay_word_no_entry">В словаре нет %1$s</string>
+    <string name="overlay_word_written_as">Здесь написано как %1$s</string>
+    <string name="overlay_word_sense">%1$d. %2$s</string>
+    <string name="overlay_word_english_meanings">Значения на английском, из JMdict.</string>
+    <string name="overlay_word_look_up">Найти %1$s в словаре</string>
+    <string name="overlay_word_save">Сохранить слово</string>
+    <string name="overlay_word_saved">Сохранено</string>
+</resources>

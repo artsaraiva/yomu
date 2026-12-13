@@ -7,6 +7,7 @@ import android.content.res.Resources
 import android.os.Build
 import android.widget.Toast
 import com.yomu.app.R
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.label
 
 /** Copies the bubble's original text. */
@@ -14,7 +15,7 @@ internal object CopyOriginal : CardAction {
     override val place = CardActionPlace.BESIDE_ORIGINAL
     override val icon = R.drawable.ic_copy
     override fun label(resources: Resources, card: CardBubble): String =
-        resources.getString(R.string.overlay_card_copy, resources.getString(card.source.label))
+        resources.getString(R.string.overlay_card_copy, resources.getString(card.source.inlineLabel))
     override fun run(scope: CardActionScope) =
         copyToClipboard(scope.context, scope.context.getString(scope.card.source.label), scope.card.originalText)
 }
@@ -24,7 +25,7 @@ internal object CopyTranslation : CardAction {
     override val place = CardActionPlace.BESIDE_TRANSLATION
     override val icon = R.drawable.ic_copy
     override fun label(resources: Resources, card: CardBubble): String =
-        resources.getString(R.string.overlay_card_copy, resources.getString(card.target.label))
+        resources.getString(R.string.overlay_card_copy, resources.getString(card.target.inlineLabel))
     override fun run(scope: CardActionScope) =
         copyToClipboard(scope.context, scope.context.getString(scope.card.target.label), scope.card.bubble.translatedText)
 }

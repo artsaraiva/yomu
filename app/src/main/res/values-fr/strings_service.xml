@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_notification_channel_name">Lecture</string>
+    <string name="service_notification_channel_description">Affichée pendant que Yomu lit, avec le bouton 読 à l\'écran</string>
+    <string name="service_notification_auto_mode_on">Mode auto activé : les pages se traduisent quand vous les tournez</string>
+    <string name="service_notification_reading_on">Lecture activée. Touchez 読 sur une page pour la traduire.</string>
+
+    <string name="service_auto_mode_off">Mode auto désactivé</string>
+    <string name="service_auto_mode_description">Traduit chaque nouvelle page dès que l\'écran est immobile.</string>
+    <string name="service_auto_mode_description_on_server">Traduit chaque nouvelle page dès que l\'écran est immobile.\nChaque page tournée est envoyée à votre serveur.</string>
+    <string name="service_learning_mode_description">Furigana et sens des mots dans la fiche de la bulle, pour les pages en japonais.</string>
+
+    <string name="service_page_failed">Échec : %1$s</string>
+    <string name="service_nothing_readable">Rien de lisible dans le cadre</string>
+    <string name="service_box_edit_hint">Touchez deux fois le bouton pour déplacer ou redimensionner le cadre</string>
+    <string name="service_box_edit_hint_screen_reader">Pour déplacer ou redimensionner le cadre, utilisez l\'action « %1$s » du bouton</string>
+    <string name="service_already_translated">Déjà traduite</string>
+    <string name="service_reading_kit_missing">Il manque une partie du kit de lecture. Ouvrez Yomu pour terminer la configuration.</string>
+    <string name="service_reading_kit_load_failed">Impossible de charger le kit de lecture. Réessayez.</string>
+    <string name="service_screen_sharing_stopped">Le partage d\'écran s\'est arrêté. Arrêtez puis relancez la lecture.</string>
+    <string name="service_capture_failed">Impossible de capturer l\'écran. Réessayez.</string>
+    <string name="service_no_bubbles_found">Aucune bulle trouvée sur cette page</string>
+    <string name="service_page_action_running">%1$s…</string>
+    <string name="service_page_action_failed">Impossible de terminer : %1$s</string>
+    <string name="service_page_report_failed">Impossible de créer le rapport de page</string>
+    <string name="service_page_report_chooser">Signaler la page</string>
+    <string name="service_no_model_selected">Aucun modèle choisi</string>
+
+    <string name="service_model_english_only">Ce modèle n\'écrit qu\'en anglais. Choisissez un autre traducteur, ou réglez la langue sur anglais.</string>
+    <string name="service_model_missing">Le modèle de traduction est introuvable — téléchargez-le à nouveau dans Paramètres</string>
+    <string name="service_model_load_failed">Impossible de charger le modèle de traduction (%1$s)</string>
+    <plurals name="service_untranslated_notice">
+        <item quantity="one">%1$d bulle sur %2$d non traduite</item>
+        <item quantity="many">%1$d bulles sur %2$d non traduites</item>
+        <item quantity="other">%1$d bulles sur %2$d non traduites</item>
+    </plurals>
+
+    <string name="service_ocr_download_hint">%1$s à télécharger (ouvrez Yomu)</string>
+    <string name="service_cannot_write_language">Ne sait pas écrire : %1$s</string>
+    <string name="service_cannot_read_language">Ne sait pas lire : %1$s</string>
+    <string name="service_no_model_fits_language">Aucun modèle pour le %1$s ne tient sur ce téléphone</string>
+    <string name="service_no_multilingual_model_fits">Aucun modèle pour d\'autres langues ne tient sur ce téléphone</string>
+    <plurals name="service_languages_count">
+        <item quantity="one">%1$d langue</item>
+        <item quantity="many">%1$d langues</item>
+        <item quantity="other">%1$d langues</item>
+    </plurals>
+    <string name="service_english_only">Anglais uniquement</string>
+
+    <string name="service_bubbles_found_fewer">Moins</string>
+    <string name="service_bubbles_found_default">Par défaut</string>
+    <string name="service_bubbles_found_more">Plus</string>
+</resources>

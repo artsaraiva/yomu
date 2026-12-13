@@ -3,7 +3,7 @@ package com.yomu.app.overlay
 import android.content.Context
 import android.content.res.Resources
 import com.yomu.app.R
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.theme.paperColors
 import com.yomu.app.ui.theme.overlayControlPaper
 import android.graphics.PixelFormat
@@ -100,7 +100,7 @@ fun stageMessage(
     sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE
 ): String = when (stage) {
     TranslationPipeline.Stage.BUBBLE_DETECTION -> resources.getString(R.string.overlay_stage_bubble_detection)
-    TranslationPipeline.Stage.OCR -> resources.getString(R.string.overlay_stage_ocr, resources.getString(sourceLanguage.label))
+    TranslationPipeline.Stage.OCR -> resources.getString(R.string.overlay_stage_ocr, resources.getString(sourceLanguage.inlineLabel))
     TranslationPipeline.Stage.CONTEXT_ASSEMBLY -> resources.getString(R.string.overlay_stage_context_assembly)
     TranslationPipeline.Stage.TRANSLATION ->
         resources.getString(if (onServer) R.string.overlay_stage_translation_on_server else R.string.overlay_stage_translation)

@@ -25,7 +25,7 @@ import com.yomu.app.translation.AppDestination
 import com.yomu.app.translation.Translator
 import com.yomu.app.ui.navigation.TranslatorPageSide
 import com.yomu.app.ui.home.TranslatorConfirmDialog
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSegments
 
@@ -54,7 +54,7 @@ fun TranslatorSettings(
     // The server's fields decide who translates as they change, so each change re-reads who has the pages.
     LaunchedEffect(serverState) { settings.refreshSlots() }
     val resources = LocalContext.current.resources
-    val subtitle = stringResource(R.string.translator_page_subtitle, stringResource(state.sourceLanguage.label), stringResource(state.targetLanguage.label))
+    val subtitle = stringResource(R.string.translator_page_subtitle, stringResource(state.sourceLanguage.inlineLabel), stringResource(state.targetLanguage.inlineLabel))
     SettingsPage(stringResource(SettingsSection.Translator.title), subtitle, onBack) {
         PaperSegments(sides, side, { sideLabel(resources, it, labels) }) {
             side = it

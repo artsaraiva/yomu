@@ -4,7 +4,7 @@ import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.yomu.app.R
 import com.yomu.app.db.entities.ModelStatus
-import com.yomu.app.ui.label
+import com.yomu.app.ui.inlineLabel
 import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 
@@ -51,7 +51,7 @@ internal fun cannotRead(deliverable: SlotDeliverable, source: SourceLanguage): B
 
 /** Why [deliverable] can't translate into [language], or null when it can. Reading models write no language. */
 internal fun targetLanguageBlock(resources: Resources, deliverable: SlotDeliverable, language: TargetLanguage): String? =
-    if (cannotWrite(deliverable, language)) resources.getString(R.string.service_cannot_write_language, resources.getString(language.label)) else null
+    if (cannotWrite(deliverable, language)) resources.getString(R.string.service_cannot_write_language, resources.getString(language.inlineLabel)) else null
 
 /**
  * Why [language] can't be chosen, or null: any language but English needs a Multilingual model that [fits].
@@ -69,7 +69,7 @@ internal fun targetLanguageUnavailable(
 
 /** Why [deliverable] can't read [source], or null when it can. Reading and custom models carry no curated gate. */
 internal fun sourceLanguageBlockFor(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage): String? =
-    if (cannotRead(deliverable, source)) resources.getString(R.string.service_cannot_read_language, resources.getString(source.label)) else null
+    if (cannotRead(deliverable, source)) resources.getString(R.string.service_cannot_read_language, resources.getString(source.inlineLabel)) else null
 
 /** Why [deliverable] can't handle [source] or [target], or null when it can. */
 internal fun combinedLanguageBlock(resources: Resources, deliverable: SlotDeliverable, source: SourceLanguage, target: TargetLanguage): String? =
@@ -87,7 +87,7 @@ internal fun sourceLanguageUnavailableFor(
     deliverables: List<SlotDeliverable>,
     onServer: Boolean,
     fits: (SlotDeliverable) -> Boolean
-): String? = resources.getString(R.string.service_no_model_fits_language, resources.getString(source.label)).takeIf {
+): String? = resources.getString(R.string.service_no_model_fits_language, resources.getString(source.inlineLabel)).takeIf {
     !onServer && source != SourceLanguage.JAPANESE && deliverables.none {
         it.sourceLanguages?.let { sources -> source in sources } == true && fits(it)
     }

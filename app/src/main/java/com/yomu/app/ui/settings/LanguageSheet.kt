@@ -18,6 +18,7 @@ import com.yomu.app.R
 import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.ui.home.DATA_LIMIT_WARNING
 import com.yomu.app.ui.home.StepWarning
+import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.label
 import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperDialog
@@ -41,7 +42,7 @@ internal fun languageRowLabel(
 ): String {
     val base = languageLabel(resources, source, target)
     if (pendingSource == null || pendingSource == source) return base
-    return resources.getString(R.string.settings_language_pending, base, resources.getString(pendingSource.label))
+    return resources.getString(R.string.settings_language_pending, base, resources.getString(pendingSource.inlineLabel))
 }
 
 /** [languageLabel] in the current configuration's language. */
@@ -102,7 +103,7 @@ internal fun LanguageSheet(
 /** Every surface that chooses a target language asks the same thing when the model in use writes English only (#338). */
 @Composable
 internal fun LanguageOfferDialog(offer: LanguageSwitch.Offer, keep: TargetLanguage, onAccept: () -> Unit, onDecline: () -> Unit) {
-    val language = stringResource(offer.language.label)
+    val language = stringResource(offer.language.inlineLabel)
     val body = if (offer.downloadBytes > 0) {
         stringResource(R.string.settings_offer_target_download, offer.current.name, offer.model.name, language, offer.downloadBytes.toFileSizeString())
     } else {
@@ -112,13 +113,13 @@ internal fun LanguageOfferDialog(offer: LanguageSwitch.Offer, keep: TargetLangua
         title = stringResource(R.string.settings_offer_switch_title, offer.model.name),
         onDismissRequest = onDecline,
         confirm = DialogAction(stringResource(R.string.settings_offer_switch), onClick = onAccept),
-        dismiss = listOf(DialogAction(stringResource(R.string.settings_offer_keep, stringResource(keep.label)), onClick = onDecline))
+        dismiss = listOf(DialogAction(stringResource(R.string.settings_offer_keep, stringResource(keep.inlineLabel)), onClick = onDecline))
     ) { Text(body) }
 }
 
 /** What the source-language offer dialog explains for an LLM switch, an on-demand OCR pack, or both (ADR-0027). */
 internal fun sourceLanguageOfferText(resources: Resources, offer: LanguageSwitch.SourceOffer): String {
-    val lang = resources.getString(offer.language.label)
+    val lang = resources.getString(offer.language.inlineLabel)
     val current = offer.current
     val model = offer.model
     val size = offer.downloadBytes.toFileSizeString()
@@ -141,7 +142,7 @@ internal fun SourceLanguageOfferDialog(
     onDecline: () -> Unit,
     onMeteredNetwork: Boolean = false
 ) {
-    val lang = stringResource(offer.language.label)
+    val lang = stringResource(offer.language.inlineLabel)
     val model = offer.model
     val title = when {
         offer.switchesModel && offer.downloadsOcr -> stringResource(R.string.settings_offer_read_title, lang)
@@ -157,7 +158,7 @@ internal fun SourceLanguageOfferDialog(
         title = title,
         onDismissRequest = onDecline,
         confirm = DialogAction(confirmLabel, onClick = onAccept),
-        dismiss = listOf(DialogAction(stringResource(R.string.settings_offer_keep, stringResource(keep.label)), onClick = onDecline))
+        dismiss = listOf(DialogAction(stringResource(R.string.settings_offer_keep, stringResource(keep.inlineLabel)), onClick = onDecline))
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(sourceLanguageOfferText(resources(), offer))

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_group_reading">Lesen</string>
+    <string name="settings_group_learning">Lernen</string>
+    <string name="settings_group_translation">Übersetzung</string>
+    <string name="settings_group_more">Mehr</string>
+    <string name="settings_language">Sprache</string>
+    <string name="settings_text_size">Textgröße</string>
+    <string name="settings_text_smaller">Kleinerer Text</string>
+    <string name="settings_text_larger">Größerer Text</string>
+    <string name="settings_theme">Design</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_day">Tagpapier</string>
+    <string name="settings_theme_night">Nachtpapier</string>
+    <string name="settings_page_recall_title">Übersetzte Seiten wiederverwenden</string>
+    <string name="settings_page_recall_description">Eine schon übersetzte Seite erscheint sofort.</string>
+    <string name="settings_auto_mode_title">Auto-Modus</string>
+    <string name="settings_save_to_recent_title">Seiten in Zuletzt behalten</string>
+    <string name="settings_save_to_recent_description">Nur auf diesem Handy gespeichert. Wenn aus, werden neue Seiten nicht gespeichert.</string>
+    <string name="settings_learning_mode_title">Lernmodus</string>
+    <string name="settings_about">Über</string>
+    <string name="settings_about_summary">Yomu v%1$s · Lizenz · Problem melden</string>
+
+    <string name="settings_section_translator_title">Übersetzer</string>
+    <string name="settings_section_translator_description">Ein Modell auf diesem Handy oder dein eigener Server.</string>
+    <string name="settings_section_names_title">Namen</string>
+    <string name="settings_section_names_description">Namen, die Yomu immer gleich übersetzt.</string>
+    <string name="settings_section_saved_words_title">Gespeicherte Wörter</string>
+    <string name="settings_section_saved_words_description">Wörter, die du aus einer Sprechblase gespeichert hast, mit dem Satz.</string>
+    <string name="settings_section_advanced_title">Erweitert</string>
+    <string name="settings_section_advanced_description">Sprechblasen finden, Text lesen, Tempo und Speicher.</string>
+
+    <string name="settings_translator_on_server">%1$s · Dein Server</string>
+    <string name="settings_translator_no_model">Kein Modell ausgewählt</string>
+    <string name="settings_translator_on_phone">auf diesem Handy</string>
+    <string name="settings_translator_when_downloaded">%1$s nach dem Download</string>
+    <string name="settings_limit_refusal">%1$s braucht mehr Speicher, als das zulässt. Wähle zuerst ein kleineres Modell.</string>
+    <string name="settings_recovered_model">Modell</string>
+
+    <string name="settings_language_pair">%1$s → %2$s</string>
+    <string name="settings_language_pending">%1$s · %2$s nach dem Download</string>
+    <string name="settings_language_read_from">Lesen aus</string>
+    <string name="settings_language_translate_into">Übersetzen nach</string>
+    <string name="settings_offer_switch_title">Zu %1$s wechseln?</string>
+    <string name="settings_offer_switch">Wechseln</string>
+    <string name="settings_offer_keep">%1$s behalten</string>
+    <string name="settings_offer_target">%1$s schreibt nur Englisch. %2$s kann auf %3$s übersetzen.</string>
+    <string name="settings_offer_target_download">%1$s schreibt nur Englisch. %2$s kann auf %3$s übersetzen. Vorher werden %4$s heruntergeladen.</string>
+    <string name="settings_offer_source_switch_and_reader">%1$s kann kein %2$s lesen. Der Wechsel zu %3$s und die Texterkennung für %2$s laden insgesamt %4$s herunter.</string>
+    <string name="settings_offer_source_reader_only">%1$s kann kein %2$s lesen. %3$s ist schon auf diesem Handy, und die Texterkennung für %2$s lädt %4$s herunter.</string>
+    <string name="settings_offer_source_switch_download">%1$s kann kein %2$s lesen. %3$s kann %2$s lesen. Vorher werden %4$s heruntergeladen.</string>
+    <string name="settings_offer_source_switch_on_phone">%1$s kann kein %2$s lesen. %3$s kann %2$s lesen. Es ist schon auf diesem Handy.</string>
+    <string name="settings_offer_source_needs_reader">Für %1$s braucht es die Texterkennung für %1$s. Vorher werden %2$s heruntergeladen.</string>
+    <string name="settings_offer_read_title">%1$s lesen?</string>
+    <string name="settings_offer_reader_title">Texterkennung für %1$s herunterladen?</string>
+    <string name="settings_offer_switch_and_download">Wechseln und laden</string>
+    <string name="settings_offer_download">Herunterladen</string>
+
+    <string name="settings_about_version">Yomu v%1$s</string>
+    <string name="settings_about_source_title">Quellcode und Lizenz</string>
+    <string name="settings_about_source_detail">Freie Software unter der GNU AGPL-3.0</string>
+    <string name="settings_about_report_title">Problem melden</string>
+    <string name="settings_about_report_detail">Öffnet ein neues Issue auf GitHub</string>
+    <string name="settings_about_dictionary_title">Wörterbuch</string>
+    <string name="settings_about_dictionary_detail">JMdict, Kuromoji und IPADIC</string>
+    <string name="settings_about_ankidroid_detail">Sendet gespeicherte Wörter an AnkiDroid, unter der GNU LGPL-3.0</string>
+    <string name="settings_about_jmdict_statement">Yomu verwendet die Wörterbuchdatei JMdict. Diese Datei ist Eigentum der Electronic Dictionary Research and Development Group und wird gemäß der Lizenz der Gruppe verwendet, Creative Commons Attribution-ShareAlike 4.0.</string>
+    <string name="settings_about_jmdict_title">JMdict-Projekt</string>
+    <string name="settings_about_jmdict_detail">Das Wörterbuch und seine Dokumentation</string>
+    <string name="settings_about_licence_title">Lizenz</string>
+    <string name="settings_about_licence_detail">Lizenzerklärung der EDRDG</string>
+    <string name="settings_about_kuromoji_statement">Japanisch wird von Kuromoji in Wörter zerlegt, unter der Apache License 2.0, mit dem Wörterbuch IPADIC (mecab-ipadic 2.7.0), Copyright Nara Institute of Science and Technology, unter dessen eigener Lizenz.</string>
+    <string name="settings_about_kuromoji_detail">Japanischer Tokenizer, Apache License 2.0</string>
+    <string name="settings_about_ipadic_title">IPADIC-Hinweis</string>
+    <string name="settings_about_ipadic_detail">Copyright und Lizenz des Wörterbuchs</string>
+
+    <string name="settings_names_korean_tip">Gib für Koreanisch den Grundnamen ohne Partikel ein (z. B. 철수, nicht 철수가).</string>
+    <string name="settings_names_use_title">Diese Namen verwenden</string>
+    <string name="settings_names_use_description">Wenn aus, werden Seiten übersetzt, als wäre die Liste leer. Deine Namen bleiben erhalten.</string>
+    <string name="settings_names_add">Name hinzufügen</string>
+    <string name="settings_names_edit">Name bearbeiten</string>
+    <string name="settings_names_empty">Noch keine Namen. Füge hier einen hinzu, oder tippe auf einer übersetzten Seite auf eine Sprechblase und wähle „Namen aus dieser Sprechblase hinzufügen“.</string>
+    <string name="settings_names_original_term">Originalbegriff</string>
+    <string name="settings_names_rendering">Immer übersetzen als</string>
+    <string name="settings_save">Speichern</string>
+    <string name="settings_delete">Löschen</string>
+    <string name="settings_cancel">Abbrechen</string>
+
+    <string name="settings_saved_words_export">Exportieren</string>
+    <string name="settings_saved_words_loading">Gespeicherte Wörter werden geladen…</string>
+    <string name="settings_saved_words_empty">Noch keine gespeicherten Wörter. Tippe bei eingeschaltetem Lernmodus in einer japanischen Sprechblase auf ein Wort und wähle „Wort speichern“.</string>
+    <string name="settings_saved_words_delete_title">%1$s löschen?</string>
+    <string name="settings_saved_words_delete_description">%1$s löschen</string>
+    <string name="settings_saved_words_keep">Behalten</string>
+    <string name="settings_saved_words_delete_body">Es wird aus deinen gespeicherten Wörtern entfernt. Du kannst es aus einer Sprechblase erneut speichern.</string>
+    <string name="settings_send_to_anki">An Anki senden</string>
+    <string name="settings_send_to_anki_detail">Fügt sie dem Yomu-Stapel in AnkiDroid hinzu</string>
+    <string name="settings_anki_file_title">Anki-Datei (.txt)</string>
+    <string name="settings_anki_file_detail">Für Anki am Computer oder den Import in AnkiDroid</string>
+    <string name="settings_anki_file_share">Anki-Datei</string>
+    <string name="settings_export_yomitan">Für Yomitan exportieren</string>
+    <string name="settings_export_yomitan_detail">Ein Wörterbuch-Zip zum Importieren in Yomitan</string>
+    <string name="settings_anki_share_file">Datei teilen</string>
+    <string name="settings_ok">OK</string>
+    <string name="settings_not_now">Nicht jetzt</string>
+
+    <string name="settings_anki_one_already_there">Dieses Wort war schon in AnkiDroid.</string>
+    <plurals name="settings_anki_all_already_there">
+        <item quantity="one">%1$d Wort war schon in AnkiDroid.</item>
+        <item quantity="other">Alle %1$d Wörter waren schon in AnkiDroid.</item>
+    </plurals>
+    <plurals name="settings_anki_added">
+        <item quantity="one">%1$d Wort zum Yomu-Stapel in AnkiDroid hinzugefügt.</item>
+        <item quantity="other">%1$d Wörter zum Yomu-Stapel in AnkiDroid hinzugefügt.</item>
+    </plurals>
+    <plurals name="settings_anki_skipped">
+        <item quantity="one">%1$d war schon vorhanden.</item>
+        <item quantity="other">%1$d waren schon vorhanden.</item>
+    </plurals>
+    <string name="settings_anki_added_and_skipped">%1$s %2$s</string>
+    <string name="settings_anki_not_installed">AnkiDroid ist nicht installiert. Du kannst stattdessen eine Anki-Datei teilen, die Anki und AnkiDroid importieren.</string>
+    <string name="settings_anki_no_permission">Ohne die Berechtigung von AnkiDroid kann Yomu dort keine Notizen hinzufügen. Du kannst stattdessen eine Anki-Datei teilen, die Anki und AnkiDroid importieren.</string>
+    <string name="settings_anki_failed">AnkiDroid konnte die Wörter nicht hinzufügen. Öffne AnkiDroid einmal und versuch es erneut, oder teile stattdessen eine Anki-Datei.</string>
+</resources>

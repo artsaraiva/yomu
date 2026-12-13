@@ -50,6 +50,13 @@ android {
 
     testOptions { unitTests.isIncludeAndroidResources = true }
 
+    // The UI's languages (#743): Android 13+ lists them under the app's language setting, and the filter drops
+    // libraries' resources in languages Yomu's own screens don't have.
+    androidResources {
+        generateLocaleConfig = true
+        localeFilters += listOf("en", "pt-rBR", "es", "fr", "de", "ru")
+    }
+
     // The AnkiDroid API library ships AnkiDroid's own lint rules, which are written for AnkiDroid's code, not Yomu's.
     lint {
         disable += setOf(

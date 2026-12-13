@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Настройки</string>
+    <string name="settings_group_reading">Чтение</string>
+    <string name="settings_group_learning">Обучение</string>
+    <string name="settings_group_translation">Перевод</string>
+    <string name="settings_group_more">Ещё</string>
+    <string name="settings_language">Язык</string>
+    <string name="settings_text_size">Размер текста</string>
+    <string name="settings_text_smaller">Текст мельче</string>
+    <string name="settings_text_larger">Текст крупнее</string>
+    <string name="settings_theme">Тема</string>
+    <string name="settings_theme_system">Системная</string>
+    <string name="settings_theme_day">Дневная бумага</string>
+    <string name="settings_theme_night">Ночная бумага</string>
+    <string name="settings_page_recall_title">Повторно показывать переводы</string>
+    <string name="settings_page_recall_description">Уже переведённая страница показывается сразу.</string>
+    <string name="settings_auto_mode_title">Авторежим</string>
+    <string name="settings_save_to_recent_title">Хранить страницы в Недавних</string>
+    <string name="settings_save_to_recent_description">Только на этом телефоне. Если выключено, новые страницы не сохраняются.</string>
+    <string name="settings_learning_mode_title">Режим обучения</string>
+    <string name="settings_about">О приложении</string>
+    <string name="settings_about_summary">Yomu v%1$s · лицензия · сообщить о проблеме</string>
+
+    <string name="settings_section_translator_title">Переводчик</string>
+    <string name="settings_section_translator_description">Модель на этом телефоне или ваш сервер.</string>
+    <string name="settings_section_names_title">Имена</string>
+    <string name="settings_section_names_description">Имена, которые Yomu всегда переводит одинаково.</string>
+    <string name="settings_section_saved_words_title">Сохранённые слова</string>
+    <string name="settings_section_saved_words_description">Слова, сохранённые из облачков, вместе с предложением.</string>
+    <string name="settings_section_advanced_title">Дополнительно</string>
+    <string name="settings_section_advanced_description">Поиск облачков, распознавание текста, скорость и память.</string>
+
+    <string name="settings_translator_on_server">%1$s · Ваш сервер</string>
+    <string name="settings_translator_no_model">Модель не выбрана</string>
+    <string name="settings_translator_on_phone">на этом телефоне</string>
+    <string name="settings_translator_when_downloaded">%1$s после загрузки</string>
+    <string name="settings_limit_refusal">%1$s нужно больше памяти, чем позволяет этот лимит. Сначала выберите модель поменьше.</string>
+    <string name="settings_recovered_model">Модель</string>
+
+    <string name="settings_language_pair">%1$s → %2$s</string>
+    <string name="settings_language_pending">%1$s · %2$s после загрузки</string>
+    <string name="settings_language_read_from">Язык оригинала</string>
+    <string name="settings_language_translate_into">Язык перевода</string>
+    <string name="settings_offer_switch_title">Перейти на %1$s?</string>
+    <string name="settings_offer_switch">Перейти</string>
+    <string name="settings_offer_keep">Оставить %1$s</string>
+    <string name="settings_offer_target">%1$s пишет только по-английски. %2$s умеет переводить на язык «%3$s».</string>
+    <string name="settings_offer_target_download">%1$s пишет только по-английски. %2$s умеет переводить на язык «%3$s». Сначала нужно скачать %4$s.</string>
+    <string name="settings_offer_source_switch_and_reader">%1$s не читает язык «%2$s». Для перехода на %3$s и распознавания текста (%2$s) нужно скачать всего %4$s.</string>
+    <string name="settings_offer_source_reader_only">%1$s не читает язык «%2$s». %3$s уже есть на этом телефоне, а для распознавания текста (%2$s) нужно скачать %4$s.</string>
+    <string name="settings_offer_source_switch_download">%1$s не читает язык «%2$s». %3$s читает язык «%2$s». Сначала нужно скачать %4$s.</string>
+    <string name="settings_offer_source_switch_on_phone">%1$s не читает язык «%2$s». %3$s читает язык «%2$s» и уже есть на этом телефоне.</string>
+    <string name="settings_offer_source_needs_reader">Для языка «%1$s» нужно распознавание текста (%1$s). Сначала нужно скачать %2$s.</string>
+    <string name="settings_offer_read_title">Читать на языке «%1$s»?</string>
+    <string name="settings_offer_reader_title">Скачать распознавание текста (%1$s)?</string>
+    <string name="settings_offer_switch_and_download">Перейти и скачать</string>
+    <string name="settings_offer_download">Скачать</string>
+
+    <string name="settings_about_version">Yomu v%1$s</string>
+    <string name="settings_about_source_title">Исходный код и лицензия</string>
+    <string name="settings_about_source_detail">Свободное ПО под лицензией GNU AGPL-3.0</string>
+    <string name="settings_about_report_title">Сообщить о проблеме</string>
+    <string name="settings_about_report_detail">Создаёт новый issue на GitHub</string>
+    <string name="settings_about_dictionary_title">Словарь</string>
+    <string name="settings_about_dictionary_detail">JMdict, Kuromoji и IPADIC</string>
+    <string name="settings_about_ankidroid_detail">Отправляет сохранённые слова в AnkiDroid, по лицензии GNU LGPL-3.0</string>
+    <string name="settings_about_jmdict_statement">Yomu использует файл словаря JMdict. Этот файл является собственностью Electronic Dictionary Research and Development Group и используется в соответствии с лицензией группы, Creative Commons Attribution-ShareAlike 4.0.</string>
+    <string name="settings_about_jmdict_title">Проект JMdict</string>
+    <string name="settings_about_jmdict_detail">Словарь и его документация</string>
+    <string name="settings_about_licence_title">Лицензия</string>
+    <string name="settings_about_licence_detail">Лицензионное заявление EDRDG</string>
+    <string name="settings_about_kuromoji_statement">Японский текст делится на слова с помощью Kuromoji по лицензии Apache License 2.0, со словарём IPADIC (mecab-ipadic 2.7.0), авторские права принадлежат Nara Institute of Science and Technology, по его собственной лицензии.</string>
+    <string name="settings_about_kuromoji_detail">Японский токенизатор, Apache License 2.0</string>
+    <string name="settings_about_ipadic_title">Уведомление IPADIC</string>
+    <string name="settings_about_ipadic_detail">Авторские права и лицензия словаря</string>
+
+    <string name="settings_names_korean_tip">Для корейского вводите имя без частиц (например, 철수, а не 철수가).</string>
+    <string name="settings_names_use_title">Использовать эти имена</string>
+    <string name="settings_names_use_description">Если выключено, страницы переводятся так, будто список пуст. Ваши имена сохраняются.</string>
+    <string name="settings_names_add">Добавить имя</string>
+    <string name="settings_names_edit">Изменить имя</string>
+    <string name="settings_names_empty">Имён пока нет. Добавьте имя здесь или нажмите на облачко на переведённой странице и выберите «Добавить имя из этого облачка».</string>
+    <string name="settings_names_original_term">Оригинал</string>
+    <string name="settings_names_rendering">Всегда переводить как</string>
+    <string name="settings_save">Сохранить</string>
+    <string name="settings_delete">Удалить</string>
+    <string name="settings_cancel">Отмена</string>
+
+    <string name="settings_saved_words_export">Экспорт</string>
+    <string name="settings_saved_words_loading">Загрузка сохранённых слов…</string>
+    <string name="settings_saved_words_empty">Сохранённых слов пока нет. Включите режим обучения, нажмите на слово в японском облачке и выберите «Сохранить слово».</string>
+    <string name="settings_saved_words_delete_title">Удалить %1$s?</string>
+    <string name="settings_saved_words_delete_description">Удалить %1$s</string>
+    <string name="settings_saved_words_keep">Оставить</string>
+    <string name="settings_saved_words_delete_body">Слово будет удалено из сохранённых. Его можно снова сохранить из облачка.</string>
+    <string name="settings_send_to_anki">Отправить в Anki</string>
+    <string name="settings_send_to_anki_detail">Добавляет их в колоду Yomu в AnkiDroid</string>
+    <string name="settings_anki_file_title">Файл Anki (.txt)</string>
+    <string name="settings_anki_file_detail">Для Anki на компьютере или импорта в AnkiDroid</string>
+    <string name="settings_anki_file_share">Файл Anki</string>
+    <string name="settings_export_yomitan">Экспорт для Yomitan</string>
+    <string name="settings_export_yomitan_detail">Словарь в zip для импорта в Yomitan</string>
+    <string name="settings_anki_share_file">Поделиться файлом</string>
+    <string name="settings_ok">ОК</string>
+    <string name="settings_not_now">Не сейчас</string>
+
+    <string name="settings_anki_one_already_there">Это слово уже было в AnkiDroid.</string>
+    <plurals name="settings_anki_all_already_there">
+        <item quantity="one">Все слова (%1$d) уже были в AnkiDroid.</item>
+        <item quantity="few">Все %1$d слова уже были в AnkiDroid.</item>
+        <item quantity="many">Все %1$d слов уже были в AnkiDroid.</item>
+        <item quantity="other">Все слова (%1$d) уже были в AnkiDroid.</item>
+    </plurals>
+    <plurals name="settings_anki_added">
+        <item quantity="one">В колоду Yomu в AnkiDroid добавлено %1$d слово.</item>
+        <item quantity="few">В колоду Yomu в AnkiDroid добавлено %1$d слова.</item>
+        <item quantity="many">В колоду Yomu в AnkiDroid добавлено %1$d слов.</item>
+        <item quantity="other">В колоду Yomu в AnkiDroid добавлено %1$d слова.</item>
+    </plurals>
+    <plurals name="settings_anki_skipped">
+        <item quantity="one">%1$d уже было там.</item>
+        <item quantity="few">%1$d уже были там.</item>
+        <item quantity="many">%1$d уже были там.</item>
+        <item quantity="other">%1$d уже были там.</item>
+    </plurals>
+    <string name="settings_anki_added_and_skipped">%1$s %2$s</string>
+    <string name="settings_anki_not_installed">AnkiDroid не установлен. Вместо этого можно поделиться файлом Anki — его импортируют Anki и AnkiDroid.</string>
+    <string name="settings_anki_no_permission">Без разрешения AnkiDroid Yomu не может добавлять в него заметки. Вместо этого можно поделиться файлом Anki — его импортируют Anki и AnkiDroid.</string>
+    <string name="settings_anki_failed">AnkiDroid не смог добавить слова. Откройте AnkiDroid один раз и попробуйте снова или поделитесь файлом Anki.</string>
+</resources>
