@@ -242,6 +242,37 @@ class TranslationRenderOverlayTest {
         assertFalse(overlay.isShowing)
     }
 
+    /**
+     * The floating button may lie over the card's close button, wherever the reader left it, so it is told to hide while a
+     * card is up: from the tap until the card is closed or goes with its page (#726).
+     */
+    @Test
+    fun `an open card reports itself shown until it is closed or its page is taken down`() {
+        val app = RuntimeEnvironment.getApplication()
+        val real = app.getSystemService(WindowManager::class.java)
+        var added: View? = null
+        val windows = object : WindowManager by real {
+            override fun addView(view: View, params: ViewGroup.LayoutParams) = real.addView(view, params).also { added = view }
+        }
+        val shown = mutableListOf<Boolean>()
+        val overlay = TranslationRenderOverlay(app, windows, { _, _ -> true }, onCardShown = { shown += it }) { null }
+        overlay.show(listOf(TypesetBubble(1, "Hola", "OCR", 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))), 120, 80, TargetLanguage.SPANISH)
+        val page = checkNotNull(added) as ViewGroup
+        shadowOf(Looper.getMainLooper()).idle()
+        page.measure(View.MeasureSpec.makeMeasureSpec(120, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY))
+        page.layout(0, 0, 120, 80)
+        pixelAt(page, 0, 0)
+
+        tap(page, 60f, 40f)
+        assertEquals(listOf(true), shown)
+        views(page).first { it.contentDescription == "Close" }.performClick()
+        assertEquals(listOf(true, false), shown)
+        tap(page, 60f, 40f)
+        overlay.dismissPage()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(listOf(true, false, true, false), shown)
+    }
+
     /** A drawn Spanish page of one bubble, laid out at the size it was captured. */
     /** A press on the floating button closes the page under it before the gesture runs (#609). */
     @Test

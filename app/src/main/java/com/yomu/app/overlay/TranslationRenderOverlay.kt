@@ -19,6 +19,8 @@ class TranslationRenderOverlay(
     /** Saves a name a bubble card adds to the glossary; false when it was refused. */
     private val saveName: (term: String, rendering: String) -> Boolean,
     private val learning: CardLearning? = null,
+    /** Told true while a bubble card is on screen and false once it is gone, so the floating button can keep off it (#726). */
+    private val onCardShown: (Boolean) -> Unit = {},
     /** The display's current size in pixels, which a captured page is stretched over; while null, a page is drawn at its captured size. */
     private val displaySize: () -> Size?
 ) {
@@ -106,7 +108,7 @@ class TranslationRenderOverlay(
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) },
                             closePage = ::remove
                         )
-                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage, learning = learning).also(::addView)
+                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage, learning = learning).reportShown(onCardShown).also(::addView)
                         windowManager.setInput(this, params, input)
                     }
                 }
@@ -275,7 +277,7 @@ class TranslationRenderOverlay(
         canvas.clipRect(bx, by, bx + bw, by + bh)
 
         paint.color = Color.WHITE
-        paint.textSize = dpToPx(OCR_TEXT_SIZE_DP)
+        paint.textSize = OCR_TEXT_SIZE_DP * context.resources.displayMetrics.density
         paint.typeface = Typeface.DEFAULT_BOLD
 
         val lines = wrapText(state.ocrText, bw * 0.9f, paint)
@@ -292,9 +294,5 @@ class TranslationRenderOverlay(
         }
 
         canvas.restoreToCount(saveCount)
-    }
-
-    private fun dpToPx(dp: Float): Float {
-        return dp * context.resources.displayMetrics.density
     }
 }

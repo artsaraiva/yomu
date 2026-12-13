@@ -246,7 +246,8 @@ class OverlayService : Service() {
         // Read as each card opens, so a flip in Settings reaches the next card with no listener.
         val learning = CardLearning({ LearningModeStore(sharedPreferences).load() }, wordBreakdown, mainScope, savedWords = savedWordDao)
         translationRenderOverlay = TranslationRenderOverlay(
-            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, learning, displayProbe::size
+            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, learning,
+            onCardShown = floatingButtonOverlay::setHidden, displaySize = displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)
         regionBoxLayer = RegionBoxLayer(this, pageWindows)
