@@ -313,6 +313,23 @@ class FloatingButtonOverlayTest {
         order.verify(windowManager).addView(button, params)
     }
 
+    /** A bubble card's close button may lie under the button, so while a card is up it neither shows nor takes taps (#726). */
+    @Test
+    fun aHiddenButtonLetsTouchesThroughUntilShownAgain() {
+        val button = overlay.show(0, 200, onTap = {}, onDragEnd = { _, _ -> })
+        val params = addedWindows()[2].second
+
+        overlay.setHidden(true)
+        assertEquals(View.INVISIBLE, button.visibility)
+        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        verify(windowManager).updateViewLayout(button, params)
+
+        overlay.setHidden(false)
+        assertEquals(View.VISIBLE, button.visibility)
+        assertEquals(0, params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+        assertTrue(params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
+    }
+
     private fun addedWindows(): List<Pair<View, WindowManager.LayoutParams>> {
         val views = ArgumentCaptor.forClass(View::class.java)
         val params = ArgumentCaptor.forClass(WindowManager.LayoutParams::class.java)

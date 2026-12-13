@@ -251,6 +251,19 @@ class FloatingButtonOverlay(
         windowManager.addView(view, buttonParams)
     }
 
+    /**
+     * Hides the button while [hidden], and lets taps through where it was, as while a bubble card is open: the reader can
+     * leave the button anywhere, and there it would cover the card's controls (#726). Its window keeps its place in the stack.
+     */
+    fun setHidden(hidden: Boolean) {
+        val view = buttonView ?: return
+        val params = buttonParams ?: return
+        view.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        val untouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        params.flags = if (hidden) params.flags or untouchable else params.flags and untouchable.inv()
+        windowManager.updateViewLayout(view, params)
+    }
+
     fun keepInBounds() {
         val view = buttonView ?: return
         val params = buttonParams ?: return
