@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -9,28 +11,54 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yomu.app.db.entities.SavedWordEntity
+import com.yomu.app.export.AnkiDroidContentApi
+import com.yomu.app.export.AnkiSend
 import com.yomu.app.ui.theme.*
+import kotlinx.coroutines.launch
 
-/** The Saved words screen (#716), reached from Settings › Learning. */
+/**
+ * The Saved words screen (#716), reached from Settings › Learning, with its exports (#717). Send to Anki asks for
+ * AnkiDroid's permission when it must, and a send that fails offers the Anki file instead.
+ */
 @Composable
 fun SavedWordsScreen(viewModel: SavedWordsViewModel, onBack: () -> Unit) {
     val words by viewModel.words.collectAsState()
-    SavedWordsContent(words, viewModel::delete, onBack)
+    val ankiSend by viewModel.ankiSend.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val askPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission(), viewModel::ankiPermissionAnswered)
+    LaunchedEffect(ankiSend) { if (ankiSend == AnkiSend.NeedsPermission) askPermission.launch(AnkiDroidContentApi.PERMISSION) }
+    val shareAnkiFile: () -> Unit = { scope.launch { context.startActivity(context.ankiFileShareIntent(viewModel.ankiFile())) } }
+    val exports = listOf(
+        SavedWordsExport("Send to Anki", "Adds them to the Yomu deck in AnkiDroid", viewModel::sendToAnki),
+        SavedWordsExport("Anki file (.txt)", "For Anki on a computer, or AnkiDroid's import", shareAnkiFile)
+    )
+    SavedWordsContent(words, viewModel::delete, onBack, exports)
+    ankiSend?.takeIf { it != AnkiSend.NeedsPermission }?.let { AnkiSendDialog(it, shareAnkiFile, viewModel::dismissAnkiSend) }
 }
 
 /**
  * The saved [words], newest first, in one card, each with its reading, first meaning and the sentence it was met in, and
- * a delete button that asks before [onDelete]; null [words] are still loading. Actions on the whole list, such as
- * exports, go in the header's action slot.
+ * a delete button that asks before [onDelete]; null [words] are still loading. With words to export, the header's
+ * Export button opens a sheet of [exports].
  */
 @Composable
-internal fun SavedWordsContent(words: List<SavedWordEntity>?, onDelete: (SavedWordEntity) -> Unit, onBack: () -> Unit) {
+internal fun SavedWordsContent(
+    words: List<SavedWordEntity>?,
+    onDelete: (SavedWordEntity) -> Unit,
+    onBack: () -> Unit,
+    exports: List<SavedWordsExport> = emptyList()
+) {
     var deleting by remember { mutableStateOf<SavedWordEntity?>(null) }
+    var exporting by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    PaperScreen("Saved words", list, onBack = onBack) {
+    val quiet = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+    val export: @Composable () -> Unit = { TextButton(colors = quiet, onClick = { exporting = true }) { Text("Export") } }
+    PaperScreen("Saved words", list, onBack = onBack, action = export.takeIf { !words.isNullOrEmpty() && exports.isNotEmpty() }) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = list,
@@ -58,6 +86,7 @@ internal fun SavedWordsContent(words: List<SavedWordEntity>?, onDelete: (SavedWo
             }
         }
     }
+    if (exporting) SavedWordsExportSheet(exports) { exporting = false }
     deleting?.let { word ->
         PaperDialog(
             title = "Delete ${word.dictionaryForm}?",

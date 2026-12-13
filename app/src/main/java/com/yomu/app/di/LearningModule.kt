@@ -1,6 +1,8 @@
 package com.yomu.app.di
 
 import android.content.Context
+import com.yomu.app.export.AnkiDroid
+import com.yomu.app.export.AnkiDroidContentApi
 import com.yomu.core.learning.Dictionary
 import com.yomu.core.learning.WordBreakdown
 import com.yomu.learning.JapaneseWordBreakdown
@@ -12,7 +14,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
-/** Learning mode's dictionary and word breakdown (ADR-0028). Neither opens a file until first used. */
+/**
+ * Learning mode's dictionary and word breakdown (ADR-0028), neither opening a file until first used, and AnkiDroid for
+ * sending saved words.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
 object LearningModule {
@@ -25,4 +30,8 @@ object LearningModule {
     @Provides
     @Singleton
     fun provideWordBreakdown(dictionary: Dictionary): WordBreakdown = JapaneseWordBreakdown(dictionary)
+
+    /** AnkiDroid's API, which looks for AnkiDroid only when the reader sends words to it. */
+    @Provides
+    fun provideAnkiDroid(@ApplicationContext context: Context): AnkiDroid = AnkiDroidContentApi(context)
 }
