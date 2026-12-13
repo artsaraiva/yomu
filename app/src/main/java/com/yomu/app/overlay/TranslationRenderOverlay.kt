@@ -13,12 +13,14 @@ import com.yomu.core.SourceLanguage
 import com.yomu.core.TargetLanguage
 import com.yomu.pipeline.typesetting.TypesetBubble
 
-class TranslationRenderOverlay(
+class TranslationRenderOverlay internal constructor(
     private val context: Context,
     private val windowManager: WindowManager,
     /** Saves a name a bubble card adds to the glossary; false when it was refused. */
     private val saveName: (term: String, rendering: String) -> Boolean,
     private val learning: CardLearning? = null,
+    /** What a bubble card draws: the built-in actions, then any bound in Hilt (#736). */
+    private val actions: List<CardAction> = bubbleCardActions,
     /** Told true while a bubble card is on screen and false once it is gone, so the floating button can keep off it (#726). */
     private val onCardShown: (Boolean) -> Unit = {},
     /** The display's current size in pixels, which a captured page is stretched over; while null, a page is drawn at its captured size. */
@@ -108,7 +110,7 @@ class TranslationRenderOverlay(
                             close = { onGesture(TranslatedPageGestures.Outcome.CloseCard) },
                             closePage = ::remove
                         )
-                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage, learning = learning).reportShown(onCardShown).also(::addView)
+                        card = bubbleCard(context, bubbles[outcome.bubbleIndex], cardAtTop, language, host, sourceLanguage, actions, learning = learning).reportShown(onCardShown).also(::addView)
                         windowManager.setInput(this, params, input)
                     }
                 }

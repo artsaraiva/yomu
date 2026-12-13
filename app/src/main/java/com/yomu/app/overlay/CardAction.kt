@@ -82,3 +82,9 @@ internal class CardActionScope(
 
 /** The actions every bubble card draws, in the order it draws them. */
 internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, ReadAloud(), CopyTranslation, EditOriginal, AddName)
+
+/**
+ * What a bubble card draws: [bubbleCardActions], then each of [bound], the actions bound in Hilt (#736). A set has no
+ * order, so the bound ones are sorted by class name, and a card draws them in the same order every time.
+ */
+internal fun cardActions(bound: Set<CardAction>): List<CardAction> = bubbleCardActions + bound.sortedBy { it.javaClass.name }

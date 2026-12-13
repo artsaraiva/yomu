@@ -24,6 +24,8 @@ import android.view.accessibility.AccessibilityManager
 import com.yomu.app.MainActivity
 import com.yomu.app.capture.ScreenCaptureManager
 import com.yomu.app.detection.DetectionThresholdStore
+import com.yomu.app.overlay.CardAction
+import com.yomu.app.overlay.cardActions
 import com.yomu.app.overlay.DisplayProbe
 import com.yomu.app.overlay.OverlayAutoModeSwitch
 import com.yomu.app.overlay.FloatingButtonView
@@ -110,6 +112,7 @@ class OverlayService : Service() {
     @Inject lateinit var yomuScreens: YomuScreens
     @Inject lateinit var wordBreakdown: WordBreakdown
     @Inject lateinit var savedWordDao: SavedWordDao
+    @Inject internal lateinit var boundCardActions: Set<@JvmSuppressWildcards CardAction>
 
     private var readingModelFiles: List<File> = emptyList()
     private val pageRecall = PageRecall()
@@ -246,7 +249,7 @@ class OverlayService : Service() {
         // Read as each card opens, so a flip in Settings reaches the next card with no listener.
         val learning = CardLearning({ LearningModeStore(sharedPreferences).load() }, wordBreakdown, mainScope, savedWords = savedWordDao)
         translationRenderOverlay = TranslationRenderOverlay(
-            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, learning,
+            this, pageAside, { term, rendering -> NameGlossaryStore(sharedPreferences).save(term, rendering) }, learning, cardActions(boundCardActions),
             onCardShown = floatingButtonOverlay::setHidden, displaySize = displayProbe::size
         )
         statusOverlay = TranslationStatusOverlay(this, pageWindows)

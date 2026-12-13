@@ -337,6 +337,20 @@ class TranslationRenderOverlayTest {
     }
 
     @Test
+    fun `a card draws the actions the overlay was given, built-in or bound`() {
+        val bound = object : CardAction by AddName {
+            override fun label(card: CardBubble) = "Bound action"
+        }
+        val page = finishedPage(mock(WindowManager::class.java), actions = cardActions(setOf(bound)))
+
+        tap(page, 60f, 40f)
+
+        val labels = views(page).filterIsInstance<TextView>().map { it.text.toString() }
+        assertTrue(labels.contains("Add a name from this bubble"))
+        assertTrue(labels.contains("Bound action"))
+    }
+
+    @Test
     fun `a preview still arriving is no finished page`() {
         val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), mock(WindowManager::class.java), { _, _ -> true }) { null }
 
@@ -349,9 +363,12 @@ class TranslationRenderOverlayTest {
         windowManager: WindowManager,
         sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
         learning: CardLearning? = null,
-        original: String = "OCR"
+        original: String = "OCR",
+        actions: List<CardAction> = bubbleCardActions
     ): ViewGroup {
-        val overlay = TranslationRenderOverlay(RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }, learning) { null }
+        val overlay = TranslationRenderOverlay(
+            RuntimeEnvironment.getApplication(), windowManager, { term, rendering -> saved.add(term to rendering) }, learning, actions
+        ) { null }
         drawn = overlay
         overlay.show(
             listOf(TypesetBubble(1, "Hola", original, 12f, listOf("Hola"), floatArrayOf(10f, 10f, 110f, 70f))),

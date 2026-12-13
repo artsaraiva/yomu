@@ -58,4 +58,21 @@ class CardActionTest {
 
         assertEquals(listOf("Copy Korean", "Copy Spanish"), listOf(CopyOriginal, CopyTranslation).map { it.label(card) })
     }
+
+    @Test
+    fun `with nothing bound a card draws the built-in actions alone`() {
+        assertEquals(bubbleCardActions, cardActions(emptySet()))
+    }
+
+    @Test
+    fun `bound actions come after the built-in ones, in the same order whatever order the set holds them in`() {
+        val first = cardActions(linkedSetOf(Zebra, Aardvark))
+        val second = cardActions(linkedSetOf(Aardvark, Zebra))
+
+        assertEquals(bubbleCardActions + listOf(Aardvark, Zebra), first)
+        assertEquals(first, second)
+    }
+
+    private object Aardvark : CardAction by AddName
+    private object Zebra : CardAction by AddName
 }
