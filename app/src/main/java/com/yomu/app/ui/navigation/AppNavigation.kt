@@ -58,7 +58,8 @@ fun AppNavigation(
     routeRequest: String? = null,
     onRouteRequestHandled: () -> Unit = {},
     translatorScreens: Set<TranslatorScreen> = emptySet(),
-    translatorPageSides: Set<TranslatorPageSide> = emptySet()
+    translatorPageSides: Set<TranslatorPageSide> = emptySet(),
+    glossarySections: Set<GlossarySection> = emptySet()
 ) {
     val viewModel: HomeViewModel = hiltViewModel()
     val state by viewModel.uiState.collectAsState()
@@ -172,7 +173,7 @@ fun AppNavigation(
                         val onBack: () -> Unit = { navController.popBackStack() }
                         when (section) {
                             SettingsSection.Translator -> TranslatorSettings(settings, hiltViewModel(), sides, openOn = null, openDestination, onBack)
-                            SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack)
+                            SettingsSection.NameGlossary -> NameGlossarySettings(hiltViewModel(), onBack, glossarySections)
                             SettingsSection.SavedWords -> SavedWordsScreen(hiltViewModel(), onBack)
                             SettingsSection.Advanced -> AdvancedSettings(settings, onBack)
                         }

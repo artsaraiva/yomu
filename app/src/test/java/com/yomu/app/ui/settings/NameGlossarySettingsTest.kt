@@ -1,11 +1,15 @@
 package com.yomu.app.ui.settings
 
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.NameGlossaryStore
 import com.yomu.app.translation.SourceLanguageStore
+import com.yomu.app.ui.navigation.GlossarySection
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.YomuTheme
 import com.yomu.core.SourceLanguage
@@ -70,5 +74,42 @@ class NameGlossarySettingsTest {
         }
 
         compose.onNodeWithText("철수", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `NameGlossarySettings renders registered glossary sections`() {
+        val prefs = MapSharedPreferences()
+        val viewModel = NameGlossaryViewModel(NameGlossaryStore(prefs), SourceLanguageStore(prefs))
+        val section = GlossarySection { Text("Suggested names section") }
+
+        compose.setContent {
+            YomuTheme(DayPaper) {
+                NameGlossarySettings(viewModel, onBack = {}, sections = setOf(section))
+            }
+        }
+
+        compose.onNodeWithText("Suggested names section").assertIsDisplayed()
+    }
+
+    @Test
+    fun `NameGlossarySettings refreshes entries when a registered section notifies of a change`() {
+        val prefs = MapSharedPreferences()
+        val store = NameGlossaryStore(prefs)
+        val viewModel = NameGlossaryViewModel(store, SourceLanguageStore(prefs))
+        val section = GlossarySection { onChanged ->
+            Button(onClick = {
+                store.save("太郎", "Taro")
+                onChanged()
+            }) { Text("Add suggested") }
+        }
+
+        compose.setContent {
+            YomuTheme(DayPaper) {
+                NameGlossarySettings(viewModel, onBack = {}, sections = setOf(section))
+            }
+        }
+
+        compose.onNodeWithText("Add suggested").performClick()
+        compose.onNodeWithText("Taro").assertIsDisplayed()
     }
 }

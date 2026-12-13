@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.yomu.app.ui.navigation.GlossarySection
 import com.yomu.app.ui.theme.DialogAction
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperDialog
@@ -24,7 +25,11 @@ internal fun glossaryTermTip(sourceLanguage: SourceLanguage): String? = when (so
 }
 
 @Composable
-fun NameGlossarySettings(viewModel: NameGlossaryViewModel, onBack: () -> Unit) {
+fun NameGlossarySettings(
+    viewModel: NameGlossaryViewModel,
+    onBack: () -> Unit,
+    sections: Set<GlossarySection> = emptySet()
+) {
     val enabled by viewModel.enabled.collectAsState()
     val entries by viewModel.entries.collectAsState()
     val sourceLanguage by viewModel.sourceLanguage.collectAsState()
@@ -40,6 +45,7 @@ fun NameGlossarySettings(viewModel: NameGlossaryViewModel, onBack: () -> Unit) {
     }
     SettingsPage(SettingsSection.NameGlossary.title, SettingsSection.NameGlossary.description, onBack) {
         SwitchPanel("Use these names", "When off, pages translate as if the list were empty. Your names are kept.", enabled, viewModel::setEnabled)
+        sections.forEach { it.content(viewModel::refresh) }
         PaperButton("Add name", { editing = GlossaryEntry("", "") })
         glossaryTermTip(sourceLanguage)?.let { tip ->
             Text(tip, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
