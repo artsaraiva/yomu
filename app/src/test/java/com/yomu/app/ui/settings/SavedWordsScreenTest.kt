@@ -85,8 +85,9 @@ class SavedWordsScreenTest {
             override suspend fun save(word: SavedWordEntity) = Unit
             override suspend fun delete(word: SavedWordEntity) = Unit
         }
+        val viewModel = SavedWordsViewModel(dao)
 
-        compose.setContent { YomuTheme(DayPaper) { SavedWordsScreen(SavedWordsViewModel(dao), onBack = {}) } }
+        compose.setContent { YomuTheme(DayPaper) { SavedWordsScreen(viewModel, onBack = {}) } }
 
         compose.onNodeWithText("本がある。").assertIsDisplayed()
     }

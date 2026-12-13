@@ -41,11 +41,11 @@ import com.yomu.app.overlay.RegionBox
 import com.yomu.app.overlay.RegionBoxLayer
 import com.yomu.app.overlay.TranslationRenderOverlay
 import com.yomu.app.overlay.CardLearning
-import com.yomu.app.db.SavedWordDao
 import com.yomu.app.overlay.TranslationStatusOverlay
 import com.yomu.app.overlay.boundsOnScreen
 import com.yomu.app.overlay.stageMessage
 import com.yomu.app.overlay.stageStep
+import com.yomu.app.db.SavedWordDao
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.ResourceLimitsStore
