@@ -57,19 +57,19 @@ class JapaneseWordBreakdown internal constructor(
      */
     private suspend fun longestMatch(tokens: List<Token>, first: Int): Match {
         val token = tokens[first]
-        if (token.isMark()) return Match(1, token.surface, emptyList())
+        if (token.isMark()) return Match(1, token.surface, emptyList(), token)
         for (length in minOf(MAX_RUN, tokens.size - first) downTo 2) {
             val run = tokens.subList(first, first + length)
             if (run.any { it.isMark() } || run.last().isTopicParticle()) continue
             val form = run.dropLast(1).joinToString("") { it.surface } + run.last().dictionaryForm()
             val entries = dictionary.lookup(form)
-            if (entries.isNotEmpty()) return Match(length, form, entries, run.matchReading())
+            if (entries.isNotEmpty()) return Match(length, form, entries, run.last(), run.matchReading())
         }
         val form = token.dictionaryForm()
         val entries = dictionary.lookup(form).ifEmpty {
             if (form == token.surface) emptyList() else dictionary.lookup(token.surface)
         }
-        return Match(1, form, entries, listOf(token).matchReading())
+        return Match(1, form, entries, token, listOf(token).matchReading())
     }
 
     private fun word(tokens: List<Token>, match: Match): Word {
@@ -81,15 +81,21 @@ class JapaneseWordBreakdown internal constructor(
             end = tokens.first().position + surface.length,
             reading = reading.takeIf { surface.hasKanji() && it != surface },
             dictionaryForm = match.form,
-            entries = match.entries.sortedByDescending { match.reading != null && match.reading in it.readings }
+            entries = match.entries
+                .let { if (match.form.hasKanji()) it else kanaEntryOrder(it, match.last) }
+                .sortedByDescending { match.reading != null && match.reading in it.readings }
         )
     }
 
-    /** A run of tokens found as one dictionary form, with the reading of that form when the tokens show it. */
+    /**
+     * A run of tokens found as one dictionary form, with its [last] token and the reading of that form when the
+     * tokens show it.
+     */
     private class Match(
         val length: Int,
         val form: String,
         val entries: List<DictionaryEntry>,
+        val last: Token,
         val reading: String? = null
     )
 
