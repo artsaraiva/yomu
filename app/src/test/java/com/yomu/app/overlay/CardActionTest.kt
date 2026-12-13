@@ -19,9 +19,35 @@ class CardActionTest {
     }
 
     @Test
-    fun `copy and read aloud sit beside their texts and add a name below them`() {
+    fun `with learning mode on a bubble is also offered an edit of its original text, before add a name`() {
+        val card = CardBubble(bubble, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH, learning = true)
+
+        val offered = bubbleCardActions.filter { it.appliesTo(card) }
+
         assertEquals(
-            listOf(CardActionPlace.BESIDE_ORIGINAL, CardActionPlace.BESIDE_ORIGINAL, CardActionPlace.BESIDE_TRANSLATION, CardActionPlace.BELOW),
+            listOf("Copy Japanese", "Read Japanese aloud", "Copy English", "Edit the Japanese text", "Add a name from this bubble"),
+            offered.map { it.label(card) }
+        )
+    }
+
+    @Test
+    fun `a card shows the bubble's own original text until it is fixed`() {
+        val card = CardBubble(bubble, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH)
+
+        assertEquals("ルフィは来る", card.originalText)
+        assertEquals("ルフィが来る", card.copy(originalText = "ルフィが来る").originalText)
+    }
+
+    @Test
+    fun `copy and read aloud sit beside their texts, edit and add a name below them`() {
+        assertEquals(
+            listOf(
+                CardActionPlace.BESIDE_ORIGINAL,
+                CardActionPlace.BESIDE_ORIGINAL,
+                CardActionPlace.BESIDE_TRANSLATION,
+                CardActionPlace.BELOW,
+                CardActionPlace.BELOW
+            ),
             bubbleCardActions.map { it.place }
         )
     }

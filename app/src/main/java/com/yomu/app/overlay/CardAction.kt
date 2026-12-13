@@ -43,8 +43,17 @@ internal enum class CardActionPlace {
     BELOW
 }
 
-/** What a bubble card shows: the bubble, and the languages its page was read from and translated into. */
-internal data class CardBubble(val bubble: TypesetBubble, val source: SourceLanguage, val target: TargetLanguage)
+/**
+ * What a bubble card shows: the bubble, the languages its page was read from and translated into, whether [learning] mode
+ * applies to it, and its [originalText], the bubble's own until the reader fixes an OCR misread in the card (#715).
+ */
+internal data class CardBubble(
+    val bubble: TypesetBubble,
+    val source: SourceLanguage,
+    val target: TargetLanguage,
+    val learning: Boolean = false,
+    val originalText: String = bubble.originalText
+)
 
 /** What a running card action can reach. */
 internal class CardActionScope(
@@ -58,4 +67,4 @@ internal class CardActionScope(
 )
 
 /** The actions every bubble card draws, in the order it draws them. */
-internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, ReadAloud(), CopyTranslation, AddName)
+internal val bubbleCardActions: List<CardAction> = listOf(CopyOriginal, ReadAloud(), CopyTranslation, EditOriginal, AddName)
