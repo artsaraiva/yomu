@@ -14,7 +14,7 @@ Tap once over any page, in any app, and read it in your language. Translation st
 
 **[Download the latest APK](https://github.com/artsaraiva/yomu/releases/latest)**
 
-<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.yomu.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fartsaraiva%2Fyomu%22%2C%22author%22%3A%22artsaraiva%22%2C%22name%22%3A%22Yomu%22%7D"><img src="docs/images/badge-obtainium.png" alt="Get it on Obtainium" height="48"></a>
+<a href="https://play.google.com/store/apps/details?id=com.yomu.cloud"><img src="docs/images/badge-google-play.png" alt="Get it on Google Play" height="48"></a>&nbsp;&nbsp;<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.yomu.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fartsaraiva%2Fyomu%22%2C%22author%22%3A%22artsaraiva%22%2C%22name%22%3A%22Yomu%22%7D"><img src="docs/images/badge-obtainium.png" alt="Get it on Obtainium" height="48"></a>
 
 </div>
 
@@ -114,9 +114,9 @@ Why these models were picked: [ADR-0010](docs/adr/0010-qwen-default-cat-demoted-
 
 ### Install
 
-Download `yomu-<version>.apk` from the [latest release](https://github.com/artsaraiva/yomu/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager.
+Install Yomu from [Google Play](https://play.google.com/store/apps/details?id=com.yomu.cloud), or download `yomu-<version>.apk` from the [latest release](https://github.com/artsaraiva/yomu/releases/latest) on your phone and open it. Android asks once to allow installs from your browser or file manager.
 
-To get updates automatically, install it with [Obtainium](https://github.com/ImranR98/Obtainium) instead: tap the badge above, or add `https://github.com/artsaraiva/yomu` as an app in Obtainium.
+To get automatic updates directly from GitHub releases, install it with [Obtainium](https://github.com/ImranR98/Obtainium) instead: tap the badge above, or add `https://github.com/artsaraiva/yomu` as an app in Obtainium.
 
 ### Build from source
 
