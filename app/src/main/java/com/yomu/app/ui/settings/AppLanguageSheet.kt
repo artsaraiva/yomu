@@ -4,7 +4,13 @@ import android.content.res.Resources
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Divider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.yomu.app.R
@@ -23,14 +29,26 @@ internal fun AppLanguageSheet(
     onChoose: (AppLanguage?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    // Recreating while the popup is exiting can leave Android 8 waiting for input focus
+    // indefinitely. Remove the sheet first and hand the choice to the focused host only once.
+    var pending by rememberSaveable { mutableStateOf<String?>(null) }
+    val choice = pending
+    if (choice != null) {
+        if (LocalWindowInfo.current.isWindowFocused) {
+            LaunchedEffect(choice) {
+                onDismiss()
+                onChoose(AppLanguage.fromTag(choice))
+            }
+        }
+        return
+    }
     PaperSheet(stringResource(R.string.settings_app_language), onDismiss) {
         PaperSheetRow(
             title = stringResource(R.string.settings_app_language_system),
             detail = null,
             checked = selected == null
         ) {
-            onChoose(null)
-            onDismiss()
+            pending = "" // System default
         }
         Divider(Modifier.padding(horizontal = 16.dp))
         AppLanguage.entries.forEach { language ->
@@ -39,8 +57,7 @@ internal fun AppLanguageSheet(
                 detail = null,
                 checked = language == selected
             ) {
-                onChoose(language)
-                onDismiss()
+                pending = language.tag
             }
         }
     }
