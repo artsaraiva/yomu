@@ -100,7 +100,7 @@ class TranslationPipeline(
         sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
         readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection
     ): PipelineResult? = inference.withLock {
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes = emptyList()) { page ->
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, occupiedBoxes = emptyList()) { page ->
             bubbleDetector.detect(page, confidenceThreshold).centeredOutside(ignoredRegions)
         }
     }
@@ -109,8 +109,8 @@ class TranslationPipeline(
      * Reads only [region] of [bitmap], a box in its pixels, as a page of its own, otherwise as [processPage] does. The
      * detector looks at the crop, the box is read as one bubble when no bubble is left in it, and every later stage runs
      * on the whole [bitmap], so a box drawn through a balloon still fills the balloon. A region joining a page passes the
-     * glyph boxes the page drew translations over in [drawnGlyphBoxes]: a bubble centred in one is not read again, and no
-     * fill reaches one (#579). Its bubbles are numbered from [firstId], one past the page's highest, so ids stay unique.
+     * original [drawnGlyphBoxes] to skip duplicate reads and [drawnBubbles] to reserve their full paint, including any
+     * growth. Its bubbles are numbered from [firstId], one past the page's highest, so ids stay unique.
      */
     suspend fun processRegion(
         bitmap: Bitmap,
@@ -124,10 +124,13 @@ class TranslationPipeline(
         drawnGlyphBoxes: List<RectF> = emptyList(),
         firstId: Int = 1,
         sourceLanguage: SourceLanguage = SourceLanguage.JAPANESE,
-        readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection
+        readingDirection: ReadingDirection = sourceLanguage.defaultReadingDirection,
+        drawnBubbles: List<TypesetBubble> = emptyList()
     ): RegionResult? = inference.withLock {
         var found = RegionFound.DETECTED
-        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes) { page ->
+        // A shaped bubble also paints its cover box, already included in the original glyphs.
+        val occupied = drawnGlyphBoxes + drawnBubbles.map { it.boundingBox.let { box -> RectF(box[0], box[1], box[2], box[3]) } }
+        runPage(bitmap, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, occupied) { page ->
             val (crop, box) = cropToRegion(page, region)
             val detected = bubbleDetector.detect(crop, confidenceThreshold)
             regionBubbles(box, detected, ignoredRegions + drawnGlyphBoxes, firstId).also { found = it.found }.bubbles
@@ -141,7 +144,7 @@ class TranslationPipeline(
 
     /**
      * Finds a page's bubbles with [findBubbles], then reads and translates them through [translateBubbles], with their fill
-     * clear of [drawnGlyphBoxes]. Returns null after reporting a failure through [callback]; propagates cancellation.
+     * clear of [occupiedBoxes]. Returns null after reporting a failure through [callback]; propagates cancellation.
      */
     private suspend fun runPage(
         bitmap: Bitmap,
@@ -152,7 +155,7 @@ class TranslationPipeline(
         sourceLanguage: SourceLanguage,
         readingDirection: ReadingDirection,
         glossary: List<GlossaryEntry>,
-        drawnGlyphBoxes: List<RectF>,
+        occupiedBoxes: List<RectF>,
         findBubbles: (Bitmap) -> List<Bubble>
     ): PipelineResult? {
         val clock = StageClock()
@@ -190,7 +193,7 @@ class TranslationPipeline(
                 currentStage = Stage.ERROR
                 return null
             }
-            return translateBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, drawnGlyphBoxes)
+            return translateBubbles(bitmap, bubbles, clock, callback, onOcrComplete, onBubble, targetLanguage, sourceLanguage, readingDirection, glossary, occupiedBoxes)
         } catch (e: CancellationException) {
             // A reader cancel (#76), not a failure: no error callback, no "Translation failed".
             throw e
@@ -202,7 +205,7 @@ class TranslationPipeline(
     }
 
     /**
-     * Reads [bubbles] from [bitmap], prepares render bounds clear of [drawnGlyphBoxes], then typesets each answered bubble
+     * Reads [bubbles] from [bitmap], prepares render bounds clear of [occupiedBoxes], then typesets each answered bubble
      * as it arrives. Records first-bubble latency and returns final bubbles in detection order.
      */
     private suspend fun translateBubbles(
@@ -216,7 +219,7 @@ class TranslationPipeline(
         sourceLanguage: SourceLanguage,
         readingDirection: ReadingDirection,
         glossary: List<GlossaryEntry>,
-        drawnGlyphBoxes: List<RectF>
+        occupiedBoxes: List<RectF>
     ): PipelineResult {
         currentStage = Stage.OCR
         callback?.onStageProgress(Stage.OCR, 0.2f)
@@ -240,7 +243,7 @@ class TranslationPipeline(
         val balloonBounds = bubbles.mapNotNull { bubble ->
             bubble.balloonBox?.let { bubble.id to floatArrayOf(it.left, it.top, it.right, it.bottom) }
         }.toMap()
-        val drawn = drawnGlyphBoxes.map { floatArrayOf(it.left, it.top, it.right, it.bottom) }
+        val drawn = occupiedBoxes.map { floatArrayOf(it.left, it.top, it.right, it.bottom) }
         val renderAreas = bubbleRenderAreas(bitmap, detectedBounds, balloonBounds, drawn, typesetter.pixelsPerSp)
         var typesetNanos = System.nanoTime() - areasStart
         typesetter.fontSizeScale = fontSizeScale
