@@ -44,13 +44,14 @@ internal val OPENS_OUTSIDE_YOMU: Int = R.string.home_paper_opens_outside
 
 /**
  * A bottom sheet with [title] over scrolling [content], on the paper every popup shares with [PaperDialog]: raised
- * paper with 28 dp top corners at the popup level.
+ * paper with 28 dp top corners at the popup level. Set [expand] for a picker whose options should
+ * be visible together when there is room.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PaperSheet(title: String, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun PaperSheet(title: String, onDismiss: () -> Unit, expand: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalYomuColors.current
-    val sheet = rememberModalBottomSheetState()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = expand)
     val shape = BottomSheetDefaults.ExpandedShape
     ModalBottomSheet(
         onDismissRequest = onDismiss,
