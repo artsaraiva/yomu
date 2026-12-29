@@ -18,29 +18,36 @@ internal object NetworkTranslatorEntries {
      * The server models from the last Connect, or the typed name when the server keeps no list; the stored model is
      * checked while the network translator is [active]. Until the server is set up, its one entry opens its setup.
      */
-    fun pickerEntries(resources: Resources, store: ServerSettingsStore, active: Boolean): List<TranslatorPickerEntry> {
+    fun pickerEntries(resources: () -> Resources, store: ServerSettingsStore, active: Boolean): List<TranslatorPickerEntry> {
         if (!store.isSetUp()) {
-            val name = resources.getString(R.string.translator_network_set_up_entry)
-            val summary = resources.getString(R.string.translator_network_set_up_summary)
+            val strings = resources()
+            val name = strings.getString(R.string.translator_network_set_up_entry)
+            val summary = strings.getString(R.string.translator_network_set_up_summary)
             return listOf(TranslatorPickerEntry(name, summary, checked = false) { TranslatorPick.Open(SERVER_SETUP) })
         }
-        return models(store).map { model -> TranslatorPickerEntry(model, null, active && model == store.model()) { pick(resources, store, model) } }
+        return models(store).map { model -> TranslatorPickerEntry(model, null, active && model == store.model()) { pick(resources(), store, model) } }
     }
 
     /** While the reader chose the server but it isn't set up, such as after its address changed, Home points to its setup. */
-    fun homeAction(resources: Resources, store: ServerSettingsStore, chosen: Boolean): TranslatorHomeAction? =
-        TranslatorHomeAction(resources.getString(R.string.translator_network_set_up_action), SERVER_SETUP).takeIf { chosen && !store.isSetUp() }
+    fun homeAction(resources: () -> Resources, store: ServerSettingsStore, chosen: Boolean): TranslatorHomeAction? =
+        if (chosen && !store.isSetUp()) {
+            TranslatorHomeAction(resources().getString(R.string.translator_network_set_up_action), SERVER_SETUP)
+        } else {
+            null
+        }
 
     // A server failure is never retried on the phone (ADR-0023), so each names its cause and what the reader can do;
     // the Translator page it opens has both the server's settings and the phone's models.
-    fun readerMessages(resources: Resources): Map<String, ReaderMessage> = mapOf(
+    private val failureTexts = mapOf(
         ERROR_SERVER_UNREACHABLE to R.string.translator_network_error_unreachable,
         ERROR_SERVER_KEY_REJECTED to R.string.translator_network_error_key_rejected,
         ERROR_SERVER_MODEL_NOT_FOUND to R.string.translator_network_error_model_not_found,
         ERROR_SERVER_TIMEOUT to R.string.translator_network_error_timeout,
         ERROR_SERVER_HTTPS_REQUIRED to R.string.translator_network_error_https_required,
         ERROR_SERVER_FAILED to R.string.translator_network_error_failed
-    ).mapValues { (_, text) ->
+    )
+
+    fun readerMessage(resources: Resources, code: String): ReaderMessage? = failureTexts[code]?.let { text ->
         ReaderMessage(resources.getString(text), ReaderAction(resources.getString(R.string.translator_network_open_translator), SERVER_SETUP))
     }
 

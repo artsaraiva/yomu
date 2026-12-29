@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.yomu.core.Constants
+import com.yomu.ml.ConnectFailure
 import com.yomu.ml.NetworkTranslatorConfig
 import java.util.Base64
 import javax.crypto.Cipher
@@ -15,8 +16,8 @@ import javax.crypto.spec.GCMParameterSpec
  * Connect has confirmed that address, the models Connect listed, whether the reader accepted the
  * notice, and the reader's API key.
  *
- * The address, model, confirmation and list live in [prefs]. Changing the address clears the other
- * three, so a confirmation and a list always belong to the address they were made for. It also hands
+ * The address, model, confirmation, list and latest Connect failure live in [prefs]. Changing the
+ * address clears the other four, so they always belong to the address checked. It also hands
  * the pages back to the phone, so a new address takes them only once the reader picks a server model again.
  *
  * The key is sealed with AES-GCM under [secretKey], a key kept in the Android Keystore, and only the
@@ -49,7 +50,8 @@ class ServerSettingsStore(
     fun saveAddress(address: String) {
         val trimmed = address.trim()
         if (trimmed == address()) return
-        val editor = prefs.edit().putString(PREF_ADDRESS, trimmed).remove(PREF_CONFIRMED).remove(PREF_MODEL).remove(PREF_MODELS)
+        val editor = prefs.edit().putString(PREF_ADDRESS, trimmed)
+            .remove(PREF_CONFIRMED).remove(PREF_MODEL).remove(PREF_MODELS).remove(PREF_CONNECT_FAILURE)
         if (readString(prefs, Constants.PREF_TRANSLATOR) == Translator.NETWORK_ID) editor.remove(Constants.PREF_TRANSLATOR)
         editor.apply()
     }
@@ -62,8 +64,20 @@ class ServerSettingsStore(
     fun confirm(address: String): Boolean {
         // Locked with saveAddress: a change between this check and the write would confirm the new address.
         if (address.trim() != address() || address().isEmpty()) return false
-        prefs.edit().putBoolean(PREF_CONFIRMED, true).apply()
+        prefs.edit().putBoolean(PREF_CONFIRMED, true).remove(PREF_CONNECT_FAILURE).apply()
         return true
+    }
+
+    /** Keep the latest check separate from the saved setup, so an outage leaves the chosen translator intact. */
+    @Synchronized
+    fun recordFailure(address: String, failure: ConnectFailure) {
+        if (address.trim() == address()) prefs.edit().putString(PREF_CONNECT_FAILURE, failure.name).apply()
+    }
+
+    /** The last Connect failure for the saved address, cleared on success or an address change. */
+    fun lastFailure(): ConnectFailure? {
+        val name = readString(prefs, PREF_CONNECT_FAILURE)
+        return ConnectFailure.entries.firstOrNull { it.name == name }
     }
 
     /** Whether Connect has reached the saved address; cleared whenever the address changes. */
@@ -172,6 +186,7 @@ class ServerSettingsStore(
 
         private const val PREF_ADDRESS = "server_address"
         private const val PREF_MODEL = "server_model"
+        private const val PREF_CONNECT_FAILURE = "server_connect_failure"
         private const val PREF_CONFIRMED = "server_confirmed"
         private const val PREF_MODELS = "server_models"
         private const val PREF_NOTICE_ACCEPTED = "server_notice_accepted"

@@ -259,14 +259,20 @@ def ellipsized(typeset: dict) -> bool:
     return bool(typeset["lines"]) and typeset["lines"][-1].endswith("\u2026")
 
 
+def coverage(page: dict) -> str:
+    if "answerCoverage" not in page:
+        return ""
+    return f"answers={page['answerCoverage']} unanswered={page['unansweredIds']} "
+
+
 def summary(page: dict) -> str:
     drawn = [b["typeset"] for b in page["bubbles"] if b.get("typeset")]
     if not drawn:
-        return "no typeset recorded"
+        return coverage(page) + "no typeset recorded"
     sizes = [t["fontSize"] for t in drawn]
     cut = sum(ellipsized(t) for t in drawn)
     grown = sum(bool(t.get("grown")) for t in drawn)
-    return (f"font {min(sizes):.1f}-{max(sizes):.1f}px, median {statistics.median(sizes):.1f}px, "
+    return (f"{coverage(page)}font {min(sizes):.1f}-{max(sizes):.1f}px, median {statistics.median(sizes):.1f}px, "
             f"{grown} of {len(drawn)} boxes grown, {cut} ellipsized, "
             f"typeset {page['timings'].get('typesetMs', '-')} ms")
 
@@ -276,7 +282,7 @@ def bounds(bubble: dict) -> str:
 
 
 def print_bubbles(page: dict) -> None:
-    print(f"recalled={page['recalled']} bubbles={len(page['bubbles'])}")
+    print(f"{coverage(page)}recalled={page['recalled']} bubbles={len(page['bubbles'])}")
     # Reports from before #575 have no boxes.
     for index, box in enumerate(page.get("boxes", [])):
         print(f"box {index} {bounds(box)} found={box['found']}")

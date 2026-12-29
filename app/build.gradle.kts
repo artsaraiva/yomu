@@ -58,8 +58,14 @@ android {
         localeFilters += listOf("en", "pt-rBR", "es", "fr", "de", "ru")
     }
 
+    // The in-app picker works offline, even when the device used a different language at install time.
+    bundle {
+        language { enableSplit = false }
+    }
+
     // The AnkiDroid API library ships AnkiDroid's own lint rules, which are written for AnkiDroid's code, not Yomu's.
     lint {
+        error += "AppBundleLocaleChanges"
         disable += setOf(
             "DirectSystemCurrentTimeMillisUsage", "DirectSystemTimeInstantiation", "DirectCalendarInstanceUsage",
             "DirectDateInstantiation", "DirectGregorianInstantiation", "InconsistentAnnotationUsage",
