@@ -6,6 +6,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.yomu.app.translation.NetworkTranslatorEntries
 import com.yomu.app.translation.ServerSettingsStore
 import com.yomu.app.translation.Translator
+import com.yomu.app.ui.AppLocale
 import com.yomu.app.ui.navigation.TranslatorScreen
 import com.yomu.app.ui.settings.ServerSetupScreen
 import com.yomu.ml.ServerModelList
@@ -32,7 +33,7 @@ object NetworkTranslatorModule {
         prefs: SharedPreferences,
         client: OkHttpClient,
         @ApplicationContext context: Context
-    ): Translator = Translator.network(store, prefs, client, context.resources)
+    ): Translator = Translator.network(store, prefs, client) { AppLocale.resources(context) }
 
     /**
      * The server's setup, which the network translator's picker entry, Home action and failures open. Setup shows

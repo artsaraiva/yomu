@@ -21,10 +21,10 @@ import okhttp3.OkHttpClient
  */
 class Translator(
     val id: String,
-    val displayName: String,
+    displayName: () -> String,
     private val canRun: () -> Boolean,
     private val slot: Lazy<TranslationSlot>,
-    private val readerMessages: Map<String, ReaderMessage> = emptyMap(),
+    private val readerMessage: (String) -> ReaderMessage? = { null },
     private val pickerEntries: (active: Boolean) -> List<TranslatorPickerEntry> = { emptyList() },
     /** The row this translator adds to Settings, or null for none. */
     val settingsRow: TranslatorSettingsRow? = null,
@@ -32,8 +32,25 @@ class Translator(
     private val pageNote: () -> String? = { null },
     private val pageAction: () -> TranslatorPageAction? = { null }
 ) {
+    /** For translators with fixed labels. Localized labels must follow language changes while this instance lives. */
+    constructor(
+        id: String,
+        displayName: String,
+        canRun: () -> Boolean,
+        slot: Lazy<TranslationSlot>,
+        readerMessages: Map<String, ReaderMessage> = emptyMap(),
+        pickerEntries: (active: Boolean) -> List<TranslatorPickerEntry> = { emptyList() },
+        settingsRow: TranslatorSettingsRow? = null,
+        homeAction: (chosen: Boolean) -> TranslatorHomeAction? = { null },
+        pageNote: () -> String? = { null },
+        pageAction: () -> TranslatorPageAction? = { null }
+    ) : this(id, { displayName }, canRun, slot, readerMessages::get, pickerEntries, settingsRow, homeAction, pageNote, pageAction)
+
+    private val nameProvider = displayName
+    val displayName: String get() = nameProvider()
+
     /** What to tell the reader about a page that ended with [errorCode], or null when this translator has nothing to say. */
-    fun readerMessage(errorCode: String): ReaderMessage? = readerMessages[errorCode]
+    fun readerMessage(errorCode: String): ReaderMessage? = readerMessage.invoke(errorCode)
 
     /**
      * What this translator wants the reader to know after a page it translated, or null for nothing (#557). Asked once
@@ -77,14 +94,17 @@ class Translator(
          * settings and the reader's sampler fields in [prefs] again for every page. Its texts come from [resources].
          */
         fun network(store: ServerSettingsStore, prefs: SharedPreferences, client: OkHttpClient, resources: Resources): Translator =
+            network(store, prefs, client) { resources }
+
+        internal fun network(store: ServerSettingsStore, prefs: SharedPreferences, client: OkHttpClient, resources: () -> Resources): Translator =
             Translator(
-                NETWORK_ID, resources.getString(R.string.translator_network_name), store::isSetUp,
+                NETWORK_ID, { resources().getString(R.string.translator_network_name) }, store::isSetUp,
                 slot = lazy {
                     NetworkTranslationSlot(client, config = {
                         store.translatorConfig()?.copy(generation = readerGeneration(prefs)) ?: NOT_SET_UP
                     })
                 },
-                readerMessages = NetworkTranslatorEntries.readerMessages(resources),
+                readerMessage = { code -> NetworkTranslatorEntries.readerMessage(resources(), code) },
                 pickerEntries = { active -> NetworkTranslatorEntries.pickerEntries(resources, store, active) },
                 homeAction = { chosen -> NetworkTranslatorEntries.homeAction(resources, store, chosen) }
             )

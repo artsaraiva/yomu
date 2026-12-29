@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.google.gson.JsonParser
 import com.yomu.app.di.NetworkTranslatorModule
+import com.yomu.app.ui.AppLanguage
+import com.yomu.app.ui.AppLocale
 import com.yomu.core.ERROR_MODEL_MISSING
 import com.yomu.core.ERROR_SERVER_FAILED
 import com.yomu.core.ERROR_SERVER_HTTPS_REQUIRED
@@ -16,6 +18,7 @@ import com.yomu.core.TranslatableBubble
 import com.yomu.core.TranslatablePage
 import com.yomu.core.TranslationOutcome
 import com.yomu.ml.LlamaTranslationBridge
+import java.util.Locale
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import kotlinx.coroutines.test.runTest
@@ -31,6 +34,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.Mockito
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The network translator as registered: "Your server", built from the stored settings (#489, ADR-0023). */
 @RunWith(RobolectricTestRunner::class)
@@ -40,6 +44,39 @@ class NetworkTranslatorTest {
     private val softwareKey: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
     private val store = ServerSettingsStore(prefs, MapSharedPreferences()) { softwareKey }
     private val translator = Translator.network(store, prefs, OkHttpClient(), resources)
+
+    @Test
+    @Config(sdk = [28], qualifiers = "en")
+    fun `the registered translator follows the app language across switches without being recreated`() {
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        val network = NetworkTranslatorModule.provideNetworkTranslator(store, prefs, OkHttpClient(), app)
+        val system = Locale.getDefault()
+        try {
+            assertEquals("Your server", network.displayName)
+            AppLocale.apply(app, AppLanguage.SPANISH)
+            assertEquals("Tu servidor", network.displayName)
+            assertEquals("Configurar tu servidor", network.pickerEntries(false).single().name)
+            assertEquals("Configurar servidor", network.homeAction(true)?.label)
+            assertEquals("Toca para abrir Traductor", network.readerMessage(ERROR_SERVER_UNREACHABLE)?.action?.label)
+
+            AppLocale.apply(app, AppLanguage.GERMAN)
+            assertEquals("Dein Server", network.displayName)
+            assertEquals("Server einrichten", network.homeAction(true)?.label)
+            assertTrue(network.readerMessage(ERROR_SERVER_UNREACHABLE)?.text.orEmpty().startsWith("Dein Server ist nicht erreichbar"))
+            setUpServer()
+            val model = network.pickerEntries(false).first()
+            val notice = model.pick() as TranslatorPick.Confirm
+            assertEquals("Auf deinem Server übersetzen?", notice.title)
+
+            AppLocale.apply(app, null)
+            assertEquals("Your server", network.displayName)
+            assertEquals("Translate on your server?", (model.pick() as TranslatorPick.Confirm).title)
+            assertEquals("Tap to open Translator", network.readerMessage(ERROR_SERVER_UNREACHABLE)?.action?.label)
+        } finally {
+            AppLocale.apply(app, null)
+            Locale.setDefault(system)
+        }
+    }
 
     @Test
     fun `it is shown as Your server and can run only while the server is set up`() {
