@@ -2,6 +2,11 @@ package com.yomu.app.ui.settings
 
 import android.app.LocaleManager
 import android.os.LocaleList
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +31,19 @@ class AppLanguageTest {
     val compose = createComposeRule()
 
     private val app = RuntimeEnvironment.getApplication()
+
+    // Robolectric doesn't focus the host window after a modal popup leaves.
+    private val focus = mutableStateOf(true)
+    private fun picker(content: @Composable () -> Unit) {
+        val window = object : WindowInfo {
+            override val isWindowFocused get() = focus.value
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                YomuTheme { content() }
+            }
+        }
+    }
 
     @Test
     fun `fromTag resolves exact BCP-47 tags, regional variants, and returns null for unknown or blank`() {
@@ -76,14 +94,12 @@ class AppLanguageTest {
     fun `AppLanguageSheet lists System default and all six native names, and picks one`() {
         var picked: AppLanguage? = AppLanguage.GERMAN
         var dismissed = 0
-        compose.setContent {
-            YomuTheme {
-                AppLanguageSheet(
-                    selected = AppLanguage.GERMAN,
-                    onChoose = { picked = it },
-                    onDismiss = { dismissed++ }
-                )
-            }
+        picker {
+            AppLanguageSheet(
+                selected = AppLanguage.GERMAN,
+                onChoose = { picked = it },
+                onDismiss = { dismissed++ }
+            )
         }
 
         val systemDefault = app.getString(R.string.settings_app_language_system)
@@ -91,6 +107,7 @@ class AppLanguageTest {
         AppLanguage.entries.forEach { compose.onNodeWithText(it.nativeName).assertExists() }
 
         compose.onNodeWithText("Español").performClick()
+        compose.waitForIdle()
         assertEquals(AppLanguage.SPANISH, picked)
         assertEquals(1, dismissed)
     }
@@ -98,13 +115,28 @@ class AppLanguageTest {
     @Test
     fun `AppLanguageSheet selects System default as null`() {
         var picked: AppLanguage? = AppLanguage.FRENCH
-        compose.setContent {
-            YomuTheme {
-                AppLanguageSheet(selected = AppLanguage.FRENCH, onChoose = { picked = it }, onDismiss = {})
-            }
+        picker {
+            AppLanguageSheet(selected = AppLanguage.FRENCH, onChoose = { picked = it }, onDismiss = {})
         }
 
         compose.onNodeWithText(app.getString(R.string.settings_app_language_system)).performClick()
+        compose.waitForIdle()
         assertNull(picked)
+    }
+
+    @Test
+    fun `a choice waits until the picker is gone and the activity has focus`() {
+        focus.value = false
+        val choices = mutableListOf<AppLanguage?>()
+        picker {
+            AppLanguageSheet(selected = AppLanguage.ENGLISH, onChoose = { choices.add(it) }, onDismiss = {})
+        }
+        compose.onNodeWithText("Português (Brasil)").performClick()
+        compose.waitForIdle()
+        assertEquals(emptyList<AppLanguage>(), choices)
+        compose.onNodeWithText("Português (Brasil)").assertDoesNotExist()
+        focus.value = true
+        compose.waitForIdle()
+        assertEquals(listOf(AppLanguage.BRAZILIAN_PORTUGUESE), choices)
     }
 }
