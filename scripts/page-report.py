@@ -18,7 +18,7 @@ drag that starts in the system's back-gesture strip goes to the system, not to t
 for later pages until it is let go (#582), so the script lets each one go from the reading panel
 before the next box, and the last once the report is pulled. Repeat --region to draw several boxes
 in turn, each once the one before has finished; a box drawn on the screen of the last page joins it
-(#579). --after-page first translates the whole page and dismisses it with a tap, so the boxes join
+(#579). --after-page first translates the whole page and dismisses it, so the boxes join
 the page; the report is pulled after the last box.
 
 <out-dir> gets the unzipped report (capture.png, page.json, reply.txt) and done.png, a screenshot of
@@ -120,7 +120,8 @@ def clear_overlay(button: tuple[int, int]) -> None:
         if close:
             adb("shell", f"input tap {close[0]} {close[1]}")
         elif page_drawn():
-            adb("shell", f"input tap {button[0]} {button[1]}")
+            # A tap immediately starts a new translation. Hold to dismiss, then close the panel above.
+            adb("shell", f"input swipe {button[0]} {button[1]} {button[0]} {button[1]} 1500")
         else:
             return
         time.sleep(1)
@@ -199,7 +200,7 @@ def translate(page: str, out: Path, regions: list[tuple[int, int, int, int]], af
     out.mkdir(parents=True, exist_ok=True)
     (out / "done.png").write_bytes(adb_bytes("exec-out", "screencap", "-p"))
 
-    # While a page is drawn, the first long-press only dismisses it; the next opens the reading panel.
+    # A hold dismisses the drawn page and opens the reading panel.
     button = None
     for _ in range(3):
         adb("shell", f"input swipe {x} {y} {x} {y} 1500")
