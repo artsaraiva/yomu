@@ -17,6 +17,7 @@ import com.yomu.pipeline.ocr.OcrReader
 import com.yomu.pipeline.ocr.OcrResult
 import com.yomu.pipeline.translation.FakeTranslationSlot
 import com.yomu.pipeline.translation.TranslationEngine
+import com.yomu.pipeline.typesetting.TypesetBubble
 import com.yomu.pipeline.typesetting.Typesetter
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -331,6 +332,20 @@ class TranslationPipelineTest {
         )
 
         assertEquals(listOf(110f, 150f, 190f, 250f), result?.page?.typesetBubbles?.single()?.boundingBox?.toList())
+    }
+
+    @Test
+    fun `a joined region leaves a gutter beside text that grew past its original glyphs`() = runTest {
+        val speechInCrop = Bubble(1, RectF(110f, 150f, 190f, 250f), 0.9f)
+        val oldGlyphs = RectF(230f, 150f, 310f, 250f)
+        val painted = TypesetBubble(1, "Hello", "こんにちは", 14f, listOf("Hello"), floatArrayOf(200f, 140f, 330f, 260f))
+        val result = pipeline(speechInCrop).processRegion(
+            pageWithBalloon(), RectF(0f, 0f, 400f, 400f), targetLanguage = TargetLanguage.ENGLISH,
+            drawnGlyphBoxes = listOf(oldGlyphs), drawnBubbles = listOf(painted), firstId = 2
+        )
+
+        val joined = requireNotNull(result).page.typesetBubbles.single()
+        assertTrue(joined.boundingBox[2] + 6f <= painted.boundingBox[0])
     }
 
     @Test

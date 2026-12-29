@@ -1076,6 +1076,7 @@ class OverlayService : Service() {
                 targetLanguage = settings.targetLanguage,
                 glossary = settings.glossary,
                 drawnGlyphBoxes = joinedTo?.page?.drawnGlyphBoxes().orEmpty(),
+                drawnBubbles = joinedTo?.page?.typesetBubbles.orEmpty(),
                 firstId = joinedTo?.page?.nextBubbleId() ?: 1,
                 sourceLanguage = settings.sourceLanguage,
                 readingDirection = settings.readingDirection

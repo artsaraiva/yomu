@@ -1,6 +1,7 @@
 package com.yomu.pipeline.bubble
 
 import android.graphics.Bitmap
+import android.graphics.RectF
 
 // The detector boxes the Japanese glyphs, not the bubble around them (ADR-0007), so a short
 // vertical line like はい gives a tall sliver English cannot be typeset into. Flood-filling the
@@ -33,7 +34,13 @@ data class BalloonShape(val bounds: FloatArray, val ellipse: Boolean)
  * Where one bubble's translation goes: [box] is the rectangle today's typeset fills, [shape] the
  * balloon interior around it (null when there is none to follow), [glyphBox] the detector box.
  */
-data class RenderArea(val box: FloatArray, val shape: BalloonShape?, val glyphBox: FloatArray)
+data class RenderArea(
+    val box: FloatArray,
+    val shape: BalloonShape?,
+    val glyphBox: FloatArray,
+    /** Outer limits for both rectangular and shaped lettering on a page. */
+    val limits: RectF? = null
+)
 
 /** What [findBubbleInterior] found, in window coordinates. */
 internal data class BubbleInterior(val renderBox: FloatArray, val shape: BalloonShape)
@@ -56,7 +63,8 @@ fun bubbleRenderAreas(
     bitmap: Bitmap,
     textBoxes: Map<Int, FloatArray>,
     balloonBoxes: Map<Int, FloatArray> = emptyMap(),
-    drawnGlyphBoxes: List<FloatArray> = emptyList()
+    drawnGlyphBoxes: List<FloatArray> = emptyList(),
+    density: Float = 1f
 ): Map<Int, RenderArea> = textBoxes.mapValues { (id, glyphs) ->
     val balloon = balloonBoxes[id]
     val interior = if (balloon != null) balloonInterior(bitmap, glyphs, balloon) else bubbleInterior(bitmap, glyphs)
@@ -66,7 +74,7 @@ fun bubbleRenderAreas(
     }
     if (interior == null || reachesOther) RenderArea(glyphs, null, glyphs)
     else RenderArea(interior.renderBox, interior.shape, glyphs)
-}
+}.reserveSpace(bitmap.width, bitmap.height, density, drawnGlyphBoxes)
 
 /** [findBubbleInterior] around [textBox] on the page, in page coordinates. */
 private fun bubbleInterior(bitmap: Bitmap, textBox: FloatArray): BubbleInterior? {
