@@ -23,6 +23,16 @@ class ReadingProbeTest(unittest.TestCase):
         self.assertEqual("Ouch!", result["preview"])
         self.assertEqual(snapshot, self.page)
 
+    def test_correcting_a_name_does_not_replace_an_identical_reading_elsewhere(self):
+        for bubble in self.page["bubbles"]:
+            bubble.update(ocrText="小春です", translation="I'm Haru.")
+        original = copy.deepcopy(self.page)
+        infer = Mock(return_value="I'm Koharu.")
+        result = preview(self.page, 3, "こはるです", True, infer)
+        infer.assert_called_once_with("こはるです")
+        self.assertEqual((3, "I'm Koharu."), (result["id"], result["preview"]))
+        self.assertEqual(original, self.page)
+
     def test_no_inference_without_confirmation_or_a_valid_selection(self):
         translate = Mock()
         for selected, text, confirmed in [(5, "痛い", False), (20, "痛い", True), (5, " ", True)]:
