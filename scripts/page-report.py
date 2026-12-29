@@ -34,6 +34,7 @@ import statistics
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 from typing import Callable
@@ -43,7 +44,8 @@ PHOTOS = "com.google.android.apps.photos"
 REPORT_BUTTON = "Report page"
 REGION_BUTTON = "Translate part of the screen"
 LET_GO_BUTTON = "Stop translating part of the screen"
-BOX_HINT = "Drag a box over the text \u00b7 Start away from the edge \u00b7 Tap to cancel"
+BOX_TITLE = "Drag a box over the text"
+LEGACY_BOX_HINT = BOX_TITLE + " \u00b7 Start away from the edge \u00b7 Tap to cancel"
 # Any error the service logs ends the page without a report; the two successes are a run and a recall.
 PAGE_ENDED = re.compile(r"Pipeline complete|Page recall hit=true| E OverlayService")
 PAGE_TIMEOUT_S = 300
@@ -102,10 +104,23 @@ def page_drawn() -> bool:
     return any("(fillxfill)" in w and "fmt=TRANSPARENT" in w for w in yomu_windows())
 
 
-def node_centre(attribute: str, value: str) -> tuple[int, int] | None:
-    """Centre of a node in any window; a plain uiautomator dump skips Yomu's overlays."""
+def _window_dump() -> str:
+    """Include overlay windows that a plain uiautomator dump skips."""
     adb("shell", "uiautomator dump --windows /sdcard/page-report-ui.xml")
-    ui = adb("shell", "cat /sdcard/page-report-ui.xml")
+    return adb("shell", "cat /sdcard/page-report-ui.xml")
+
+
+def _box_layer_visible() -> bool:
+    """The current overlay separates its title from the instructions. Older builds used one description."""
+    for node in ET.fromstring(_window_dump()).iter("node"):
+        if node.get("package") == APP and (node.get("text") == BOX_TITLE or node.get("content-desc") == LEGACY_BOX_HINT):
+            return True
+    return False
+
+
+def node_centre(attribute: str, value: str) -> tuple[int, int] | None:
+    """Centre of a node in any window."""
+    ui = _window_dump()
     found = re.search(rf'{attribute}="{re.escape(value)}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui)
     if not found:
         return None
@@ -141,7 +156,7 @@ def draw_region(button: tuple[int, int], region: tuple[int, int, int, int]) -> N
     # The layer shows only once the frame it is drawn over is captured.
     for _ in range(10):
         time.sleep(1)
-        if node_centre("content-desc", BOX_HINT):
+        if _box_layer_visible():
             break
     else:
         fail("the box layer never showed")
