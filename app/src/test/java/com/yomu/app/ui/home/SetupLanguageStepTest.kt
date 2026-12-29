@@ -10,7 +10,12 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.yomu.app.db.entities.ModelEntity
+import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
+import com.yomu.app.service.PickerGroup
+import com.yomu.app.translation.TranslatorPick
+import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.service.SlotDeliverable
 import com.yomu.app.translation.FitBudget
 import com.yomu.app.translation.LlmModelCatalog
@@ -41,6 +46,38 @@ class SetupLanguageStepTest {
         deliverables = mapOf(ModelType.LLM to listOf(qwen)),
         fitBudget = FitBudget(8L * 1024 * 1024 * 1024, LlmModelCatalog.DEFAULT_FIT_BUDGET_PERCENT, RuntimeLimits.DEFAULT_CONTEXT_TOKENS)
     )
+
+    @Test
+    fun `a translator choice separates its name from the explanation and keeps both tappable`() {
+        val entries = listOf("First", "Second").map { TranslatorPickerEntry(it, "About $it", false) { TranslatorPick.Select } }
+        val group = PickerGroup("server", "Server", entries)
+        val ready = ModelEntity("reader", "Reader", ModelType.OCR, "reader.bin", 1L, "", "", ModelStatus.READY, version = "1", isRequired = true)
+        val state = initial.copy(
+            setupTranslatorId = group.translatorId, translatorGroups = listOf(group), models = listOf(ready),
+            chosenIds = mapOf(ModelType.OCR to ready.id),
+            deliverables = mapOf(ModelType.OCR to listOf(SlotDeliverable(ready.id, ready.name, 1L, "MIT")))
+        )
+        var picked: TranslatorPickerEntry? = null
+        compose.setContent {
+            YomuTheme { KitStep(state, {}, {}, {}, { _, entry -> picked = entry }, {}, {}) }
+        }
+
+        val title = compose.onNodeWithText("First", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val detail = compose.onNodeWithText("About First", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue(title.bottom <= detail.top)
+        compose.onNodeWithText("About First").performClick()
+        assertEquals(entries.first(), picked)
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h800dp-xhdpi")
+    fun `paired target choices leave room to continue on a phone`() {
+        compose.setContent { YomuTheme { LanguageStep(initial, {}, {}, {}) } }
+        val english = compose.onNodeWithText("English").getUnclippedBoundsInRoot()
+        val portuguese = compose.onNodeWithText("Brazilian Portuguese").getUnclippedBoundsInRoot()
+        assertTrue(english.right <= portuguese.left && english.top < portuguese.bottom && portuguese.top < english.bottom)
+        compose.onNodeWithText("Continue").assertIsDisplayed()
+    }
 
     @Test
     fun `Setup stays three steps and LanguageStep shows Read from above Translate into with Japanese preselected`() {

@@ -54,11 +54,10 @@
     <string name="home_gesture_bubble_effect">%1$s, um den Originaltext zu sehen</string>
     <string name="home_gesture_bubble_spoken">Tippe auf eine Sprechblase, um den Originaltext zu sehen</string>
     <string name="home_stop_reading">Lesen beenden</string>
-    <string name="home_needs_setup">Yomu braucht vorher noch ein paar Dinge</string>
-    <string name="home_finish_setup_to_read">Schließ die Einrichtung ab, um zu lesen</string>
-    <string name="home_needs_models">Lade die Teile herunter, die die Sprechblasen finden, den Text lesen und ihn übersetzen.</string>
+    <string name="home_finish_setup_to_read">Vor dem Lesen</string>
+    <string name="home_needs_models">Lade das Lese-Kit herunter, um Seiten zu übersetzen.</string>
     <string name="home_needs_permission">Erlaube Yomu, Übersetzungen über deiner Manga-App anzuzeigen.</string>
-    <string name="home_needs_both">Lade die Teile herunter, die die Sprechblasen finden, den Text lesen und ihn übersetzen. Erlaube Yomu dann, über anderen Apps anzuzeigen.</string>
+    <string name="home_needs_both">Lade das Lese-Kit herunter und erlaube Yomu, über anderen Apps zu erscheinen.</string>
     <string name="home_needs_short_setup">Schließ die kurze Einrichtung ab und schalte dann das Lesen ein.</string>
     <string name="home_finish_setup">Einrichtung abschließen</string>
 
@@ -92,7 +91,6 @@
     <string name="setup_three_steps">Drei Schritte.</string>
     <string name="setup_three_steps_on_phone">Drei Schritte. Danach läuft die Übersetzung auf diesem Handy.</string>
     <string name="setup_language">Sprache</string>
-    <string name="setup_language_caption">Wähle, was du liest und in welcher Sprache du liest.</string>
     <string name="setup_read_from">Lesen aus</string>
     <string name="setup_translate_into">Übersetzen nach</string>
     <string name="setup_continue">Weiter</string>
@@ -132,7 +130,6 @@
     <string name="setup_translate_on_instead">Stattdessen auf %1$s übersetzen</string>
     <string name="setup_no_phone_model">Auf dieses Handy ist kein Übersetzungsmodell heruntergeladen.</string>
     <string name="setup_translate_on_phone_instead">Stattdessen auf diesem Handy übersetzen</string>
-    <string name="setup_entry_with_subtitle">%1$s · %2$s</string>
     <string name="setup_kit_downloaded_size">Heruntergeladen · %1$s</string>
     <string name="setup_kit_progress">%1$s von %2$s</string>
     <string name="setup_kit_announce_downloaded">Lese-Kit heruntergeladen</string>

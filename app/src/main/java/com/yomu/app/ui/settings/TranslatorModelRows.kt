@@ -3,6 +3,9 @@ package com.yomu.app.ui.settings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +35,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -93,15 +97,25 @@ internal fun DownloadRow(
 ) {
     val failed = status == ModelStatus.ERROR && progress == null
     Column {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ModelSummary(model, recommended, pickable, note, failed, Modifier.weight(1f), onMore)
-            when {
-                progress != null -> PaperButton(stringResource(R.string.translator_cancel), onCancel)
-                failed -> PaperButton(stringResource(R.string.translator_retry), onPick, enabled = pickable)
-                else -> DownloadButton(model, onPick, pickable)
+        BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            val action: @Composable () -> Unit = {
+                when {
+                    progress != null -> PaperButton(stringResource(R.string.translator_cancel), onCancel)
+                    failed -> PaperButton(stringResource(R.string.translator_retry), onPick, enabled = pickable)
+                    else -> DownloadButton(model, onPick, pickable)
+                }
+            }
+            // Reserve enough room for both the model details and a labelled download or retry action.
+            if (maxWidth < 288.dp * LocalDensity.current.fontScale) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ModelSummary(model, recommended, pickable, note, failed, Modifier.fillMaxWidth(), onMore)
+                    action()
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ModelSummary(model, recommended, pickable, note, failed, Modifier.weight(1f), onMore)
+                    action()
+                }
             }
         }
         progress?.let {
@@ -183,9 +197,10 @@ internal fun FoldRow(label: String, open: Boolean, onToggle: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ModelTags(model: SlotDeliverable) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         modelTags(LocalContext.current.resources, model).forEach { ModelTag(it) }
     }
 }

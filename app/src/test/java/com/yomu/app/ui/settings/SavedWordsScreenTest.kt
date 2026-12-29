@@ -1,5 +1,7 @@
 package com.yomu.app.ui.settings
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -40,6 +42,18 @@ class SavedWordsScreenTest {
         SavedWordsExport("Send to Anki", "Adds them to AnkiDroid") { picked += "anki" },
         SavedWordsExport("Anki file (.txt)", "For Anki") { picked += "file" }
     )
+
+    @Test
+    fun `long definitions and sentences are readable in full`() {
+        val sentence = "本を読んだ。".repeat(12)
+        val definition = "to read a book from cover to cover, including all of the footnotes"
+        show(listOf(READ.copy(sentence = sentence, senses = listOf(Sense(listOf(definition), emptyList())))))
+        for (text in listOf(definition, sentence)) {
+            val layout = mutableListOf<TextLayoutResult>()
+            compose.onNodeWithText(text).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layout)
+            assertEquals(false, layout.single().hasVisualOverflow)
+        }
+    }
 
     @Test
     fun `with nothing saved the screen says how to save a word`() {

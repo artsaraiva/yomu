@@ -113,7 +113,7 @@
     <string name="translator_group_to_download">Para baixar</string>
     <string name="translator_group_more_to_download">Mais para baixar</string>
 
-    <string name="translator_use_recommended">Usar o recomendado para este celular</string>
+    <string name="translator_use_recommended">Usar ajustes recomendados</string>
     <string name="translator_use_recommended_title">Usar o recomendado para este celular?</string>
     <string name="translator_use_recommended_confirm">Usar recomendado</string>
     <string name="translator_using_recommended">Você está usando a configuração recomendada</string>
@@ -124,7 +124,6 @@
     <string name="translator_recommended_switch">Troca para %1$s.</string>
     <string name="translator_recommended_reset">Redefine o Desempenho para os padrões.</string>
 
-    <string name="translator_page_subtitle">O que transforma %1$s em %2$s.</string>
     <string name="translator_side_phone">Neste celular</string>
     <string name="translator_side_server">Seu servidor</string>
     <string name="translator_use_server">Traduzir no seu servidor</string>

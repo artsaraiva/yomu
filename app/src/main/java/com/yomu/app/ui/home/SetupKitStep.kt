@@ -31,6 +31,7 @@ import com.yomu.app.service.PickerGroup
 import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperButton
+import com.yomu.app.ui.theme.PaperSheetRow
 
 internal val KIT_TITLE: Int = R.string.setup_kit_title
 internal val KIT_CAPTION: Int = R.string.setup_kit_caption
@@ -201,7 +202,7 @@ private fun TranslatorEntries(group: PickerGroup, onPick: (PickerGroup, Translat
             PrimaryStepAction(only.name, { onPick(group, only) })
         } else {
             group.entries.forEach { entry ->
-                PaperButton(entry.subtitle?.let { stringResource(R.string.setup_entry_with_subtitle, entry.name, it) } ?: entry.name, { onPick(group, entry) }, Modifier.fillMaxWidth())
+                PaperSheetRow(entry.name, entry.subtitle, entry.checked) { onPick(group, entry) }
             }
         }
     }

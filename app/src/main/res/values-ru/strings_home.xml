@@ -56,11 +56,10 @@
     <string name="home_gesture_bubble_effect">%1$s, чтобы увидеть оригинал</string>
     <string name="home_gesture_bubble_spoken">Нажмите на облачко, чтобы увидеть оригинал</string>
     <string name="home_stop_reading">Остановить чтение</string>
-    <string name="home_needs_setup">Yomu кое-что нужно для начала</string>
-    <string name="home_finish_setup_to_read">Завершите настройку, чтобы читать</string>
-    <string name="home_needs_models">Скачайте компоненты, которые находят облачки, читают текст и переводят его.</string>
+    <string name="home_finish_setup_to_read">Перед чтением</string>
+    <string name="home_needs_models">Скачайте набор для чтения, чтобы переводить страницы.</string>
     <string name="home_needs_permission">Разрешите Yomu показывать переводы поверх приложения с мангой.</string>
-    <string name="home_needs_both">Скачайте компоненты, которые находят облачки, читают текст и переводят его, а затем разрешите Yomu показываться поверх других приложений.</string>
+    <string name="home_needs_both">Скачайте набор для чтения и разрешите Yomu отображаться поверх других приложений.</string>
     <string name="home_needs_short_setup">Завершите короткую настройку, а затем включите чтение.</string>
     <string name="home_finish_setup">Завершить настройку</string>
 
@@ -100,7 +99,6 @@
     <string name="setup_three_steps">Три шага.</string>
     <string name="setup_three_steps_on_phone">Три шага. После этого перевод работает на этом телефоне.</string>
     <string name="setup_language">Язык</string>
-    <string name="setup_language_caption">Выберите, что вы читаете и на каком языке.</string>
     <string name="setup_read_from">Язык оригинала</string>
     <string name="setup_translate_into">Язык перевода</string>
     <string name="setup_continue">Продолжить</string>
@@ -140,7 +138,6 @@
     <string name="setup_translate_on_instead">Переводить через %1$s</string>
     <string name="setup_no_phone_model">На этот телефон не скачана модель перевода.</string>
     <string name="setup_translate_on_phone_instead">Переводить на этом телефоне</string>
-    <string name="setup_entry_with_subtitle">%1$s · %2$s</string>
     <string name="setup_kit_downloaded_size">Скачано · %1$s</string>
     <string name="setup_kit_progress">%1$s из %2$s</string>
     <string name="setup_kit_announce_downloaded">Набор для чтения скачан</string>

@@ -115,7 +115,7 @@
     <string name="translator_group_to_download">Можно скачать</string>
     <string name="translator_group_more_to_download">Ещё можно скачать</string>
 
-    <string name="translator_use_recommended">Рекомендуемое для этого телефона</string>
+    <string name="translator_use_recommended">Применить рекомендации</string>
     <string name="translator_use_recommended_title">Использовать рекомендуемое для этого телефона?</string>
     <string name="translator_use_recommended_confirm">Использовать</string>
     <string name="translator_using_recommended">Вы используете рекомендуемую настройку</string>
@@ -126,7 +126,6 @@
     <string name="translator_recommended_switch">Переключает на %1$s.</string>
     <string name="translator_recommended_reset">Сбрасывает производительность по умолчанию.</string>
 
-    <string name="translator_page_subtitle">Что переводит с языка «%1$s» на «%2$s».</string>
     <string name="translator_side_phone">На этом телефоне</string>
     <string name="translator_side_server">Ваш сервер</string>
     <string name="translator_use_server">Переводить на вашем сервере</string>

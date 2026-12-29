@@ -111,7 +111,7 @@
     <string name="translator_group_to_download">Zum Herunterladen</string>
     <string name="translator_group_more_to_download">Weitere zum Herunterladen</string>
 
-    <string name="translator_use_recommended">Empfehlung für dieses Handy nutzen</string>
+    <string name="translator_use_recommended">Empfehlung nutzen</string>
     <string name="translator_use_recommended_title">Empfehlung für dieses Handy nutzen?</string>
     <string name="translator_use_recommended_confirm">Empfehlung nutzen</string>
     <string name="translator_using_recommended">Du nutzt die empfohlene Einrichtung</string>
@@ -122,7 +122,6 @@
     <string name="translator_recommended_switch">Wechselt zu %1$s.</string>
     <string name="translator_recommended_reset">Setzt Leistung auf Standard zurück.</string>
 
-    <string name="translator_page_subtitle">Was %1$s in %2$s übersetzt.</string>
     <string name="translator_side_phone">Auf diesem Handy</string>
     <string name="translator_side_server">Dein Server</string>
     <string name="translator_use_server">Auf deinem Server übersetzen</string>
