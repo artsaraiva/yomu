@@ -378,11 +378,25 @@ object LlmModelCatalog {
             generationDefaults = GEMMA4_SAMPLING,
             experimental = true
         ),
-        // Tencent's translation-specialised 1.8B, first-party Q4_K_M (research addendum pin). The
-        // only entry outside the brief's model families, and the only one curated per-line: the
-        // card documents one source text per user turn and says nothing about emitting an id-keyed
-        // multi-segment reply, so it stays off the page-batch path until a run shows it holds the
-        // grammar.
+        // #468: Yomu's tagged page prompt kept camera and witness context that per-line calls lost.
+        // IndexTeam's GGUF card lists Apache-2.0 and greedy decoding. Table 32 of arXiv:2609.40181
+        // names all three source and all six target languages.
+        LlmModelOption(
+            id = Constants.INDEX_TRANSLATE_2B_MODEL_ID,
+            displayName = "Index-Translate 2B",
+            ggufFileName = Constants.INDEX_TRANSLATE_2B_MODEL,
+            sizeBytes = Constants.INDEX_TRANSLATE_2B_SIZE,
+            licence = "Apache-2.0",
+            multilingual = true,
+            idKeyedBatch = true,
+            promptMode = TranslationPromptMode.TRANSLATION_ONLY,
+            // Six full-attention layers in the 24-layer Qwen3.5 backbone. The extra prediction layer is unused.
+            kvCacheBytesPerToken = 6L * 2 * 2 * 256 * 2,
+            generationDefaults = GenerationParams(temperature = 0f, topK = 1, topP = 1f, seed = 7),
+            experimental = true,
+            sourceLanguages = ALL_SOURCES
+        ),
+        // Tencent's card documents one source text per turn. Keep it per-line until an id-keyed trial.
         LlmModelOption(
             id = Constants.HY_MT2_18B_MODEL_ID,
             displayName = "Hy-MT2 1.8B",

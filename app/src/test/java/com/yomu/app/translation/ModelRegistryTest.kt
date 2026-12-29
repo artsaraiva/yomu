@@ -12,6 +12,22 @@ class ModelRegistryTest {
     private val registry = ModelManager.REGISTRY
 
     @Test
+    fun `Index Translate uses the verified publisher Q4_K_M without a vision projector`() {
+        val row = registry.single { it.id == "index_translate_2b_v1" }
+        val model = checkNotNull(LlmModelCatalog.fromId(row.id))
+        assertEquals(
+            "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/" +
+                "3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf",
+            row.downloadUrl
+        )
+        assertEquals("044b313d29342bd3b2c77cbb64023ca0d209bd9b3247763f9d162767ef2d746a", row.checksum)
+        assertEquals(1_312_164_352L, row.fileSize)
+        assertEquals(row.fileSize, model.sizeBytes)
+        assertEquals(row.fileName, model.ggufFileName)
+        assertTrue(ModelManager.additionalFiles(row.id).isEmpty())
+    }
+
+    @Test
     fun `model ids are unique`() {
         val duplicates = registry.groupBy { it.id }.filterValues { it.size > 1 }.keys
         assertTrue("duplicate ids: $duplicates", duplicates.isEmpty())

@@ -22,6 +22,7 @@ object Constants {
     const val MINISTRAL3_8B_MODEL_ID = "ministral3_8b_v1"
     const val GEMMA4_E2B_MODEL_ID = "gemma4_e2b_v1"
     const val GEMMA4_E4B_MODEL_ID = "gemma4_e4b_v1"
+    const val INDEX_TRANSLATE_2B_MODEL_ID = "index_translate_2b_v1"
     const val HY_MT2_18B_MODEL_ID = "hy_mt2_1.8b_v1"
     const val TERNARY_BONSAI_4B_MODEL_ID = "ternary_bonsai_4b_v1"
     const val TERNARY_BONSAI_8B_MODEL_ID = "ternary_bonsai_8b_v1"
@@ -61,6 +62,7 @@ object Constants {
     // Google's own QAT quants, so Q4_0 rather than the Q4_K_M tier the other entries use.
     const val GEMMA4_E2B_MODEL = "gemma4_e2b_it_q4_0.gguf"
     const val GEMMA4_E4B_MODEL = "gemma4_e4b_it_q4_0.gguf"
+    const val INDEX_TRANSLATE_2B_MODEL = "index_translate_2b_q4_k_m.gguf"
     const val HY_MT2_18B_MODEL = "hy_mt2_1.8b_q4_k_m.gguf"
     // Group-64 Q2_0: the cards' recommended group-128 file does not load in the pinned llama.cpp (#299).
     const val TERNARY_BONSAI_4B_MODEL = "ternary_bonsai_4b_q2_0_g64.gguf"
@@ -90,6 +92,7 @@ object Constants {
     const val MINISTRAL3_8B_SIZE = 5_198_911_904L
     const val GEMMA4_E2B_SIZE = 3_349_516_256L
     const val GEMMA4_E4B_SIZE = 5_154_941_280L
+    const val INDEX_TRANSLATE_2B_SIZE = 1_312_164_352L
     const val HY_MT2_18B_SIZE = 1_133_080_448L
     const val TERNARY_BONSAI_4B_SIZE = 1_137_806_656L
     const val TERNARY_BONSAI_8B_SIZE = 2_310_125_920L
