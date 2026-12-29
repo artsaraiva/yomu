@@ -13,7 +13,7 @@ import kotlin.math.sqrt
  * turns the sp limits into them, so text is the same physical size on every screen. [fontSizeScale] is the reader's
  * text-size setting, applied on top of the limits.
  */
-class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float = 1f) {
+class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Float = 1f) {
 
     companion object {
         private const val MIN_FONT_SP = 10f
@@ -22,11 +22,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         private const val MAX_READER_SCALE = 2f
         // CJK punctuation, kana and ideographs all sit at or above U+3000.
         private const val CJK_START = 0x3000
-        private const val PADDING = 0.1f
         // An ellipse is the interior itself, not a box inside it, so its lines need less margin.
         private const val ELLIPSE_PADDING = 0.06f
-        // Fixed growth budget, in width and height alike; take page bounds into the Typesetter if bubbles
-        // need to grow against real page room rather than a multiple of their own box.
         private const val MAX_BOX_GROWTH = 3f
         private const val GROWTH_STEP = 0.05f
         private const val ELLIPSIS = "\u2026"
@@ -48,7 +45,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
         translations: List<TranslatedBubble>,
         bubbleBounds: Map<Int, FloatArray>
     ): List<TypesetBubble> = translations.map { translation ->
-        typesetRect(translation, bubbleBounds[translation.bubbleId] ?: floatArrayOf(0f, 0f, 100f, 50f), maxFontSize)
+        val box = bubbleBounds[translation.bubbleId] ?: floatArrayOf(0f, 0f, 100f, 50f)
+        typesetRect(translation, LetteringRoom(RenderArea(box, null, box)), maxFontSize)
     }
 
     /**
@@ -64,25 +62,25 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
 
     /** The larger of the rectangle and the shaped lines, neither above [ceiling] before the reader's scale. */
     private fun typesetWithin(translation: TranslatedBubble, area: RenderArea, ceiling: Float): TypesetBubble {
-        val rect = typesetRect(translation, area.box, ceiling)
-        return largerFont(rect, area.shape?.let { typesetShaped(translation, it, area.glyphBox, ceiling) })
+        val room = LetteringRoom(area)
+        val rect = typesetRect(translation, room, ceiling)
+        return largerFont(rect, room.shape?.let { typesetShaped(translation, it, area.glyphBox, ceiling) })
     }
 
-    private fun typesetRect(translation: TranslatedBubble, bounds: FloatArray, ceiling: Float): TypesetBubble {
+    private fun typesetRect(translation: TranslatedBubble, room: LetteringRoom, ceiling: Float): TypesetBubble {
         val cleaned = cleanText(translation.translatedText)
-        val boxWidth = (bounds[2] - bounds[0]) * (1 - PADDING * 2)
-        val maxHeight = (bounds[3] - bounds[1]) * (1 - PADDING * 2)
         // A box narrower than its longest word at the smallest size is widened rather than breaking
         // the word letter by letter (a tall text box around vertical はい rendered "Y / e / s").
-        val searchWidth = maxOf(boxWidth, longestWordWidth(cleaned, minFontSize))
-        val fontSize = calculateFontSize(cleaned, searchWidth, maxHeight, ceiling) * readerScale
+        val searchWidth = minOf(room.maxWidth, maxOf(room.width, longestWordWidth(cleaned, minFontSize)))
+        val fontSize = calculateFontSize(cleaned, searchWidth, room.height, ceiling) * readerScale
         // The reader's scale can push a word past the searched width, so widen to the final size too.
-        val fitWidth = maxOf(searchWidth, longestWordWidth(cleaned, fontSize))
-        val growth = growthFor(cleaned, fontSize, fitWidth, maxHeight)
-        val maxWidth = fitWidth * growth
-        val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight * growth)
+        val fitWidth = minOf(room.maxWidth, maxOf(searchWidth, longestWordWidth(cleaned, fontSize)))
+        val growth = growthFor(cleaned, fontSize, fitWidth, room)
+        val maxWidth = minOf(room.maxWidth, fitWidth * growth)
+        val maxHeight = minOf(room.maxHeight, room.height * growth)
+        val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
         val textHeight = lineHeight(fontSize) * lines.size
-        val box = grownBounds(bounds, maxWidth, textHeight)
+        val box = room.grownBounds(maxWidth, textHeight)
 
         return TypesetBubble(
             bubbleId = translation.bubbleId,
@@ -91,7 +89,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
             fontSize = fontSize,
             textLines = lines,
             boundingBox = box,
-            grown = box !== bounds
+            grown = box !== room.bounds
         )
     }
 
@@ -199,16 +197,6 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
             .maxOfOrNull { paint.measureText(it) } ?: 0f
     }
 
-    private fun grownBounds(bounds: FloatArray, textWidth: Float, textHeight: Float): FloatArray {
-        val width = maxOf(bounds[2] - bounds[0], textWidth / (1 - PADDING * 2))
-        val height = maxOf(bounds[3] - bounds[1], textHeight / (1 - PADDING * 2))
-        // The same array when the text fits, so the caller can tell a grown box without comparing floats.
-        if (width == bounds[2] - bounds[0] && height == bounds[3] - bounds[1]) return bounds
-        val centerX = (bounds[0] + bounds[2]) / 2f
-        val centerY = (bounds[1] + bounds[3]) / 2f
-        return floatArrayOf(centerX - width / 2f, centerY - height / 2f, centerX + width / 2f, centerY + height / 2f)
-    }
-
     private fun wrapText(text: String, maxWidth: Float, fontSize: Float): List<String> {
         paint.textSize = fontSize
         val words = text.split(" ")
@@ -252,10 +240,13 @@ class Typesetter(var fontSizeScale: Float = 1.0f, private val pixelsPerSp: Float
      * most [MAX_BOX_GROWTH]. Growing both keeps the bubble's shape: a wide, short Korean or Chinese bubble grows wider
      * instead of into a tall column over the bubbles below it, and a tall Japanese one stays tall.
      */
-    private fun growthFor(text: String, fontSize: Float, width: Float, height: Float): Float {
+    private fun growthFor(text: String, fontSize: Float, width: Float, room: LetteringRoom): Float {
         var growth = 1f
         while (growth < MAX_BOX_GROWTH) {
-            if (lineHeight(fontSize) * wrapText(text, width * growth, fontSize).size <= height * growth) return growth
+            val w = minOf(room.maxWidth, width * growth)
+            val h = minOf(room.maxHeight, room.height * growth)
+            if (w == room.maxWidth && h == room.maxHeight) return growth
+            if (lineHeight(fontSize) * wrapText(text, w, fontSize).size <= h) return growth
             growth += GROWTH_STEP
         }
         return MAX_BOX_GROWTH

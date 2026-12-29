@@ -241,7 +241,7 @@ class TranslationPipeline(
             bubble.balloonBox?.let { bubble.id to floatArrayOf(it.left, it.top, it.right, it.bottom) }
         }.toMap()
         val drawn = drawnGlyphBoxes.map { floatArrayOf(it.left, it.top, it.right, it.bottom) }
-        val renderAreas = bubbleRenderAreas(bitmap, detectedBounds, balloonBounds, drawn)
+        val renderAreas = bubbleRenderAreas(bitmap, detectedBounds, balloonBounds, drawn, typesetter.pixelsPerSp)
         var typesetNanos = System.nanoTime() - areasStart
         typesetter.fontSizeScale = fontSizeScale
         clock.end(Stage.CONTEXT_ASSEMBLY)
