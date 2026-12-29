@@ -61,9 +61,15 @@ private class ReportedBox(
     val timings: ReportedTimings
 )
 
+// The slot can successfully return a batch with missing or unusable lines. Count only requested
+// translations, excluding detections that OCR dropped or skipped before the model ran.
+private enum class AnswerCoverage { NO_REQUESTS, NONE, PARTIAL, COMPLETE }
+
 private class ReportedPage(
     val recalled: Boolean,
     val outcome: TranslationOutcome,
+    val answerCoverage: AnswerCoverage,
+    val unansweredIds: List<Int>,
     val errorCode: String?,
     val batchOverflowFallback: Boolean,
     val pageWidth: Int,
@@ -97,9 +103,17 @@ fun pageReportFiles(
     val translation = page.translationResult
     val translated = translation.translations.associateBy { it.bubbleId }
     val typeset = page.typesetBubbles.associateBy { it.bubbleId }
+    val unanswered = translated.values.filterNot { it.answered }.map { it.bubbleId }
     val reported = ReportedPage(
         recalled = recalled,
         outcome = translation.outcome,
+        answerCoverage = when {
+            translated.isEmpty() -> AnswerCoverage.NO_REQUESTS
+            unanswered.isEmpty() -> AnswerCoverage.COMPLETE
+            unanswered.size == translated.size -> AnswerCoverage.NONE
+            else -> AnswerCoverage.PARTIAL
+        },
+        unansweredIds = unanswered,
         errorCode = translation.errorCode,
         batchOverflowFallback = translation.batchOverflowFallback,
         pageWidth = page.pageWidth,
