@@ -133,7 +133,7 @@ trap 'rm -f "$log_file"' EXIT
 adb logcat -s "$TAG:I" > "$log_file" &
 logcat_pid=$!
 set +e
-instrument_out="$(adb shell am instrument -w -e only "${ONLY:-.gguf}" -e class "$APP_ID.SpeedBenchmarkTest" "$APP_ID.test/$APP_ID.CustomTestRunner" | tr -d '\r')"
+instrument_out="$(adb shell am instrument -w -e indexMode "${INDEX_MODE:-line}" -e only "${ONLY:-.gguf}" -e class "$APP_ID.SpeedBenchmarkTest" "$APP_ID.test/$APP_ID.CustomTestRunner" | tr -d '\r')"
 set -e
 sleep 2
 kill "$logcat_pid" 2>/dev/null || true

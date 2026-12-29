@@ -1,5 +1,6 @@
 package com.yomu.app
 
+import androidx.test.platform.app.InstrumentationRegistry
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.core.Constants
 import com.yomu.core.GenerationParams
@@ -13,13 +14,17 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 
+internal val mode = InstrumentationRegistry.getArguments().getString("indexMode", "line").also {
+    require(it in listOf("line", "maker", "yomu"))
+}
+
 /** Test-only entry. No catalog, settings, or default changes. */
 internal val indexOption = checkNotNull(LlmModelCatalog.fromId(Constants.QWEN35_2B_MODEL_ID)).copy(
-    id = "index_2b",
+    id = "index_2b_$mode",
     displayName = "Index-Translate 2B",
     ggufFileName = "index_2b_q4_k_m.gguf",
     sizeBytes = 1_312_164_352L,
-    idKeyedBatch = false,
+    idKeyedBatch = mode != "line",
     generationDefaults = GenerationParams(temperature = 0f, topK = 1, topP = 1f, seed = 7)
 )
 
@@ -71,6 +76,7 @@ internal class IndexTrial(
             val page = sample.value.copy(targetLanguage = target)
             write("language", sample.key, page, slot.translatePage(page))
         }
+        if (mode != "line") return
         for (maker in listOf(true, false)) {
             val batch = LlamaTranslationBridge(native, slot.activeProfile.copy(idKeyedBatch = true), indexInstruction = maker)
             for ((key, page) in pages) {

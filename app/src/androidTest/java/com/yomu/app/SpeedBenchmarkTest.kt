@@ -84,7 +84,7 @@ class SpeedBenchmarkTest {
                 // The pipeline's confidenceThreshold is never set here, so detection runs at the
                 // default, not the reader's stored value (#227).
                 val profile = LlmModelCatalog.profileFor(option, llmDir, option.generationDefaults, RuntimeLimits(), fitBudget)
-                val slot = LlamaTranslationBridge(native, profile, indexInstruction = option == indexOption)
+                val slot = LlamaTranslationBridge(native, profile, indexInstruction = option == indexOption && mode != "yomu")
                 val trial = IndexTrial(slot, File(context.filesDir, "${option.id}.jsonl").apply { writeText("") })
                 val pipeline = TranslationPipeline(
                     BubbleDetector(onnx),
