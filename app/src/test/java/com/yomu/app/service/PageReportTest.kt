@@ -248,6 +248,33 @@ class PageReportTest {
     }
 
     @Test
+    fun `a successful call with a missing answer is visibly partial`() {
+        val missing = TranslatedBubble(1, "さようなら", "さようなら", answered = false)
+        val result = twoBubblePage.translationResult
+        val partial = twoBubblePage.copy(translationResult = result.copy(
+            translations = listOf(result.translations.first(), missing)
+        ))
+        val recorded = json(report(partial))
+        assertEquals("SUCCESS", recorded["outcome"].asString)
+        assertEquals("PARTIAL", recorded["answerCoverage"].asString)
+        assertEquals(listOf(1), recorded.getAsJsonArray("unansweredIds").map { it.asInt })
+        assertEquals("COMPLETE", json(report(twoBubblePage))["answerCoverage"].asString)
+    }
+
+    @Test
+    fun `no requests differ from a failed call with no answers`() {
+        val empty = page(emptyList(), emptyMap(), "")
+        assertEquals("NO_REQUESTS", json(report(empty))["answerCoverage"].asString)
+        val failed = page(
+            listOf(TranslatedBubble(1, "あ", "あ", answered = false)),
+            mapOf(1 to floatArrayOf(1f, 2f, 3f, 4f)), "", TranslationOutcome.ERROR
+        )
+        val recorded = json(report(failed))
+        assertEquals("ERROR", recorded["outcome"].asString)
+        assertEquals("NONE", recorded["answerCoverage"].asString)
+    }
+
+    @Test
     fun `a partial page marks unanswered and unread bubbles and keeps its error`() {
         val partial = page(
             bubbles = listOf(
@@ -267,6 +294,7 @@ class PageReportTest {
         val recorded = json(report(partial))
 
         assertEquals("TIMEOUT", recorded["outcome"].asString)
+        assertEquals(listOf(1), recorded.getAsJsonArray("unansweredIds").map { it.asInt })
         assertEquals("deadline", recorded["errorCode"].asString)
         val unanswered = recorded.bubble(1)
         assertEquals("さようなら", unanswered["ocrText"].asString)
