@@ -5,6 +5,7 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import java.util.Locale
@@ -72,11 +73,16 @@ object AppLocale {
     }
 
     /** Wraps [base] in `attachBaseContext` on Android 8–12 when a non-default UI language is stored; no-op on 13+. */
-    fun wrap(base: Context): Context {
+    fun wrap(base: Context): Context = localized(base, setDefault = true)
+
+    /** For singletons that outlive a language change. Reading a label must not change the process locale. */
+    fun resources(base: Context): Resources = localized(base, setDefault = false).resources
+
+    private fun localized(base: Context, setDefault: Boolean): Context {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) return base
         val language = current(base) ?: return base
         val locale = Locale.forLanguageTag(language.tag)
-        Locale.setDefault(locale)
+        if (setDefault) Locale.setDefault(locale)
         val config = Configuration(base.resources.configuration).apply {
             setLocales(LocaleList(locale))
         }
