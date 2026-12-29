@@ -46,7 +46,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Floa
         bubbleBounds: Map<Int, FloatArray>
     ): List<TypesetBubble> = translations.map { translation ->
         val box = bubbleBounds[translation.bubbleId] ?: floatArrayOf(0f, 0f, 100f, 50f)
-        typesetRect(translation, LetteringRoom(RenderArea(box, null, box)), maxFontSize)
+        typesetRect(translation, LetteringRoom(RenderArea(box, null, box), pixelsPerSp), maxFontSize)
     }
 
     /**
@@ -62,7 +62,7 @@ class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Floa
 
     /** The larger of the rectangle and the shaped lines, neither above [ceiling] before the reader's scale. */
     private fun typesetWithin(translation: TranslatedBubble, area: RenderArea, ceiling: Float): TypesetBubble {
-        val room = LetteringRoom(area)
+        val room = LetteringRoom(area, pixelsPerSp)
         val rect = typesetRect(translation, room, ceiling)
         return largerFont(rect, room.shape?.let { typesetShaped(translation, it, area.glyphBox, ceiling) })
     }
@@ -80,7 +80,10 @@ class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Floa
         val maxHeight = minOf(room.maxHeight, room.height * growth)
         val lines = fitLines(wrapText(cleaned, maxWidth, fontSize), fontSize, maxWidth, maxHeight)
         val textHeight = lineHeight(fontSize) * lines.size
-        val box = room.grownBounds(maxWidth, textHeight)
+        // The widest line may be much shorter than the wrap width, especially once the last is cut.
+        paint.textSize = fontSize
+        val usedWidth = lines.maxOfOrNull { paint.measureText(it) } ?: 0f
+        val box = room.grownBounds(usedWidth, textHeight)
 
         return TypesetBubble(
             bubbleId = translation.bubbleId,

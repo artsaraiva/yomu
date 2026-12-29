@@ -56,4 +56,25 @@ class BubbleSpacingTest {
         assertTrue(bubble.textLines.last().endsWith("…"))
         assertEquals(sound, bubble.translatedText)
     }
+
+    @Test
+    fun `a grown patch gives unused space back to the art`() {
+        val bubble = layout(first, text = "Keep running until you reach the other side of the bridge!").single()
+        val paint = Paint().apply { textSize = bubble.fontSize }
+        val longest = bubble.textLines.maxOf { paint.measureText(it) }
+        val (left, top, right, bottom) = bubble.boundingBox
+        assertTrue(right - left <= maxOf(80f, longest + 8.01f))
+        assertTrue(bottom - top <= maxOf(35f, bubble.lineHeight * bubble.textLines.size + 8.01f))
+    }
+
+    @Test
+    fun `a complete line fits by giving up excess padding near an edge`() {
+        val text = "Unforgettable"
+        val paint = Paint().apply { textSize = 10f }
+        val width = paint.measureText(text) + 8.1f
+        val box = floatArrayOf(0f, 50f, width - 20f, 85f)
+        val bubble = layout(box, text = text).single()
+        assertEquals(listOf(text), bubble.textLines)
+        assertTrue(bubble.boundingBox[0] >= 0f)
+    }
 }
