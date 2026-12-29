@@ -65,7 +65,9 @@ class SpeedBenchmarkTest {
         )
         var rows = 0
         try {
-            for (option in LlmModelCatalog.ALL) {
+            val only = InstrumentationRegistry.getArguments().getString("only").orEmpty()
+            for (option in listOf(indexOption) + LlmModelCatalog.ALL) {
+                if (!option.ggufFileName.contains(only)) continue
                 // An entry the run script did not fetch is skipped rather than failing the run: the
                 // catalog now carries deliverables no emulator or 8 GiB phone can hold (Ministral 3
                 // 8B, #287; Gemma 4 E4B, #286; Qwen3.5 9B, #285), and the script pushes only what
@@ -81,12 +83,14 @@ class SpeedBenchmarkTest {
                 // Rebuilt per entry, on the call shape the catalog ships for it (batch or per-line).
                 // The pipeline's confidenceThreshold is never set here, so detection runs at the
                 // default, not the reader's stored value (#227).
-                val slot = LlamaTranslationBridge(native, LlmModelCatalog.profileFor(option, llmDir, option.generationDefaults, RuntimeLimits(), fitBudget))
+                val profile = LlmModelCatalog.profileFor(option, llmDir, option.generationDefaults, RuntimeLimits(), fitBudget)
+                val slot = LlamaTranslationBridge(native, profile, indexInstruction = option == indexOption)
+                val trial = IndexTrial(slot, File(context.filesDir, "${option.id}.jsonl").apply { writeText("") })
                 val pipeline = TranslationPipeline(
                     BubbleDetector(onnx),
                     OcrEngine(onnx),
                     ContextAssembler(),
-                    TranslationEngine { slot },
+                    TranslationEngine { trial },
                     Typesetter()
                 ).apply { this.modelPaths = modelPaths }
                 try {
@@ -101,7 +105,9 @@ class SpeedBenchmarkTest {
                             Log.i(TAG, "TIMING model=${option.id} page=${index + 1} stage=${stage.name.lowercase()} ms=$ms firstBubbleMs=$firstBubbleMs peakPssKb=$pssKb")
                         }
                         rows += timing.stages.size
+                        trial.record(page.name)
                     }
+                    if (option == indexOption) trial.compare(native)
                 } finally {
                     pipeline.close()
                     native.release()

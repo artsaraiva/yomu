@@ -24,7 +24,8 @@ import kotlinx.coroutines.sync.withLock
 class LlamaTranslationBridge(
     private val llamaBridge: LlamaBridge,
     profile: ModelProfile,
-    private val watch: ModelLoadWatch = ModelLoadWatch.NONE
+    private val watch: ModelLoadWatch = ModelLoadWatch.NONE,
+    private val indexInstruction: Boolean = false
 ) : TranslationSlot {
 
     @Volatile
@@ -135,7 +136,7 @@ class LlamaTranslationBridge(
         val systemMessage = profile.systemMessageFor(page.sourceLanguage, page.targetLanguage)
         val bubbles = page.panels.flatten()
         val generated = bubbles.map { bubble ->
-            val prompt = when (profile.promptMode) {
+            val prompt = if (indexInstruction) indexPrompt(bubble.sourceText, page.targetLanguage) else when (profile.promptMode) {
                 TranslationPromptMode.MODEL_CARD -> modelCardPrompt(bubble.sourceText)
                 TranslationPromptMode.TRANSLATION_ONLY ->
                     translationOnlyPrompt(bubble.sourceText, page.sourceLanguage, page.targetLanguage)
@@ -177,7 +178,7 @@ class LlamaTranslationBridge(
     ): PageTranslation {
         val reply = IdKeyedReplyReader(page, onBubble)
         val output = generate(
-            idKeyedPagePrompt(page),
+            if (indexInstruction) indexPrompt(idKeyedPagePrompt(page).substringAfter('\n'), page.targetLanguage) else idKeyedPagePrompt(page),
             MAX_BATCH_OUTPUT,
             PAGE_TIMEOUT_MS,
             batchReplyGrammar(page, profile.generation.lineExcludesIdBracket),

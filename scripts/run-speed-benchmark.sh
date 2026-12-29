@@ -62,6 +62,7 @@ ls "$FIXTURES"/pages/*.jpg >/dev/null 2>&1 || { echo "No pages in $FIXTURES/page
 
 # Same pinned revisions ModelManager downloads; keep the two in step when a model changes.
 MODELS=(
+  "llm/index_2b_q4_k_m.gguf|https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf"
   "vision/rtdetr_v4s_int8.onnx|https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/16e8a622f91fabc6b5b65c96d32d1183f8843546/detector-v4-s_int8.onnx"
   "vision/hayai_prefill_int4.onnx|https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc/hayai_prefill_int4.onnx"
   "vision/hayai_decode_int8.onnx|https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/resolve/faa0433c8d5150f1745ea1e3b711ecc674498fdc/hayai_decode_int8.onnx"
@@ -132,7 +133,7 @@ trap 'rm -f "$log_file"' EXIT
 adb logcat -s "$TAG:I" > "$log_file" &
 logcat_pid=$!
 set +e
-instrument_out="$(adb shell am instrument -w -e class "$APP_ID.SpeedBenchmarkTest" "$APP_ID.test/$APP_ID.CustomTestRunner" | tr -d '\r')"
+instrument_out="$(adb shell am instrument -w -e only "${ONLY:-.gguf}" -e class "$APP_ID.SpeedBenchmarkTest" "$APP_ID.test/$APP_ID.CustomTestRunner" | tr -d '\r')"
 set -e
 sleep 2
 kill "$logcat_pid" 2>/dev/null || true
