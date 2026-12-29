@@ -4,14 +4,15 @@
 
 ## Reproduction
 
-The inputs are the [newly written dialogue from #768](https://github.com/artsaraiva/yomu/blob/d3446372/scripts/dialogue_eval.py). Each run used 12 Japanese lines and four additional variants with glossary substitutions. One request per line, no image or context, Japanese to English, two seeds (7 and 19). All 96 requests returned nonempty text. This was a Mac replay with llama.cpp build 9430, not a phone speed test. We did not initialize a vision projector.
+Each run used 12 original Japanese lines and four additional variants with glossary substitutions. We sent one request per line without images or page context, translating to English with two seeds (7 and 19). All 96 requests returned nonempty text. We used llama.cpp build 9430 on a Mac with the vision projector disabled. Phone speed remains unmeasured.
 
-Use the Q4_K_M file at each revision below. The SHA-256 values were checked locally against the file metadata. Start one local server at a time and choose the matching prompt. The runner disables prompt caching and thinking, and caps each reply at 128 tokens.
+Run from the repository root. If your checkout lacks `scripts/dialogue_eval.py`, save the [runner from #768](https://github.com/artsaraiva/yomu/blob/d34463727e9c6ac6b05043d572c66074dfc74588/scripts/dialogue_eval.py) at that path. Set `MODEL` to the local Q4_K_M file at each revision below. The SHA-256 values were checked locally against the file metadata. Start one local server at a time and choose the matching prompt. The runner disables prompt caching and thinking, and caps each reply at 128 tokens.
 
 ```sh
 llama-server -m "$MODEL" --host 127.0.0.1 --port 19876 -c 2048 -np 1 -t 2 --no-warmup
-# In another shell, replace index with manga or hy for the other two files.
-python3 scripts/dialogue_eval.py --prompt index --port 19876 --seeds 7 19 > replies.jsonl
+# In another shell, set PROMPT to index, manga or hy to match the loaded file.
+PROMPT=index
+python3 scripts/dialogue_eval.py --prompt "$PROMPT" --port 19876 --seeds 7 19 > "replies-$PROMPT.jsonl"
 ```
 
 | Prompt | Weights | SHA-256 |
@@ -35,8 +36,14 @@ A match requires every specified name in a line, including the invented spelling
 - On the three-hour versus two-hour sleep comparison all three preserved the numbers. Only Hy-MT3 explicitly retained “older brother.” On the instruction to wait for the teacher or doctor, standard Index turned the professional into a gentleman.
 - All three struggled with some colloquial readings. A clunk, a clang and a thud are all plausible without art. Review full pages before using these observations to justify a model change.
 
+## Language limits and training data
+
+**Index JP Manga v1.** Keep this candidate restricted to Japanese text → English. The [author](https://huggingface.co/fumetodev/Index-Translate-2B-JP-Manga-Finetune-v1-GGUF) reports English replies even when requesting German or Spanish. The model needs its own prompt and may complete truncated dialogue. It shares a manga corpus with the author’s [Hy-MT2 v5 fine-tune](https://huggingface.co/fumetodev/Hy-MT2-1.8B-JP-Manga-Finetune-v5-GGUF). That card describes cleaned dialogue and revised translations. I could not verify which works supplied the lines or what permissions covered them.
+
+**Hy-MT3 1.8B.** [Tencent’s language table](https://huggingface.co/tencent/Hy-MT3-1.8B#supported-languages) lists Japanese, Korean and Chinese, plus English, Portuguese, Spanish, French, German and Russian. It lists Portuguese as `pt`. Brazilian Portuguese (`pt-BR`) still needs a regional usage check. This replay tested only Japanese → English using the [GGUF prompt](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF), which resembles the existing Hy-MT2 instruction. [Tencent’s report](https://arxiv.org/pdf/2611.27673#page=10) describes game data collected with the Honor of Kings team for the 30B-A3B model. I found no comparable inventory of training sources or permissions for the 1.8B model in the report or model card.
+
 ## Distribution and next checks
 
-The [manga card](https://huggingface.co/fumetodev/Index-Translate-2B-JP-Manga-Finetune-v1-GGUF) describes Japanese dialogue to English, a specialized instruction and possible completions of truncated input. I could not verify the training corpus rights from that card. The [Hy-MT3 card](https://huggingface.co/tencent/Hy-MT3-1.8B) covers multiple language pairs, and the [GGUF release](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF) supplies a prompt close to the existing Hy-MT2 path. Both model pages list Apache 2.0. Check license files, attribution and provenance before redistribution. No weights are included here.
+The manga model card lists Apache 2.0. [Tencent’s license](https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/blob/main/LICENSE.txt) specifies Apache 2.0 for the released code, parameters and weights. Check the notices for each pinned revision and resolve the outstanding corpus questions before redistribution. No weights are included here.
 
 The Mac runtime loaded both files. Before offering either on Android, verify the pinned native loader and template, memory pressure, interrupted downloads and recovery, cold start and time to first bubble. Compare the same pages and languages against the available models, with human bilingual reviewers blinded to model identity. A handful of original lines cannot establish release quality.
