@@ -30,7 +30,9 @@ import org.junit.Test
 class ProvidersViewModelTest {
     private val server = MockWebServer()
     private val softwareKey: SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
-    private val store = ServerSettingsStore(MapSharedPreferences(), MapSharedPreferences()) { softwareKey }
+    private val prefs = MapSharedPreferences()
+    private val keyPrefs = MapSharedPreferences()
+    private val store = ServerSettingsStore(prefs, keyPrefs) { softwareKey }
 
     @Before
     fun setUp() {
@@ -142,6 +144,43 @@ class ProvidersViewModelTest {
 
         assertEquals(ServerConnection.Failed(ConnectFailure.KEY_REJECTED), viewModel.state.value.connection)
         assertFalse(store.isConfirmed())
+    }
+
+    @Test
+    fun `a failed retry remains visible after reopening until Connect succeeds`() = runTest {
+        server.enqueue(MockResponse().setBody(TWO_MODELS))
+        server.enqueue(MockResponse().setResponseCode(503))
+        server.enqueue(MockResponse().setBody(TWO_MODELS))
+        val first = connected()
+        first.pickModel("gemma3:4b")
+        first.connect().join()
+
+        val restored = ServerSettingsStore(prefs, keyPrefs) { softwareKey }
+        val reopened = ProvidersViewModel(restored, ServerModelList(OkHttpClient()))
+        assertEquals(ServerConnection.Failed(ConnectFailure.SERVER_ERROR), reopened.state.value.connection)
+        assertFalse(reopened.state.value.ready)
+        assertEquals("gemma3:4b", reopened.state.value.model)
+        assertEquals(listOf("qwen2.5:7b", "gemma3:4b"), restored.serverModels())
+        assertTrue(restored.isSetUp())
+        assertEquals(2, server.requestCount)
+
+        reopened.connect().join()
+
+        assertTrue(viewModel().state.value.ready)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `the failure belongs only to the address checked`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401))
+        val first = connected()
+        first.editAddress("  " + address() + "  ")
+        assertEquals(ServerConnection.Failed(ConnectFailure.KEY_REJECTED), viewModel().state.value.connection)
+
+        first.editAddress(address() + "new")
+
+        assertEquals(ServerConnection.NotConnected, viewModel().state.value.connection)
+        assertEquals(1, server.requestCount)
     }
 
     @Test

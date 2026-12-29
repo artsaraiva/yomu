@@ -45,7 +45,7 @@ sealed interface ServerConnection {
      */
     data class Connected(val models: List<String>?) : ServerConnection
 
-    /** Connect didn't reach a server that answered; the address stays unconfirmed. */
+    /** The latest check failed, even if a previous one confirmed the address. */
     data class Failed(val failure: ConnectFailure) : ServerConnection
 }
 
@@ -59,13 +59,14 @@ class ProvidersViewModel @Inject constructor(
     private val serverModels: ServerModelList
 ) : ViewModel() {
 
-    // Opening the screen sends nothing: a confirmed address shows as connected, with the list its last Connect kept.
+    // Opening the screen sends nothing. A failed retry takes precedence over an earlier confirmation.
     private val _state = MutableStateFlow(
         ProvidersUiState(
             address = store.address(),
             apiKey = store.apiKey(),
             model = store.model(),
-            connection = if (store.isConfirmed()) ServerConnection.Connected(store.serverModels()) else ServerConnection.NotConnected,
+            connection = store.lastFailure()?.let { ServerConnection.Failed(it) }
+                ?: if (store.isConfirmed()) ServerConnection.Connected(store.serverModels()) else ServerConnection.NotConnected,
             keyNotSaved = keyHeldForSessionOnly()
         )
     )
@@ -118,7 +119,10 @@ class ProvidersViewModel @Inject constructor(
                     if (store.confirm(address)) store.saveServerModels(emptyList())
                     ServerConnection.Connected(emptyList())
                 }
-                is ServerModels.Failed -> ServerConnection.Failed(result.failure)
+                is ServerModels.Failed -> {
+                    store.recordFailure(address, result.failure)
+                    ServerConnection.Failed(result.failure)
+                }
             }
             _state.update { it.copy(connection = connection, model = store.model()) }
         }.also { connecting = it }
