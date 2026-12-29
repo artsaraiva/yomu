@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -49,12 +50,8 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Row(Modifier.heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                YomuMark(36.dp)
-                Text(stringResource(R.string.home_app_name), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() })
-                Spacer(Modifier.weight(1f))
+            HomeHeader(onOpenSettings) {
                 state.homeAction?.let { HomeAction(it.label) { onOpenDestination(it.destination) } }
-                IconButton(onClick = onOpenSettings) { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings)) }
             }
         }
         // Above the reading control: it says why Yomu closed last time before the reader starts again (#594).
@@ -104,6 +101,37 @@ fun HomeScreen(
         }
     }
     openRecent.Sheet(state.translations)
+}
+
+/** Reserve the corner for Settings. A translator action that cannot fit beside the title gets its own row. */
+@Composable
+private fun HomeHeader(onOpenSettings: () -> Unit, action: @Composable () -> Unit) {
+    Layout(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+        content = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                YomuMark(36.dp)
+                Text(stringResource(R.string.home_app_name), style = MaterialTheme.typography.headlineMedium, maxLines = 1, modifier = Modifier.semantics { heading() })
+            }
+            IconButton(onClick = onOpenSettings, modifier = Modifier.size(48.dp)) { Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.home_settings)) }
+            Box { action() }
+        }
+    ) { children, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val gap = 12.dp.roundToPx()
+        val gear = children[1].measure(loose)
+        val end = constraints.maxWidth - gear.width
+        val title = children[0].measure(loose.copy(maxWidth = (end - gap).coerceAtLeast(0)))
+        val button = children[2].measure(loose)
+        val wrap = title.width + button.width + 2 * gap > end
+        val row = maxOf(constraints.minHeight, title.height, gear.height, if (wrap) 0 else button.height)
+        layout(constraints.maxWidth, row + if (wrap) button.height else 0) {
+            title.placeRelative(0, (row - title.height) / 2)
+            gear.placeRelative(end, (row - gear.height) / 2)
+            if (wrap) button.placeRelative(constraints.maxWidth - button.width, row)
+            else button.placeRelative(end - gap - button.width, (row - button.height) / 2)
+        }
+    }
 }
 
 /**
