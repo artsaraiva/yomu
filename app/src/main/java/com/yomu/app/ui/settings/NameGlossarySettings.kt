@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -18,8 +19,8 @@ import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperDialog
 import com.yomu.app.ui.theme.PaperSurface
 import com.yomu.app.ui.theme.PaperTextField
-import com.yomu.core.GlossaryEntry
 import com.yomu.core.SourceLanguage
+import java.io.Serializable
 
 /** Hint for entering source-language names, shown when [sourceLanguage] needs base stems without particles (ADR-0027). */
 @StringRes
@@ -27,6 +28,13 @@ internal fun glossaryTermTip(sourceLanguage: SourceLanguage): Int? = when (sourc
     SourceLanguage.KOREAN -> R.string.settings_names_korean_tip
     SourceLanguage.JAPANESE, SourceLanguage.CHINESE -> null
 }
+
+/** The original term identifies the entry even when both fields change. Null means a new name. */
+internal data class GlossaryDraft(val originalTerm: String?, val term: String, val rendering: String) : Serializable
+
+/** Restores both the open dialog and its draft without writing an unfinished edit to the glossary. */
+@Composable
+internal fun rememberGlossaryEditor(): MutableState<GlossaryDraft?> = rememberSaveable { mutableStateOf(null) }
 
 @Composable
 fun NameGlossarySettings(
@@ -37,8 +45,7 @@ fun NameGlossarySettings(
     val enabled by viewModel.enabled.collectAsState()
     val entries by viewModel.entries.collectAsState()
     val sourceLanguage by viewModel.sourceLanguage.collectAsState()
-    // The entry being edited; a blank term opens the dialog for a new one.
-    var editing by remember { mutableStateOf<GlossaryEntry?>(null) }
+    var editing by rememberGlossaryEditor()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, viewModel) {
         val observer = LifecycleEventObserver { _, event ->
@@ -50,7 +57,7 @@ fun NameGlossarySettings(
     SettingsPage(stringResource(SettingsSection.NameGlossary.title), stringResource(SettingsSection.NameGlossary.description), onBack) {
         SwitchPanel(stringResource(R.string.settings_names_use_title), stringResource(R.string.settings_names_use_description), enabled, viewModel::setEnabled)
         sections.forEach { it.content(viewModel::refresh) }
-        PaperButton(stringResource(R.string.settings_names_add), { editing = GlossaryEntry("", "") })
+        PaperButton(stringResource(R.string.settings_names_add), { editing = GlossaryDraft(null, "", "") })
         glossaryTermTip(sourceLanguage)?.let { tip ->
             Text(stringResource(tip), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -65,7 +72,7 @@ fun NameGlossarySettings(
                     )
                 }
                 entries.forEach { entry ->
-                    Surface(onClick = { editing = entry }, color = Color.Transparent) {
+                    Surface(onClick = { editing = GlossaryDraft(entry.term, entry.term, entry.rendering) }, color = Color.Transparent) {
                         Column(Modifier.fillMaxWidth().padding(16.dp)) {
                             Text(entry.rendering, style = MaterialTheme.typography.titleMedium)
                             Text(entry.term, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -75,40 +82,42 @@ fun NameGlossarySettings(
             }
         }
     }
-    editing?.let { entry ->
-        // The term being edited, or null for a new entry.
-        val replacing = entry.term.ifEmpty { null }
+    editing?.let { draft ->
         GlossaryEntryDialog(
-            entry = entry,
+            draft = draft,
             sourceLanguage = sourceLanguage,
-            onSave = { term, rendering -> if (viewModel.save(term, rendering, replacing)) editing = null },
-            onDelete = replacing?.let { { viewModel.delete(it); editing = null } },
+            onEdit = { editing = it },
+            onSave = { if (viewModel.save(draft.term, draft.rendering, draft.originalTerm)) editing = null },
+            onDelete = draft.originalTerm?.let { original -> { viewModel.delete(original); editing = null } },
             onDismiss = { editing = null }
         )
     }
 }
 
-/** Adds a name when [onDelete] is null, and edits [entry] otherwise. */
+/** Adds a name when [onDelete] is null, and edits the original entry otherwise. */
 @Composable
 private fun GlossaryEntryDialog(
-    entry: GlossaryEntry,
+    draft: GlossaryDraft,
     sourceLanguage: SourceLanguage,
-    onSave: (String, String) -> Unit,
+    onEdit: (GlossaryDraft) -> Unit,
+    onSave: () -> Unit,
     onDelete: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
-    var term by remember { mutableStateOf(entry.term) }
-    var rendering by remember { mutableStateOf(entry.rendering) }
     PaperDialog(
         title = stringResource(if (onDelete == null) R.string.settings_names_add else R.string.settings_names_edit),
         onDismissRequest = onDismiss,
-        confirm = DialogAction(stringResource(R.string.settings_save), enabled = term.isNotBlank() && rendering.isNotBlank()) { onSave(term, rendering) },
+        confirm = DialogAction(stringResource(R.string.settings_save), enabled = draft.term.isNotBlank() && draft.rendering.isNotBlank(), onClick = onSave),
         dismiss = listOfNotNull(
             onDelete?.let { DialogAction(stringResource(R.string.settings_delete), onClick = it) },
             DialogAction(stringResource(R.string.settings_cancel), onClick = onDismiss)
         )
     ) {
-        GlossaryEntryFields(term, { term = it }, rendering, { rendering = it }, sourceLanguage)
+        GlossaryEntryFields(
+            draft.term, { onEdit(draft.copy(term = it)) },
+            draft.rendering, { onEdit(draft.copy(rendering = it)) },
+            sourceLanguage
+        )
     }
 }
 

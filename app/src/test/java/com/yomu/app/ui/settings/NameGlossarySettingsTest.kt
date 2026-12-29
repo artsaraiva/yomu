@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -15,6 +17,7 @@ import com.yomu.app.ui.navigation.GlossarySection
 import com.yomu.app.ui.theme.DayPaper
 import com.yomu.app.ui.theme.YomuTheme
 import com.yomu.core.SourceLanguage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -113,5 +116,31 @@ class NameGlossarySettingsTest {
 
         compose.onNodeWithText("Add suggested").performClick()
         compose.onNodeWithText("Taro").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a pending new name survives recreation until dismissed`() {
+        checkDraftRestoration(GlossaryDraft(null, "次郎", "Jiro"))
+    }
+
+    @Test
+    fun `a pending rename keeps the original term and both edits across recreation`() {
+        checkDraftRestoration(GlossaryDraft("太郎", "次郎", "Jiro"))
+    }
+
+    private fun checkDraftRestoration(draft: GlossaryDraft) {
+        lateinit var editor: MutableState<GlossaryDraft?>
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { editor = rememberGlossaryEditor() }
+        compose.runOnIdle { editor.value = draft }
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.runOnIdle {
+            assertEquals(draft, editor.value)
+            editor.value = null
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.runOnIdle { assertNull(editor.value) }
     }
 }
