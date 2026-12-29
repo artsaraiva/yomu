@@ -27,6 +27,22 @@ class LlmModelCatalogTest {
     ) = FitBudget(totalMemBytes, percent, contextTokens)
 
     @Test
+    fun `Index Translate is an optional greedy page model that fits tightly at four GiB`() {
+        val option = checkNotNull(LlmModelCatalog.fromId("index_translate_2b_v1"))
+        assertTrue(option.experimental)
+        assertFalse(option.id in LlmModelCatalog.LADDER)
+        assertEquals("Apache-2.0", option.licence)
+        assertTrue(option.multilingual)
+        assertEquals(SourceLanguage.entries.toSet(), option.sourceLanguages)
+        assertTrue(option.idKeyedBatch)
+        assertEquals(TranslationPromptMode.TRANSLATION_ONLY, option.promptMode)
+        assertEquals(GenerationParams(temperature = 0f, topK = 1, topP = 1f, seed = 7), option.generationDefaults)
+        assertEquals(12_288L, option.kvCacheBytesPerToken)
+        assertEquals(FitGrade.TIGHT, LlmModelCatalog.fitGrade(option, fit(fourGb)))
+        assertEquals(FitGrade.COMFORTABLE, LlmModelCatalog.fitGrade(option, fit(6L * 1024 * 1024 * 1024)))
+    }
+
+    @Test
     fun `default is Qwen2_5 1_5B`() {
         assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.DEFAULT.id)
         assertEquals(TranslationPromptMode.TRANSLATION_ONLY, LlmModelCatalog.DEFAULT.promptMode)
@@ -345,6 +361,7 @@ class LlmModelCatalogTest {
             Constants.QWEN3_4B_2507_MODEL_ID,
             Constants.MINISTRAL3_3B_MODEL_ID,
             Constants.MINISTRAL3_8B_MODEL_ID,
+            Constants.INDEX_TRANSLATE_2B_MODEL_ID,
             Constants.HY_MT2_18B_MODEL_ID
         )
         assertEquals(multilingual, LlmModelCatalog.ALL.filter { it.multilingual }.map { it.id }.toSet())
@@ -364,6 +381,7 @@ class LlmModelCatalogTest {
             Constants.QWEN3_4B_2507_MODEL_ID,
             Constants.MINISTRAL3_3B_MODEL_ID,
             Constants.MINISTRAL3_8B_MODEL_ID,
+            Constants.INDEX_TRANSLATE_2B_MODEL_ID,
             Constants.HY_MT2_18B_MODEL_ID
         )
         val japaneseOnly = setOf(

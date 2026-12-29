@@ -269,6 +269,18 @@ class ModelManager internal constructor(
                 isRequired = false
             ),
             ModelEntity(
+                id = Constants.INDEX_TRANSLATE_2B_MODEL_ID,
+                name = "Index-Translate 2B (Q4_K_M)",
+                type = ModelType.LLM,
+                fileName = Constants.INDEX_TRANSLATE_2B_MODEL,
+                fileSize = Constants.INDEX_TRANSLATE_2B_SIZE,
+                downloadUrl = "https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/resolve/3a0eca6ce931d88d00614d427ab3ed8ff0743902/Index-Translate-2B.Q4_K_M.gguf",
+                checksum = "044b313d29342bd3b2c77cbb64023ca0d209bd9b3247763f9d162767ef2d746a",
+                status = ModelStatus.AVAILABLE,
+                version = "1.0",
+                isRequired = false
+            ),
+            ModelEntity(
                 id = Constants.HY_MT2_18B_MODEL_ID,
                 name = "Hy-MT2 1.8B (Q4_K_M)",
                 type = ModelType.LLM,
