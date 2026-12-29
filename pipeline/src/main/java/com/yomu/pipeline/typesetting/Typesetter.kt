@@ -56,7 +56,8 @@ class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Floa
      */
     fun typeset(translation: TranslatedBubble, area: RenderArea, page: PageFontSizes = PageFontSizes()): TypesetBubble {
         val fit = typesetWithin(translation, area, maxFontSize)
-        val ceiling = page.ceilingFor(fit.fontSize / readerScale)
+        // A tiny ellipsis must not pull the rest of the page below the reader's minimum.
+        val ceiling = page.ceilingFor(maxOf(minFontSize, fit.fontSize / readerScale))
         return if (fit.fontSize / readerScale <= ceiling) fit else typesetWithin(translation, area, ceiling)
     }
 
@@ -83,6 +84,17 @@ class Typesetter(var fontSizeScale: Float = 1.0f, internal val pixelsPerSp: Floa
         // The widest line may be much shorter than the wrap width, especially once the last is cut.
         paint.textSize = fontSize
         val usedWidth = lines.maxOfOrNull { paint.measureText(it) } ?: 0f
+        // A single character or one line can still exceed the available space between neighbors.
+        // Fit just the marker there. The bubble card always keeps the complete translation.
+        if (usedWidth > room.maxWidth || textHeight > room.maxHeight) {
+            val scale = minOf(1f, room.maxWidth / paint.measureText(ELLIPSIS), room.maxHeight / lineHeight(fontSize))
+            paint.textSize = fontSize * scale
+            val marker = room.grownBounds(paint.measureText(ELLIPSIS), lineHeight(paint.textSize))
+            return TypesetBubble(
+                translation.bubbleId, cleaned, translation.originalText, paint.textSize, listOf(ELLIPSIS),
+                marker, grown = marker !== room.bounds
+            )
+        }
         val box = room.grownBounds(usedWidth, textHeight)
 
         return TypesetBubble(

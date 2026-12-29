@@ -58,6 +58,28 @@ class BubbleSpacingTest {
     }
 
     @Test
+    fun `a gap too small for a word shows one complete ellipsis and keeps the full reply`() {
+        val text = "WWWWWW"
+        val narrow = layout(
+            floatArrayOf(0f, 50f, 10f, 150f), floatArrayOf(16f, 50f, 110f, 150f), text = text, scale = 2f
+        ).first()
+        val short = layout(
+            floatArrayOf(50f, 0f, 150f, 10f), floatArrayOf(50f, 16f, 150f, 110f), text = text, scale = 2f
+        ).first()
+
+        for (bubble in listOf(narrow, short)) {
+            val (left, top, right, bottom) = bubble.boundingBox
+            assertEquals(listOf("…"), bubble.textLines)
+            assertEquals(text, bubble.translatedText)
+            assertTrue(bubble.fontSize > 0f)
+            assertTrue(Paint().apply { textSize = bubble.fontSize }.measureText("…") <= right - left)
+            assertTrue(bubble.lineHeight <= bottom - top)
+        }
+        assertTrue(narrow.boundingBox[2] <= 10f)
+        assertTrue(short.boundingBox[3] <= 10f)
+    }
+
+    @Test
     fun `a grown patch gives unused space back to the art`() {
         val bubble = layout(first, text = "Keep running until you reach the other side of the bridge!").single()
         val paint = Paint().apply { textSize = bubble.fontSize }
