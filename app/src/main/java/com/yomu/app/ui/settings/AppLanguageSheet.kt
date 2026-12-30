@@ -42,7 +42,7 @@ internal fun AppLanguageSheet(
         }
         return
     }
-    PaperSheet(stringResource(R.string.settings_app_language), onDismiss) {
+    PaperSheet(stringResource(R.string.settings_app_language), onDismiss, expand = true) {
         PaperSheetRow(
             title = stringResource(R.string.settings_app_language_system),
             detail = null,

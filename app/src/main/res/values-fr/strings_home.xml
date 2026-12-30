@@ -55,11 +55,10 @@
     <string name="home_gesture_bubble_effect">%1$s pour voir le texte original</string>
     <string name="home_gesture_bubble_spoken">Touchez une bulle pour voir le texte original</string>
     <string name="home_stop_reading">Arrêter la lecture</string>
-    <string name="home_needs_setup">Yomu a d\'abord besoin de quelques éléments</string>
-    <string name="home_finish_setup_to_read">Terminez la configuration pour lire</string>
-    <string name="home_needs_models">Téléchargez les éléments qui repèrent les bulles, lisent le texte et le traduisent.</string>
+    <string name="home_finish_setup_to_read">Avant de lire</string>
+    <string name="home_needs_models">Téléchargez le kit de lecture pour traduire des pages.</string>
     <string name="home_needs_permission">Autorisez Yomu à afficher les traductions par-dessus votre appli de manga.</string>
-    <string name="home_needs_both">Téléchargez les éléments qui repèrent les bulles, lisent le texte et le traduisent, puis autorisez Yomu à s\'afficher par-dessus les autres applis.</string>
+    <string name="home_needs_both">Téléchargez le kit de lecture, puis autorisez Yomu à se superposer aux autres applications.</string>
     <string name="home_needs_short_setup">Terminez la courte configuration, puis activez la lecture.</string>
     <string name="home_finish_setup">Terminer la configuration</string>
 
@@ -96,7 +95,6 @@
     <string name="setup_three_steps">Trois étapes.</string>
     <string name="setup_three_steps_on_phone">Trois étapes. Ensuite, la traduction se fait sur ce téléphone.</string>
     <string name="setup_language">Langue</string>
-    <string name="setup_language_caption">Choisissez ce que vous lisez et la langue dans laquelle vous lisez.</string>
     <string name="setup_read_from">Lire depuis</string>
     <string name="setup_translate_into">Traduire en</string>
     <string name="setup_continue">Continuer</string>
@@ -136,7 +134,6 @@
     <string name="setup_translate_on_instead">Traduire plutôt sur %1$s</string>
     <string name="setup_no_phone_model">Aucun modèle de traduction n\'est téléchargé sur ce téléphone.</string>
     <string name="setup_translate_on_phone_instead">Traduire plutôt sur ce téléphone</string>
-    <string name="setup_entry_with_subtitle">%1$s · %2$s</string>
     <string name="setup_kit_downloaded_size">Téléchargé · %1$s</string>
     <string name="setup_kit_progress">%1$s sur %2$s</string>
     <string name="setup_kit_announce_downloaded">Kit de lecture téléchargé</string>

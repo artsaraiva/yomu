@@ -39,7 +39,7 @@ import com.yomu.app.ui.theme.YomuTypography
 
 /** The open step: its number, what it asks for, and its controls in [content]. */
 @Composable
-internal fun ActiveStep(number: Int, title: String, caption: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun ActiveStep(number: Int, title: String, caption: String? = null, content: @Composable ColumnScope.() -> Unit) {
     PaperSurface(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -50,7 +50,7 @@ internal fun ActiveStep(number: Int, title: String, caption: String, content: @C
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         modifier = Modifier.semantics { heading() }
                     )
-                    Text(caption, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    caption?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
             content()

@@ -117,7 +117,7 @@
     <string name="translator_group_more_to_download">More to download</string>
 
     <!-- Use recommended -->
-    <string name="translator_use_recommended">Use recommended for this phone</string>
+    <string name="translator_use_recommended">Use recommended settings</string>
     <string name="translator_use_recommended_title">Use recommended for this phone?</string>
     <string name="translator_use_recommended_confirm">Use recommended</string>
     <string name="translator_using_recommended">You\'re using the recommended setup</string>
@@ -129,7 +129,6 @@
     <string name="translator_recommended_reset">Resets Performance to defaults.</string>
 
     <!-- Translator page -->
-    <string name="translator_page_subtitle">What turns the %1$s into %2$s.</string>
     <string name="translator_side_phone">On this phone</string>
     <string name="translator_side_server">Your server</string>
     <string name="translator_use_server">Translate on your server</string>

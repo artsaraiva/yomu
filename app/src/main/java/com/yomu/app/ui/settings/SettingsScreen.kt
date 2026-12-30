@@ -38,8 +38,8 @@ enum class SettingsSection(val route: String, @StringRes val title: Int, @String
 }
 
 /**
- * The Settings root (#550): the everyday reading choices set in place, then learning mode (#713) and Saved words (#716),
- * then Translator and Names, then Advanced and About. Rows registered translators add (#534) sit under Translation, their summaries read on opening.
+ * Translation pairs the languages with the translator and its glossary. Reading controls the page,
+ * Learning groups study tools, and More holds app preferences, advanced controls and About.
  */
 @Composable
 fun SettingsScreen(
@@ -65,25 +65,9 @@ fun SettingsScreen(
     var appLanguage by remember { mutableStateOf(AppLocale.current(context)) }
     LaunchedEffect(Unit) { viewModel.refreshSlots() }
     SettingsPage(stringResource(R.string.settings_title), onBack = onBack) {
-        SettingsGroup(stringResource(R.string.settings_group_reading)) {
+        SettingsGroup(stringResource(R.string.settings_group_translation)) {
             SettingsEntry(stringResource(R.string.settings_language), languageRowLabel(state.sourceLanguage, state.targetLanguage, state.pendingSourceLanguage), onClick = { languageOpen = true })
             GroupDivider()
-            TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
-            GroupDivider()
-            ThemeRow(state.theme, viewModel::setTheme)
-            GroupDivider()
-            SwitchRow(stringResource(R.string.settings_page_recall_title), stringResource(R.string.settings_page_recall_description), state.pageRecall, viewModel::setPageRecall)
-            GroupDivider()
-            SwitchRow(stringResource(R.string.settings_auto_mode_title), stringResource(AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID)), autoModeOn, autoMode::setEnabled)
-            GroupDivider()
-            SwitchRow(stringResource(R.string.settings_save_to_recent_title), stringResource(R.string.settings_save_to_recent_description), saving, saveToRecent::setEnabled)
-        }
-        SettingsGroup(stringResource(R.string.settings_group_learning)) {
-            SwitchRow(stringResource(R.string.settings_learning_mode_title), stringResource(LearningModeStore.DESCRIPTION), learningOn, learningMode::setEnabled)
-            GroupDivider()
-            SettingsEntry(stringResource(SettingsSection.SavedWords.title), stringResource(SettingsSection.SavedWords.description), onClick = { onOpen(SettingsSection.SavedWords) })
-        }
-        SettingsGroup(stringResource(R.string.settings_group_translation)) {
             SettingsEntry(stringResource(SettingsSection.Translator.title), state.translatorSummary(resources), onClick = { onOpen(SettingsSection.Translator) })
             GroupDivider()
             SettingsEntry(stringResource(SettingsSection.NameGlossary.title), stringResource(SettingsSection.NameGlossary.description), onClick = { onOpen(SettingsSection.NameGlossary) })
@@ -92,7 +76,23 @@ fun SettingsScreen(
                 SettingsEntry(row.title, summary, onClick = { onOpenDestination(row.destination) })
             }
         }
+        SettingsGroup(stringResource(R.string.settings_group_reading)) {
+            TextSizeRow(state.fontSizeScale, viewModel::setFontSizeScale)
+            GroupDivider()
+            SwitchRow(stringResource(R.string.settings_auto_mode_title), stringResource(AutoModeStore.description(state.activeTranslator == Translator.NETWORK_ID)), autoModeOn, autoMode::setEnabled)
+            GroupDivider()
+            SwitchRow(stringResource(R.string.settings_page_recall_title), stringResource(R.string.settings_page_recall_description), state.pageRecall, viewModel::setPageRecall)
+            GroupDivider()
+            SwitchRow(stringResource(R.string.settings_save_to_recent_title), stringResource(R.string.settings_save_to_recent_description), saving, saveToRecent::setEnabled)
+        }
+        SettingsGroup(stringResource(R.string.settings_group_learning)) {
+            SwitchRow(stringResource(R.string.settings_learning_mode_title), stringResource(LearningModeStore.DESCRIPTION), learningOn, learningMode::setEnabled)
+            GroupDivider()
+            SettingsEntry(stringResource(SettingsSection.SavedWords.title), stringResource(SettingsSection.SavedWords.description), onClick = { onOpen(SettingsSection.SavedWords) })
+        }
         SettingsGroup(stringResource(R.string.settings_group_more)) {
+            ThemeRow(state.theme, viewModel::setTheme)
+            GroupDivider()
             SettingsEntry(stringResource(R.string.settings_app_language), appLanguageLabel(resources, appLanguage), onClick = { appLanguageOpen = true })
             GroupDivider()
             SettingsEntry(stringResource(SettingsSection.Advanced.title), stringResource(SettingsSection.Advanced.description), onClick = { onOpen(SettingsSection.Advanced) })

@@ -113,7 +113,7 @@
     <string name="translator_group_to_download">À télécharger</string>
     <string name="translator_group_more_to_download">Autres à télécharger</string>
 
-    <string name="translator_use_recommended">Utiliser la recommandation pour ce téléphone</string>
+    <string name="translator_use_recommended">Utiliser les réglages conseillés</string>
     <string name="translator_use_recommended_title">Utiliser la recommandation pour ce téléphone ?</string>
     <string name="translator_use_recommended_confirm">Utiliser</string>
     <string name="translator_using_recommended">Vous utilisez la configuration recommandée</string>
@@ -124,7 +124,6 @@
     <string name="translator_recommended_switch">Passe à %1$s.</string>
     <string name="translator_recommended_reset">Rétablit les Performances par défaut.</string>
 
-    <string name="translator_page_subtitle">Ce qui traduit vos pages : %1$s → %2$s.</string>
     <string name="translator_side_phone">Sur ce téléphone</string>
     <string name="translator_side_server">Votre serveur</string>
     <string name="translator_use_server">Traduire sur votre serveur</string>

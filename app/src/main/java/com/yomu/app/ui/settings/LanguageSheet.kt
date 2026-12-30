@@ -81,7 +81,7 @@ internal fun LanguageSheet(
     offerOpen: Boolean = false
 ) {
     LaunchedEffect(offerOpen) { if (offerOpen) onDismiss() }
-    PaperSheet(stringResource(R.string.settings_language), onDismiss) {
+    PaperSheet(stringResource(R.string.settings_language), onDismiss, expand = true) {
         SectionLabel(stringResource(R.string.settings_language_read_from), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         SourceLanguage.entries.forEach { language ->
             val reason = sourceUnavailable(language)

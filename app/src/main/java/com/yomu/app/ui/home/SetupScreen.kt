@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -15,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -148,10 +150,10 @@ internal fun LanguageStep(
     onConfirm: () -> Unit
 ) {
     val resources = LocalContext.current.resources
-    ActiveStep(1, stringResource(R.string.setup_language), stringResource(R.string.setup_language_caption)) {
+    ActiveStep(1, stringResource(R.string.setup_language)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel(stringResource(R.string.setup_read_from))
-            Column {
+            Column(Modifier.selectableGroup()) {
                 SourceLanguage.entries.forEach { language ->
                     LanguageOptionRow(
                         label = stringResource(language.label),
@@ -163,14 +165,25 @@ internal fun LanguageStep(
             }
             Divider()
             SectionLabel(stringResource(R.string.setup_translate_into))
-            Column {
-                TargetLanguage.entries.forEach { language ->
-                    LanguageOptionRow(
-                        label = stringResource(language.label),
-                        reason = state.languageUnavailable(resources, language),
-                        selected = language == state.setupLanguage,
-                        onClick = { onChooseTarget(language) }
-                    )
+            val targets = TargetLanguage.entries
+            val reasons = targets.associateWith { state.languageUnavailable(resources, it) }
+            BoxWithConstraints(Modifier.fillMaxWidth().selectableGroup()) {
+                // Leave room for a radio and a two-word language. Explanations always get a full row.
+                val pair = maxWidth >= 304.dp * LocalDensity.current.fontScale && reasons.values.all { it == null }
+                Column {
+                    targets.chunked(if (pair) 2 else 1).forEach { line ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            line.forEach { language ->
+                                LanguageOptionRow(
+                                    label = stringResource(language.label),
+                                    reason = reasons[language],
+                                    selected = language == state.setupLanguage,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onChooseTarget(language) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -179,10 +192,10 @@ internal fun LanguageStep(
 }
 
 @Composable
-private fun LanguageOptionRow(label: String, reason: String?, selected: Boolean, onClick: () -> Unit) {
+private fun LanguageOptionRow(label: String, reason: String?, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier.fillMaxWidth().selectable(selected, enabled = reason == null, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp),
+        modifier.fillMaxWidth().selectable(selected, enabled = reason == null, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         PaperRadio(selected, enabled = reason == null)

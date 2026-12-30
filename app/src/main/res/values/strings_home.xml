@@ -61,11 +61,10 @@
     <string name="home_gesture_bubble_effect">%1$s to see the original text</string>
     <string name="home_gesture_bubble_spoken">Tap a bubble to see the original text</string>
     <string name="home_stop_reading">Stop reading</string>
-    <string name="home_needs_setup">Yomu needs a few things first</string>
-    <string name="home_finish_setup_to_read">Finish setup to read</string>
-    <string name="home_needs_models">Download the parts that find the speech bubbles, read the text and translate it.</string>
+    <string name="home_finish_setup_to_read">Before you read</string>
+    <string name="home_needs_models">Download the reading kit to translate pages.</string>
     <string name="home_needs_permission">Allow Yomu to display translations over your manga app.</string>
-    <string name="home_needs_both">Download the parts that find the speech bubbles, read the text and translate it, then allow Yomu to display over other apps.</string>
+    <string name="home_needs_both">Download the reading kit, then allow Yomu to display over other apps.</string>
     <string name="home_needs_short_setup">Finish the short setup, then turn reading on.</string>
     <string name="home_finish_setup">Finish setup</string>
 
@@ -102,7 +101,6 @@
     <string name="setup_three_steps">Three steps.</string>
     <string name="setup_three_steps_on_phone">Three steps. After that, translation runs on this phone.</string>
     <string name="setup_language">Language</string>
-    <string name="setup_language_caption">Pick what you read and the language you read in.</string>
     <string name="setup_read_from">Read from</string>
     <string name="setup_translate_into">Translate into</string>
     <string name="setup_continue">Continue</string>
@@ -145,7 +143,6 @@
     <string name="setup_translate_on_instead">Translate on %1$s instead</string>
     <string name="setup_no_phone_model">No translation model is downloaded to this phone.</string>
     <string name="setup_translate_on_phone_instead">Translate on this phone instead</string>
-    <string name="setup_entry_with_subtitle">%1$s · %2$s</string>
     <string name="setup_kit_downloaded_size">Downloaded · %1$s</string>
     <string name="setup_kit_progress">%1$s of %2$s</string>
     <string name="setup_kit_announce_downloaded">Reading kit downloaded</string>

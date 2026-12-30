@@ -36,6 +36,22 @@ class LanguageSheetTest {
     private val qwen = SlotDeliverable("qwen", "Qwen2.5 1.5B Instruct", 1_073_741_824L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
 
     @Test
+    @Config(qualifiers = "w412dp-h900dp-xhdpi")
+    fun `all targets are visible on opening when the full list fits`() {
+        compose.setContent {
+            YomuTheme {
+                LanguageSheet(
+                    SourceLanguage.JAPANESE, TargetLanguage.RUSSIAN,
+                    sourceUnavailable = { null }, targetUnavailable = { null },
+                    onChooseSource = {}, onChooseTarget = {}, onDismiss = {}
+                )
+            }
+        }
+        compose.onNodeWithText("Japanese").assertIsDisplayed()
+        compose.onNodeWithText("Russian").assertIsDisplayed()
+    }
+
+    @Test
     fun `languageLabel formats source arrow target`() {
         assertEquals("Japanese → English", languageLabel(resources, SourceLanguage.JAPANESE, TargetLanguage.ENGLISH))
         assertEquals("Korean → English", languageLabel(resources, SourceLanguage.KOREAN, TargetLanguage.ENGLISH))

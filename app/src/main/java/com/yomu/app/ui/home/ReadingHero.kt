@@ -36,7 +36,6 @@ import com.yomu.app.R
 import com.yomu.app.ui.inlineLabel
 import com.yomu.app.ui.theme.LocalYomuColors
 import com.yomu.app.ui.theme.PaperAction
-import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSurface
 
 private val STEPS = listOf(R.string.home_step_start, R.string.home_step_open_app, R.string.home_step_tap_mark)
@@ -132,17 +131,14 @@ private fun ReadingOn(onStop: () -> Unit) {
 
 @Composable
 private fun NotReady(readiness: Readiness, onFinishSetup: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Overline(stringResource(R.string.home_needs_setup))
-        Text(stringResource(R.string.home_finish_setup_to_read), style = MaterialTheme.typography.headlineMedium)
-    }
+    Text(stringResource(R.string.home_finish_setup_to_read), style = MaterialTheme.typography.headlineMedium)
     Text(stringResource(when (readiness) {
         Readiness.NeedsModels -> R.string.home_needs_models
         Readiness.NeedsPermission -> R.string.home_needs_permission
         Readiness.NeedsBoth -> R.string.home_needs_both
         Readiness.Ready -> R.string.home_needs_short_setup
     }))
-    PaperButton(stringResource(R.string.home_finish_setup), onFinishSetup, Modifier.fillMaxWidth())
+    PrimaryStepAction(stringResource(R.string.home_finish_setup), onFinishSetup)
 }
 
 /**
