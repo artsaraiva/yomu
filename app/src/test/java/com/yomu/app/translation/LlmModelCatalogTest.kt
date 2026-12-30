@@ -27,10 +27,10 @@ class LlmModelCatalogTest {
     ) = FitBudget(totalMemBytes, percent, contextTokens)
 
     @Test
-    fun `Index Translate is an optional greedy page model that fits tightly at four GiB`() {
+    fun `Index Translate is a recommended greedy page model that fits tightly at four GiB`() {
         val option = checkNotNull(LlmModelCatalog.fromId("index_translate_2b_v1"))
-        assertTrue(option.experimental)
-        assertFalse(option.id in LlmModelCatalog.LADDER)
+        assertFalse(option.experimental)
+        assertTrue(option.id in LlmModelCatalog.LADDER)
         assertEquals("Apache-2.0", option.licence)
         assertTrue(option.multilingual)
         assertEquals(SourceLanguage.entries.toSet(), option.sourceLanguages)
@@ -617,21 +617,21 @@ class LlmModelCatalogTest {
     }
 
     @Test
-    fun `Qwen3_5 0_8B is the floor rung, below Qwen2_5 1_5B`() {
-        // It passed its rung check on a 4 GB AVD (#602), so a 4 GB-class phone gets a model it holds comfortably.
-        assertEquals(listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID), LlmModelCatalog.LADDER)
-    }
+    fun `recommend Index for every language pair when comfortable and keep both smaller fallbacks`() {
+        val fourGbClass = 4_060_704L * 1024
+        val fiveGiB = 5L * 1024 * 1024 * 1024
+        val sixGiB = 6L * 1024 * 1024 * 1024
+        for (source in SourceLanguage.entries) {
+            for (target in TargetLanguage.entries) {
+                fun recommended(memory: Long) = LlmModelCatalog.recommended(memory, target, source).id
 
-    @Test
-    fun `a 4 GB-class phone is recommended Qwen3_5 0_8B and the S23 Qwen2_5 1_5B`() {
-        val fourGbClass = 4_060_704L * 1024 // Yomu_4G's MemTotal, 3.87 GiB
-
-        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH).id)
-        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH).id)
-        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
-        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id)
-        assertEquals(Constants.QWEN35_08B_MODEL_ID, LlmModelCatalog.recommended(fourGbClass, TargetLanguage.ENGLISH, SourceLanguage.CHINESE).id)
-        assertEquals(Constants.QWEN25_15B_MODEL_ID, LlmModelCatalog.recommended(galaxyS23, TargetLanguage.ENGLISH, SourceLanguage.CHINESE).id)
+                assertEquals(Constants.QWEN35_08B_MODEL_ID, recommended(fourGbClass))
+                assertEquals(Constants.QWEN25_15B_MODEL_ID, recommended(fiveGiB))
+                assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, recommended(sixGiB))
+                assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, recommended(galaxyS23))
+                assertEquals(Constants.QWEN25_15B_MODEL_ID, recommended(0L))
+            }
+        }
     }
 
     @Test
