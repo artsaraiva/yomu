@@ -66,7 +66,7 @@ Tap once over any page, in any app, and read it in your language. Translation st
 - **Six target languages.** English, Brazilian Portuguese, Spanish, French, German or Russian. Switch from settings or the floating button.
 - **On-device by default.** Bubble detection, OCR and translation all run locally, with no account and no network use after the model download.
 - **Your own server, if you want one.** Point Yomu at an OpenAI-compatible server you run, or a hosted API you have a key for, to translate with a model too big for a phone. Only the page's text is sent, and only after you agree to it.
-- **Page-level context.** Every bubble on the page goes to the LLM in one call, in reading order, so pronouns and tone hold across a conversation.
+- **Page-level context.** Models such as Index-Translate 2B can translate bubbles together in reading order, giving them context for pronouns and tone. Others, including Hy-MT2 1.8B, translate one line at a time.
 - **Manga-aware typesetting.** Font size and line wrapping are fitted to each bubble's bounds.
 - **Choice of model.** Pick from a curated list of GGUF translation models. Yomu checks each model against your phone’s memory and the languages you choose.
 - **Cancel any time.** Tap the floating button again to stop a translation that's still running.
@@ -91,13 +91,20 @@ flowchart LR
 | Detection | `pipeline/bubble` | Finds text inside and outside speech bubbles with an RT-DETR detector |
 | OCR | `pipeline/ocr` | Reads each cropped bubble, kept in shape, with a manga-specialised vision–language reader |
 | Context | `pipeline/context` | Groups bubbles into panels and orders them right-to-left, top-to-bottom |
-| Translation | `ml/` | Sends the whole page to the LLM in the translation slot, using grammar-constrained, id-keyed output where the model supports it |
-| Typesetting | `pipeline/typesetting` | Wraps and sizes the English text to fit each bubble |
+| Translation | `ml/` | Translates in reading order, grouping bubbles into one request when the model supports it |
+| Typesetting | `pipeline/typesetting` | Fits the translation around nearby bubbles and shortens the preview when space runs out |
 | Render | `app/overlay` | Draws the typeset bubbles over the page in a system overlay window |
 
 ## Models
 
+These instructions describe the current source. If you installed a release, check its [release notes](https://github.com/artsaraiva/yomu/releases) for the features it includes.
+
 Setup downloads the detector, reader and one translation model. Each download is pinned to an exact Hugging Face revision. Existing installations keep their selected model. To switch, open **Settings → Translator** and select **Use recommended settings** or pick a model yourself.
+
+- **For manga translation** lists dedicated translators. Index-Translate and Hy-MT2 handle multiple languages. The two CAT-Translate models cover Japanese to English. This label describes how Yomu uses these models. It doesn't imply they were trained specifically on manga.
+- **General models** includes Qwen and Gemma. A Qwen model may be the recommended choice for your languages and available memory.
+
+Turn on **Show all models** in Settings to see more options.
 
 | Slot | Model | Licence |
 |---|---|---|
@@ -108,6 +115,7 @@ Setup downloads the detector, reader and one translation model. Each download is
 | Translation (lowest memory) | Qwen3.5 0.8B Q4_K_M | Apache-2.0 |
 | Translation | CAT-Translate 1.4B Q4_K_M | MIT |
 | Translation (low storage) | CAT-Translate 0.8B Q4_K_M | MIT |
+| Translation (experimental, per line) | Hy-MT2 1.8B | Apache-2.0 |
 | Translation (custom) | Any GGUF you provide. Allowed but unsupported. | Its own |
 
 See [how Yomu recommends a model](docs/adr/0026-recommend-a-model-from-a-curated-ladder.md), [ADR-0010](docs/adr/0010-qwen-default-cat-demoted-to-floor.md), [ADR-0016](docs/adr/0016-llm-is-the-only-translator.md), [ADR-0001](docs/adr/0001-custom-model-permissiveness.md).
@@ -151,12 +159,15 @@ echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties
 
 1. **Open Yomu** and let setup download the detection, OCR and translation models.
 2. **Grant permissions** when asked: *Display over other apps* for the floating button, and *Screen capture* for reading the page.
-3. **Start the overlay** from the Home screen.
+3. Tap **Start reading** on the Home screen and share your screen.
 4. **Open a manga page** in any app.
 5. **Tap the floating button.** Status appears while it runs, then translated bubbles cover the original ones.
-6. **Tap again** to cancel. To stop the overlay, hold the button and tap *Stop service*.
+6. **Tap again** to cancel a translation in progress. To stop the overlay, hold the button and tap *Stop reading*.
 
-To translate part of the screen, hold the button, tap *Translate part of the screen* and drag a box over it. A box with no bubble found in it is read as one bubble, which also works for a sign or a bubble Yomu missed. A box drawn on the page you just translated adds to that page, so its translations stay on screen.
+### When a bubble is shortened or missing
+
+- **Text ends in an ellipsis (…).** When bubbles are close together, Yomu may shorten a translation to leave room for its neighbours. Tap the translated bubble to read the full text and see the original.
+- **A bubble is missing.** Yomu can take a second look at one small, dark or red bubble per page when it finds the outline but misses the lettering. Tiny text and missed outlines can still slip through. Hold the floating button, tap **Translate part of the screen** and draw a box tightly around the text. If no bubble is detected inside the box, Yomu reads the whole selection as one bubble. The other translations stay visible on the same page.
 
 Settings let you pick the source and target languages, switch translation models, adjust the bubble confidence threshold and font scale, and cap the CPU and memory the model uses.
 
