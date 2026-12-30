@@ -34,7 +34,7 @@ dependencies {
     implementation("com.github.atilika.kuromoji:kuromoji-ipadic:e18ff911fd")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
-    testImplementation("org.robolectric:robolectric:4.18")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.5.0")
 }
 
