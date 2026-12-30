@@ -65,10 +65,7 @@ class ModelSlotSelection(
         LlmModelCatalog.recommended(totalMemBytes, chosenLanguage(), chosenSourceLanguage(), ladder).id
 
     /**
-     * The model setup fetches for [type]'s slot: the waiting pick, else the model in use, else the slot's default, so a
-     * slot emptied by a delete still has something to download. The translation slot's default is [recommendedId]
-     * (#591), and its fallback model is in use only once picked or downloaded ([statuses]): a fresh install starts on
-     * the recommended model, and an existing one keeps its own.
+     * Setup keeps pending, picked and downloaded models. A fresh or cleared translation slot gets [recommendedId].
      */
     fun chosenId(type: ModelType, recommendedId: String, statuses: Map<String, ModelStatus>): String {
         if (type != ModelType.LLM) return pending[type] ?: selectedId(type) ?: ModelManager.SLOT_DEFAULTS.getValue(type)
@@ -153,9 +150,8 @@ class ModelSlotSelection(
     fun chosenSourceLanguage(): SourceLanguage = pendingLanguages.sourceOr(readSource())
 
     /**
-     * Sets [language] unless the translation model in use, or the one waiting to take over, writes English only;
-     * then the model recommended for this phone and [language] is offered instead and nothing changes until [accept].
-     * Curated phone-model rules don't apply while an off-device translator takes the pages.
+     * When a phone model cannot write [language], offer a replacement that fits the reader's current limits.
+     * Keep the language until the reader accepts and the model is ready.
      */
     suspend fun switchLanguage(language: TargetLanguage): LanguageSwitch {
         val options = deliverables(ModelType.LLM)
@@ -238,8 +234,12 @@ class ModelSlotSelection(
             .mapNotNull { id -> options.firstOrNull { it.id == id } }
             .firstOrNull(blocked)
 
-    private fun recommendedDeliverable(options: List<SlotDeliverable>, target: TargetLanguage, source: SourceLanguage): SlotDeliverable =
-        options.first { it.id == LlmModelCatalog.recommended(models.deviceTotalMemBytes(), target, source).id }
+    private fun recommendedDeliverable(options: List<SlotDeliverable>, target: TargetLanguage, source: SourceLanguage): SlotDeliverable {
+        val budget = fitBudget(models.deviceTotalMemBytes())
+        val eligible = LlmModelCatalog.LADDER.filter { fits(it, budget) }
+        val model = LlmModelCatalog.recommended(budget.totalMemBytes, target, source, eligible)
+        return options.first { it.id == model.id }
+    }
 
     private suspend fun downloadBytesFor(model: SlotDeliverable): Long =
         if (models.getModel(model.id)?.status == ModelStatus.READY) 0L else model.sizeBytes

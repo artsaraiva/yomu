@@ -7,6 +7,7 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
+import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
@@ -118,6 +119,23 @@ class SourceLanguageSwitchTest {
             assertEquals(id, Constants.INDEX_TRANSLATE_2B_SIZE, offer.downloadBytes)
             assertEquals(id, SourceLanguage.JAPANESE, selection.sourceLanguage())
         }
+    }
+
+    @Test
+    fun `language offers keep a smaller fallback when current limits would reject Index`() = runTest {
+        val sixGiB = 6L * 1024 * 1024 * 1024
+        prefs.values[ResourceLimit.FIT_BUDGET_PERCENT.key] = 30
+        val selection = newSelection(totalMemBytes = sixGiB).withModel(cat, sixGiB)
+
+        assertEquals(index, selection.recommendedId(sixGiB))
+        assertFalse(selection.pickable(ModelType.LLM, index, sixGiB))
+        val target = selection.switchLanguage(TargetLanguage.FRENCH) as LanguageSwitch.Offer
+        val source = selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer
+
+        assertEquals(qwen, target.model.id)
+        assertEquals(qwen, source.model?.id)
+        assertTrue(selection.accept(source, sixGiB))
+        assertEquals(qwen, selection.pendingId(ModelType.LLM))
     }
 
     @Test
