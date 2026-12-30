@@ -65,7 +65,7 @@ internal fun SlotPicker(
 }
 
 /**
- * The slot's model list, opened from [SlotPicker]'s card or from setup's Change link (#464), in the order given. Given
+ * The slot's model list, opened from [SlotPicker]'s card or from setup's Change link (#464), with translator groups. Given
  * a [recommendation], the translator's sheet badges the recommended model under "Use recommended for this phone"
  * (#591); given [onShowAllModels], it ends with the "Show all models" switch (#593).
  */
@@ -98,7 +98,7 @@ internal fun SlotPickerSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             recommendation?.let { UseRecommended(it, onUseRecommended) }
-            deliverables.forEach { deliverable ->
+            val row: @Composable (SlotDeliverable) -> Unit = { deliverable ->
                 DeliverableRow(
                     deliverable = deliverable,
                     recommended = deliverable.id == recommendation?.id,
@@ -113,6 +113,7 @@ internal fun SlotPickerSheet(
                     onDelete = { if (deliverable.id == selectedId) confirmDelete = deliverable.id else onDelete(deliverable.id) }
                 )
             }
+            if (recommendation == null) deliverables.forEach { row(it) } else TranslatorGroups(deliverables, row = row)
             onShowAllModels?.let { ShowAllModels(showAllModels, it) }
         }
     }

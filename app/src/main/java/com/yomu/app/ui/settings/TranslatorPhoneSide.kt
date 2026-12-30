@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,14 +23,12 @@ import com.yomu.app.translation.FitGrade
 import com.yomu.app.ui.theme.PaperButton
 import com.yomu.app.ui.theme.PaperSheet
 import com.yomu.app.ui.theme.PaperSurface
-import com.yomu.app.ui.theme.SectionLabel
 import com.yomu.app.ui.theme.warnedText
 
 /**
- * The phone's side of the Translator page (#548): "Use recommended for this phone" (#591), the downloaded models as
- * cards, the rest to download, the ones this phone can't hold folded into one row, and "Show all models" (#593), which
- * lists the whole catalog instead of the short list. The recommended model leads its group with a badge. A model's
- * licence, experimental status and Delete are in its detail.
+ * The phone's side of the Translator page (#548). Each group keeps downloaded models selectable, with the
+ * rest offered to download. A single fold holds the ones that need more memory. "Show all models" (#593)
+ * expands the shortlist and a model's detail offers its licence, experimental status and Delete.
  */
 @Composable
 internal fun PhoneModelList(
@@ -53,33 +50,28 @@ internal fun PhoneModelList(
     var confirmDelete by rememberSaveable { mutableStateOf<String?>(null) }
     val pick: (SlotDeliverable) -> Unit = { if (state.switchReasons(it).isNotEmpty()) confirmSwitch = it.id else onPick(it.id) }
     val resources = LocalContext.current.resources
-    val pickable: (SlotDeliverable) -> Boolean = { state.fits(it) && state.languageBlock(resources, it) == null }
 
     UseRecommended(state.recommendation, onUseRecommended, Modifier.fillMaxWidth())
-    if (groups.downloaded.isNotEmpty()) {
-        SectionLabel(stringResource(R.string.translator_group_downloaded), Modifier.padding(start = 4.dp, top = 8.dp))
-        groups.downloaded.forEach { model ->
+    TranslatorGroups(groups.downloaded + groups.toDownload) { model ->
+        val status = statuses[model.id]
+        val recommended = model.id == state.recommendation.id
+        val block = state.languageBlock(resources, model)
+        val grade = state.fitGrade(model)
+        val pickable = state.fits(model) && block == null
+        if (status == ModelStatus.READY) {
             val inUse = state.phoneTranslates && model.id == selectedId
-            DownloadedCard(model, model.id == state.recommendation.id, inUse, pickable(model), downloadedLine(resources, model, inUse, state.languageBlock(resources, model), state.fitGrade(model)), { pick(model) }) { detailId = model.id }
-        }
-    }
-    if (groups.toDownload.isNotEmpty()) {
-        SectionLabel(
-            stringResource(if (groups.downloaded.isEmpty()) R.string.translator_group_to_download else R.string.translator_group_more_to_download),
-            Modifier.padding(start = 4.dp, top = 8.dp)
-        )
-        PaperSurface(Modifier.fillMaxWidth()) {
-            Column {
-                groups.toDownload.forEachIndexed { index, model ->
-                    if (index > 0) Divider(Modifier.padding(horizontal = 16.dp))
-                    val status = statuses[model.id]
-                    val progress = state.downloads[model.id]
-                    DownloadRow(
-                        model, model.id == state.recommendation.id, status, progress, pickable(model),
-                        downloadNote(resources, status, progress, model.id == pendingId, state.languageBlock(resources, model), state.fitGrade(model)),
-                        onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
-                    )
-                }
+            DownloadedCard(
+                model, recommended, inUse, pickable, downloadedLine(resources, model, inUse, block, grade),
+                onPick = { pick(model) }, onMore = { detailId = model.id }
+            )
+        } else {
+            val progress = state.downloads[model.id]
+            PaperSurface(Modifier.fillMaxWidth()) {
+                DownloadRow(
+                    model, recommended, status, progress, pickable,
+                    downloadNote(resources, status, progress, model.id == pendingId, block, grade),
+                    onPick = { pick(model) }, onCancel = { onCancel(model.id) }, onMore = { detailId = model.id }
+                )
             }
         }
     }

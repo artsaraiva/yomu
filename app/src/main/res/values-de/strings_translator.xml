@@ -107,9 +107,8 @@
         <item quantity="one">%1$d Modell braucht mehr Speicher, als dieses Handy hat</item>
         <item quantity="other">%1$d Modelle brauchen mehr Speicher, als dieses Handy hat</item>
     </plurals>
-    <string name="translator_group_downloaded">Heruntergeladen</string>
-    <string name="translator_group_to_download">Zum Herunterladen</string>
-    <string name="translator_group_more_to_download">Weitere zum Herunterladen</string>
+    <string name="translator_group_manga">Für Manga-Übersetzungen</string>
+    <string name="translator_group_general">Allgemeine Modelle</string>
 
     <string name="translator_use_recommended">Empfehlung nutzen</string>
     <string name="translator_use_recommended_title">Empfehlung für dieses Handy nutzen?</string>
