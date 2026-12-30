@@ -109,9 +109,8 @@
         <item quantity="many">%1$d modelos necesitan más memoria de la que tiene este teléfono</item>
         <item quantity="other">%1$d modelos necesitan más memoria de la que tiene este teléfono</item>
     </plurals>
-    <string name="translator_group_downloaded">Descargados</string>
-    <string name="translator_group_to_download">Para descargar</string>
-    <string name="translator_group_more_to_download">Más para descargar</string>
+    <string name="translator_group_manga">Para traducir manga</string>
+    <string name="translator_group_general">Modelos de uso general</string>
 
     <string name="translator_use_recommended">Usar ajustes recomendados</string>
     <string name="translator_use_recommended_title">¿Usar lo recomendado para este teléfono?</string>

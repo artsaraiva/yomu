@@ -21,6 +21,7 @@ import com.yomu.app.translation.TranslatorPickerEntry
 import com.yomu.app.ui.settings.BeforeYouSwitchDialog
 import com.yomu.app.ui.settings.LanguageSheet
 import com.yomu.app.ui.settings.SettingsSection
+import com.yomu.app.ui.settings.TranslatorGroups
 import com.yomu.app.ui.settings.deliverableStatus
 import com.yomu.app.ui.settings.fitWarning
 import com.yomu.app.ui.settings.tightFitLabel
@@ -107,7 +108,7 @@ private fun TranslatorRows(
     val statuses = state.models.associate { it.id to it.status }
     val resources = LocalContext.current.resources
     SectionLabel(stringResource(R.string.home_on_this_phone), Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-    state.phoneRows().forEach { deliverable ->
+    TranslatorGroups(state.phoneRows(), showHeadings = false) { deliverable ->
         val selected = state.checked(deliverable)
         val grade = state.fitGrade(deliverable)
         val languageBlock = state.languageBlock(resources, deliverable)

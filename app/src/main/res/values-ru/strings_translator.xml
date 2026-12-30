@@ -111,9 +111,8 @@
         <item quantity="many">%1$d моделям нужно больше памяти, чем есть на этом телефоне</item>
         <item quantity="other">%1$d модели нужно больше памяти, чем есть на этом телефоне</item>
     </plurals>
-    <string name="translator_group_downloaded">Скачанные</string>
-    <string name="translator_group_to_download">Можно скачать</string>
-    <string name="translator_group_more_to_download">Ещё можно скачать</string>
+    <string name="translator_group_manga">Для перевода манги</string>
+    <string name="translator_group_general">Модели общего назначения</string>
 
     <string name="translator_use_recommended">Применить рекомендации</string>
     <string name="translator_use_recommended_title">Использовать рекомендуемое для этого телефона?</string>

@@ -112,9 +112,8 @@
         <item quantity="one">%1$d model needs more memory than this phone has</item>
         <item quantity="other">%1$d models need more memory than this phone has</item>
     </plurals>
-    <string name="translator_group_downloaded">Downloaded</string>
-    <string name="translator_group_to_download">To download</string>
-    <string name="translator_group_more_to_download">More to download</string>
+    <string name="translator_group_manga">For manga translation</string>
+    <string name="translator_group_general">General models</string>
 
     <!-- Use recommended -->
     <string name="translator_use_recommended">Use recommended settings</string>
