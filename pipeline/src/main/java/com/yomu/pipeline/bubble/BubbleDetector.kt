@@ -53,7 +53,11 @@ class BubbleDetector(private val onnxRuntime: OnnxRuntime) {
         val path = modelPath ?: return emptyList()
 
         val rawDetections = onnxRuntime.runBitmapInference(path, bitmap, confidenceThreshold)
-        val kept = keptTextWithBalloons(rawDetections, confidenceThreshold)
+        val primary = keptTextWithBalloons(rawDetections, confidenceThreshold)
+        val recovered = recoverDarkBalloon(bitmap, rawDetections, primary, confidenceThreshold) { crop ->
+            onnxRuntime.runBitmapInference(path, crop, confidenceThreshold)
+        }
+        val kept = if (recovered == null) primary else primary + recovered
         Log.d(
             TAG,
             "Bubble detection raw=${rawDetections.size} threshold=$confidenceThreshold kept=${kept.size} " +
