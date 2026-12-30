@@ -69,6 +69,26 @@ class CrashRecoveryTest {
     }
 
     @Test
+    fun `when Index crashes recovery offers Qwen that is already installed`() = runTest {
+        crashed(Constants.INDEX_TRANSLATE_2B_MODEL_ID)
+        val offer = recovery.offer(eightGb, statuses())
+        assertEquals(qwen, offer?.switchTo?.id)
+        assertEquals(0L, offer?.downloadBytes)
+        assertEquals(qwen, recovery.answer(true, eightGb))
+        assertEquals(qwen, slots.selectedId(ModelType.LLM))
+    }
+
+    @Test
+    fun `after a larger model fails Index can be offered for download`() = runTest {
+        crashed(qwen4b)
+        val offer = recovery.offer(eightGb, statuses())
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, offer?.switchTo?.id)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_SIZE, offer?.downloadBytes)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, recovery.answer(true, eightGb))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.pendingId(ModelType.LLM))
+    }
+
+    @Test
     fun `it offers the highest rung that needs less memory than the model that crashed`() = runTest {
         crashed(qwen4b)
 

@@ -37,6 +37,7 @@ class HomeLanguageTest {
     private val prefs = MapSharedPreferences()
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
 
     private fun newSlots(ready: Set<String> = emptySet()): ModelSlotSelection {
         val models = Mockito.mock(ModelManager::class.java) { invocation ->
@@ -68,7 +69,7 @@ class HomeLanguageTest {
 
     @Test
     fun `switching to Korean on a Japanese-only model opens a SourceOffer and accepting switches`() = runTest {
-        val slots = newSlots(ready = setOf(cat, qwen))
+        val slots = newSlots(ready = setOf(cat, index))
         slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(HomeUiState(fitBudget = slots.fitBudget(eightGb)))
         val downloads = mutableListOf<String>()
@@ -85,7 +86,7 @@ class HomeLanguageTest {
 
         assertNull(state.value.sourceLanguageOffer)
         assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
-        assertEquals(qwen, slots.selectedId(ModelType.LLM))
+        assertEquals(index, slots.selectedId(ModelType.LLM))
         assertEquals(emptyList<String>(), downloads)
     }
 
@@ -110,7 +111,7 @@ class HomeLanguageTest {
         language.acceptSourceOffer()
 
         assertNull(state.value.sourceLanguageOffer)
-        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, qwen), downloads)
+        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, index), downloads)
         assertEquals(SourceLanguage.CHINESE, state.value.setupSourceLanguage)
     }
 
