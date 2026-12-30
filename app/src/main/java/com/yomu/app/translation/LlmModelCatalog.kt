@@ -393,7 +393,6 @@ object LlmModelCatalog {
             // Six full-attention layers in the 24-layer Qwen3.5 backbone. The extra prediction layer is unused.
             kvCacheBytesPerToken = 6L * 2 * 2 * 256 * 2,
             generationDefaults = GenerationParams(temperature = 0f, topK = 1, topP = 1f, seed = 7),
-            experimental = true,
             sourceLanguages = ALL_SOURCES
         ),
         // Tencent's card documents one source text per turn. Keep it per-line until an id-keyed trial.
@@ -442,12 +441,14 @@ object LlmModelCatalog {
     )
 
     /**
-     * The ladder (ADR-0026): the rungs Yomu may recommend from, lowest memory first. The owner's judgment, not a
-     * ranking: at most three, none Experimental, each admitted by an emulator check at the smallest phone it is
-     * recommended for. Qwen2.5 1.5B joins on its ADR-0010 record; Qwen3.5 0.8B, the floor, passed its check on a
-     * 4 GB AVD translating per line (#602).
+     * The ladder (ADR-0026), lowest memory first. Index is the owner's pick for page coherence (#793).
+     * Keep Qwen2.5 as the ungated fallback for unknown memory and existing installs without a stored id.
      */
-    val LADDER: List<String> = listOf(Constants.QWEN35_08B_MODEL_ID, Constants.QWEN25_15B_MODEL_ID)
+    val LADDER: List<String> = listOf(
+        Constants.QWEN35_08B_MODEL_ID,
+        Constants.QWEN25_15B_MODEL_ID,
+        Constants.INDEX_TRANSLATE_2B_MODEL_ID
+    )
 
     /**
      * The recommended model for a phone with [totalMemBytes] translating from [source] into [language] (ADR-0026,

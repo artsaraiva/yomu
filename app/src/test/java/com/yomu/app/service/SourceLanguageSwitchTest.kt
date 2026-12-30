@@ -7,6 +7,7 @@ import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
+import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
 import com.yomu.app.translation.TranslationModelSelection
@@ -43,6 +44,7 @@ class SourceLanguageSwitchTest {
     private val fourGb = 4L * 1024 * 1024 * 1024
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
     private var storedSource = SourceLanguage.JAPANESE
 
     private fun newSelection(
@@ -114,14 +116,32 @@ class SourceLanguageSwitchTest {
             assertEquals(id, SourceLanguage.KOREAN, offer.language)
             assertEquals(id, id, offer.current?.id)
             assertEquals(id, LlmModelCatalog.recommended(eightGb, TargetLanguage.ENGLISH, SourceLanguage.KOREAN).id, offer.model?.id)
-            assertEquals(id, LlmModelCatalog.DEFAULT.sizeBytes, offer.downloadBytes)
+            assertEquals(id, Constants.INDEX_TRANSLATE_2B_SIZE, offer.downloadBytes)
             assertEquals(id, SourceLanguage.JAPANESE, selection.sourceLanguage())
         }
     }
 
     @Test
+    fun `language offers keep a smaller fallback when current limits would reject Index`() = runTest {
+        val sixGiB = 6L * 1024 * 1024 * 1024
+        prefs.values[ResourceLimit.FIT_BUDGET_PERCENT.key] = 30
+        val selection = newSelection(totalMemBytes = sixGiB).withModel(cat, sixGiB)
+
+        assertEquals(index, selection.recommendedId(sixGiB))
+        assertFalse(selection.pickable(ModelType.LLM, index, sixGiB))
+        val target = selection.switchLanguage(TargetLanguage.FRENCH) as LanguageSwitch.Offer
+        val source = selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer
+
+        assertEquals(qwen, target.model.id)
+        assertEquals(qwen, source.model?.id)
+        assertTrue(selection.accept(source, sixGiB))
+        assertEquals(qwen, selection.pendingId(ModelType.LLM))
+    }
+
+    @Test
     fun `Korean-eligible curated models switch to Korean at once`() = runTest {
         val koreanEligible = listOf(
+            index,
             Constants.QWEN25_15B_MODEL_ID,
             Constants.QWEN35_08B_MODEL_ID,
             Constants.QWEN35_2B_MODEL_ID,
@@ -183,13 +203,13 @@ class SourceLanguageSwitchTest {
 
     @Test
     fun `accepting a downloaded offered model switches it and commits Korean at once`() = runTest {
-        val selection = newSelection(ready = setOf(qwen)).withModel(cat)
+        val selection = newSelection(ready = setOf(index)).withModel(cat)
         val offer = selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer
 
         assertEquals(0L, offer.downloadBytes)
         assertTrue(selection.accept(offer, eightGb))
 
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(SourceLanguage.KOREAN, selection.sourceLanguage())
     }
 
@@ -200,13 +220,13 @@ class SourceLanguageSwitchTest {
 
         assertTrue(selection.accept(offer, eightGb))
 
-        assertEquals(qwen, selection.pendingId(ModelType.LLM))
+        assertEquals(index, selection.pendingId(ModelType.LLM))
         assertEquals(SourceLanguage.KOREAN, selection.chosenSourceLanguage())
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
 
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(SourceLanguage.KOREAN, selection.sourceLanguage())
     }
 
@@ -217,7 +237,7 @@ class SourceLanguageSwitchTest {
         selection.accept(selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer, eightGb)
         assertEquals(LanguageSwitch.Done, selection.switchSourceLanguage(SourceLanguage.JAPANESE))
         assertEquals(SourceLanguage.JAPANESE, selection.chosenSourceLanguage())
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
         // Another pick replacing the offered model
@@ -232,17 +252,17 @@ class SourceLanguageSwitchTest {
         prefs.values.clear()
         selection = newSelection(downloads = false).withModel(cat)
         selection.accept(selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer, eightGb)
-        assertFalse(selection.download(qwen))
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        assertFalse(selection.download(index))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
         // Cancel
         prefs.values.clear()
         selection = newSelection().withModel(cat)
         selection.accept(selection.switchSourceLanguage(SourceLanguage.KOREAN) as LanguageSwitch.SourceOffer, eightGb)
-        selection.cancel(qwen)
+        selection.cancel(index)
         assertNull(selection.pendingId(ModelType.LLM))
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
     }
 

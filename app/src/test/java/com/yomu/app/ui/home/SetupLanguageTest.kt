@@ -5,7 +5,6 @@ import com.yomu.app.db.entities.ModelType
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.ReadingModelSelection
-import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
@@ -44,7 +43,7 @@ class SetupLanguageTest {
             TranslationEngine(translation::current, translation::close),
             Mockito.mock(Typesetter::class.java)
         ),
-        Mockito.mock(ModelManager::class.java),
+        Mockito.mock(ModelManager::class.java).also { Mockito.`when`(it.deviceTotalMemBytes()).thenReturn(eightGb) },
         TargetLanguageStore(prefs),
         SourceLanguageStore(prefs)
     )
@@ -58,7 +57,7 @@ class SetupLanguageTest {
         language.choose(TargetLanguage.BRAZILIAN_PORTUGUESE)
 
         assertEquals(TargetLanguage.BRAZILIAN_PORTUGUESE, slots.targetLanguage())
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
     }
 
     @Test
@@ -67,7 +66,7 @@ class SetupLanguageTest {
 
         language.choose(TargetLanguage.SPANISH)
 
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
         assertEquals(TargetLanguage.SPANISH, slots.chosenLanguage())
     }
 
@@ -93,7 +92,7 @@ class SetupLanguageTest {
         language.chooseSource(SourceLanguage.KOREAN)
 
         assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
     }
 
     @Test
@@ -102,7 +101,7 @@ class SetupLanguageTest {
 
         language.chooseSource(SourceLanguage.KOREAN)
 
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
         assertEquals(SourceLanguage.KOREAN, slots.chosenSourceLanguage())
     }
 
@@ -112,7 +111,7 @@ class SetupLanguageTest {
 
         language.chooseSource(SourceLanguage.CHINESE)
 
-        assertEquals(LlmModelCatalog.DEFAULT.id, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.chosenId(ModelType.LLM, slots.recommendedId(eightGb), emptyMap()))
         assertEquals(SourceLanguage.CHINESE, slots.chosenSourceLanguage())
     }
 }

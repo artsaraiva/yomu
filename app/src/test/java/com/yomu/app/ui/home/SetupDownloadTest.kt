@@ -6,6 +6,7 @@ import com.yomu.app.service.LanguageSwitch
 import com.yomu.app.service.ModelManager
 import com.yomu.app.service.ModelSlotSelection
 import com.yomu.app.service.ReadingModelSelection
+import com.yomu.app.service.RecommendedSetup
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.SourceLanguageStore
 import com.yomu.app.translation.TargetLanguageStore
@@ -79,6 +80,22 @@ class SetupDownloadTest {
 
         assertEquals(ModelType.entries.map(ModelManager.SLOT_DEFAULTS::getValue), downloaded())
         assertTrue(state.value.setupDownloadsReady)
+    }
+
+    @Test
+    fun `fresh setup downloads and selects Index on a phone that comfortably fits it`() = runTest {
+        val memory = 8L * 1024 * 1024 * 1024
+        val recommendation = RecommendedSetup(slots, translation, models).recommendation(memory, emptyMap())
+        val state = MutableStateFlow(HomeUiState(recommendation = recommendation, fitBudget = slots.fitBudget(memory)))
+
+        assertTrue(SetupDownload(models, slots, state).run())
+
+        assertEquals(
+            listOf(Constants.BUBBLE_DETECTION_MODEL_ID, Constants.HAYAI_OCR_MODEL_ID, Constants.INDEX_TRANSLATE_2B_MODEL_ID),
+            downloaded()
+        )
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, slots.selectedId(ModelType.LLM))
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, prefs.values[Constants.PREF_LLM_MODEL])
     }
 
     @Test

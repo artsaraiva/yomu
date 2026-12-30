@@ -41,6 +41,7 @@ class SettingsLanguageTest {
     private val eightGb = 8L * 1024 * 1024 * 1024
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
     private val catDeliverable = SlotDeliverable(cat, "CAT-Translate 0.8B", 1L, "MIT", multilingual = false, sourceLanguages = setOf(SourceLanguage.JAPANESE))
     private val qwenDeliverable = SlotDeliverable(qwen, "Qwen2.5 1.5B Instruct", 1L, "Apache-2.0", multilingual = true, sourceLanguages = SourceLanguage.entries.toSet())
 
@@ -100,7 +101,7 @@ class SettingsLanguageTest {
     @Test
     fun `switching to Korean on a Japanese-only model offers a switch and accepts or dismisses cleanly`() = runTest {
         val prefs = MapSharedPreferences()
-        val slots = newSlots(prefs, ready = setOf(cat, qwen))
+        val slots = newSlots(prefs, ready = setOf(cat, index))
         slots.pick(ModelType.LLM, cat, ModelStatus.READY, eightGb)
         val state = MutableStateFlow(SettingsUiState(deviceTotalMemBytes = eightGb))
         val downloads = mutableListOf<String>()
@@ -117,7 +118,7 @@ class SettingsLanguageTest {
         language.acceptSourceOffer()
         assertNull(state.value.sourceLanguageOffer)
         assertEquals(SourceLanguage.KOREAN, slots.sourceLanguage())
-        assertEquals(qwen, slots.selectedId(ModelType.LLM))
+        assertEquals(index, slots.selectedId(ModelType.LLM))
         assertTrue(downloads.isEmpty())
     }
 
@@ -142,7 +143,7 @@ class SettingsLanguageTest {
 
         language.acceptSourceOffer()
 
-        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, qwen), downloads)
+        assertEquals(listOf(Constants.PP_OCRV6_ZH_MODEL_ID, index), downloads)
     }
 
     private fun assertTrue(condition: Boolean) = org.junit.Assert.assertTrue(condition)

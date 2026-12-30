@@ -4,7 +4,6 @@ import com.yomu.app.db.entities.ModelEntity
 import com.yomu.app.db.entities.ModelStatus
 import com.yomu.app.db.entities.ModelType
 import com.yomu.app.translation.GenerationProfileStore
-import com.yomu.app.translation.LlmModelCatalog
 import com.yomu.app.translation.MapSharedPreferences
 import com.yomu.app.translation.ResourceLimit
 import com.yomu.app.translation.ResourceLimitsStore
@@ -35,7 +34,7 @@ class RecommendedSetupTest {
 
     private val prefs = MapSharedPreferences()
     private val eightGb = 8L * 1024 * 1024 * 1024
-    private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
     private val qwen2b = Constants.QWEN35_2B_MODEL_ID
     private val ready = mutableSetOf(qwen2b)
     private val models = Mockito.mock(ModelManager::class.java) { invocation ->
@@ -80,7 +79,7 @@ class RecommendedSetupTest {
 
         assertTrue(recommended.use(eightGb))
 
-        assertEquals(qwen, slots.pendingId(ModelType.LLM))
+        assertEquals(index, slots.pendingId(ModelType.LLM))
         ResourceLimit.entries.forEach { assertEquals(it.name, it.default, translation.resourceLimit(it)) }
     }
 
@@ -95,12 +94,12 @@ class RecommendedSetupTest {
 
     @Test
     fun `a downloaded recommended model takes over at once`() = runTest {
-        ready += qwen
+        ready += index
         onQwen2bWithOwnLimits()
 
         recommended.use(eightGb)
 
-        assertEquals(qwen, slots.selectedId(ModelType.LLM))
+        assertEquals(index, slots.selectedId(ModelType.LLM))
         assertNull(slots.pendingId(ModelType.LLM))
     }
 
@@ -120,8 +119,10 @@ class RecommendedSetupTest {
     }
 
     @Test
-    fun `on the recommended model at default Performance nothing changes`() {
-        assertEquals(Recommendation(qwen), recommended.recommendation(eightGb, emptyMap()))
+    fun `on the recommended model at default Performance nothing changes`() = runTest {
+        slots.pick(ModelType.LLM, index, ModelStatus.READY, eightGb)
+
+        assertEquals(Recommendation(index), recommended.recommendation(eightGb, emptyMap()))
         assertTrue(recommended.recommendation(eightGb, emptyMap()).inUse)
     }
 
@@ -129,8 +130,8 @@ class RecommendedSetupTest {
     fun `another model switches to the recommended one, naming its download`() = runTest {
         slots.pick(ModelType.LLM, qwen2b, ModelStatus.READY, eightGb)
 
-        assertEquals(Recommendation(qwen, deliverable(qwen), LlmModelCatalog.DEFAULT.sizeBytes), recommended.recommendation(eightGb, emptyMap()))
-        assertEquals(Recommendation(qwen, deliverable(qwen), 0L), recommended.recommendation(eightGb, mapOf(qwen to ModelStatus.READY)))
+        assertEquals(Recommendation(index, deliverable(index), Constants.INDEX_TRANSLATE_2B_SIZE), recommended.recommendation(eightGb, emptyMap()))
+        assertEquals(Recommendation(index, deliverable(index), 0L), recommended.recommendation(eightGb, mapOf(index to ModelStatus.READY)))
         assertFalse(recommended.recommendation(eightGb, emptyMap()).inUse)
     }
 
@@ -138,19 +139,20 @@ class RecommendedSetupTest {
     fun `a model waiting to take over counts as the reader's`() = runTest {
         slots.pick(ModelType.LLM, qwen2b, ModelStatus.AVAILABLE, eightGb)
 
-        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap()).switchTo?.id)
+        assertEquals(index, recommended.recommendation(eightGb, emptyMap()).switchTo?.id)
     }
 
     @Test
-    fun `a limit off its default resets Performance, and only that, on the recommended model`() {
+    fun `a limit off its default resets Performance, and only that, on the recommended model`() = runTest {
+        slots.pick(ModelType.LLM, index, ModelStatus.READY, eightGb)
         ResourceLimitsStore(prefs).save(ResourceLimit.THREADS, 1)
 
-        assertEquals(Recommendation(qwen, resetsLimits = true), recommended.recommendation(eightGb, emptyMap()))
+        assertEquals(Recommendation(index, resetsLimits = true), recommended.recommendation(eightGb, emptyMap()))
     }
 
     @Test
     fun `setup's chosen model stands in for the reader's`() {
-        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap(), current = qwen2b).switchTo?.id)
-        assertEquals(qwen, recommended.recommendation(eightGb, emptyMap(), current = null).switchTo?.id)
+        assertEquals(index, recommended.recommendation(eightGb, emptyMap(), current = qwen2b).switchTo?.id)
+        assertEquals(index, recommended.recommendation(eightGb, emptyMap(), current = null).switchTo?.id)
     }
 }

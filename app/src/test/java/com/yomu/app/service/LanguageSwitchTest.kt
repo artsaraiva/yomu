@@ -37,6 +37,7 @@ class LanguageSwitchTest {
     private val eightGb = 8L * 1024 * 1024 * 1024
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
 
     private fun newSelection(ready: Set<String> = emptySet(), downloads: Boolean = true): ModelSlotSelection {
         val models = Mockito.mock(ModelManager::class.java) { invocation ->
@@ -90,24 +91,24 @@ class LanguageSwitchTest {
         assertEquals(TargetLanguage.SPANISH, offer.language)
         assertEquals(cat, offer.current.id)
         assertEquals(LlmModelCatalog.recommended(eightGb, TargetLanguage.SPANISH).id, offer.model.id)
-        assertEquals(LlmModelCatalog.DEFAULT.sizeBytes, offer.downloadBytes)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_SIZE, offer.downloadBytes)
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }
 
     @Test
-    fun `an English-only model in use offers the default for Russian and keeps English`() = runTest {
+    fun `an English-only model in use offers Index for Russian and keeps English`() = runTest {
         val selection = newSelection().withCat()
 
         val offer = selection.switchLanguage(TargetLanguage.RUSSIAN) as LanguageSwitch.Offer
 
         assertEquals(TargetLanguage.RUSSIAN, offer.language)
-        assertEquals(qwen, offer.model.id)
+        assertEquals(index, offer.model.id)
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }
 
     @Test
-    fun `an offer of a downloaded default names no download`() = runTest {
-        val selection = newSelection(ready = setOf(qwen)).withCat()
+    fun `an offer of a downloaded recommendation names no download`() = runTest {
+        val selection = newSelection(ready = setOf(index)).withCat()
 
         val offer = selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer
 
@@ -123,34 +124,34 @@ class LanguageSwitchTest {
     }
 
     @Test
-    fun `accepting a downloaded default selects it and sets the language`() = runTest {
-        val selection = newSelection(ready = setOf(qwen)).withCat()
+    fun `accepting a downloaded recommendation selects it and sets the language`() = runTest {
+        val selection = newSelection(ready = setOf(index)).withCat()
         val offer = selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer
 
         assertTrue(selection.accept(offer, eightGb))
 
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(TargetLanguage.SPANISH, selection.targetLanguage())
     }
 
     @Test
-    fun `accepting a default that isn't downloaded keeps English until the default takes over`() = runTest {
+    fun `accepting the recommendation keeps English until its download completes`() = runTest {
         val selection = newSelection().withCat()
         val offer = selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer
 
         assertTrue(selection.accept(offer, eightGb))
 
-        assertEquals(qwen, selection.pendingId(ModelType.LLM))
+        assertEquals(index, selection.pendingId(ModelType.LLM))
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
 
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
 
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(TargetLanguage.SPANISH, selection.targetLanguage())
     }
 
     @Test
-    fun `the chosen language is the one waiting on the accepted default`() = runTest {
+    fun `the chosen language is the one waiting on the accepted recommendation`() = runTest {
         val selection = newSelection().withCat()
         assertEquals(TargetLanguage.ENGLISH, selection.chosenLanguage())
 
@@ -161,19 +162,19 @@ class LanguageSwitchTest {
     }
 
     @Test
-    fun `a language set directly replaces the one waiting on the accepted default`() = runTest {
+    fun `a language set directly replaces the one waiting on the accepted recommendation`() = runTest {
         val selection = newSelection().withCat()
         selection.accept(selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer, eightGb)
 
         assertEquals(LanguageSwitch.Done, selection.switchLanguage(TargetLanguage.ENGLISH))
 
         assertEquals(TargetLanguage.ENGLISH, selection.chosenLanguage())
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }
 
     @Test
-    fun `another pick replacing the accepted default drops the language waiting on it`() = runTest {
+    fun `another pick replacing the accepted recommendation drops the language waiting on it`() = runTest {
         val qwen35 = Constants.QWEN35_2B_MODEL_ID
         val selection = newSelection().withCat()
         selection.accept(selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer, eightGb)
@@ -185,26 +186,26 @@ class LanguageSwitchTest {
     }
 
     @Test
-    fun `a failed download of the accepted default leaves the language English`() = runTest {
+    fun `a failed download of the accepted recommendation leaves the language English`() = runTest {
         val selection = newSelection(downloads = false).withCat()
         selection.accept(selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer, eightGb)
 
-        assertFalse(selection.download(qwen))
+        assertFalse(selection.download(index))
 
         assertEquals(cat, selection.selectedId(ModelType.LLM))
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }
 
     @Test
-    fun `cancelling the accepted default's download leaves the language English`() = runTest {
+    fun `cancelling the accepted recommendation's download leaves the language English`() = runTest {
         val selection = newSelection().withCat()
         selection.accept(selection.switchLanguage(TargetLanguage.SPANISH) as LanguageSwitch.Offer, eightGb)
 
-        selection.cancel(qwen)
+        selection.cancel(index)
 
         assertNull(selection.pendingId(ModelType.LLM))
-        selection.commitPending(mapOf(qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY))
         assertEquals(TargetLanguage.ENGLISH, selection.targetLanguage())
     }
 

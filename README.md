@@ -20,9 +20,9 @@ Tap once over any page, in any app, and read it in your language. Translation st
 
 > [!IMPORTANT]
 > **Before you install**
-> - **Android 8.0 or newer on a 64-bit ARM phone.** Tested on an 8 GB phone (Galaxy S23), where the default model peaks at about 2 GB of RAM. Phones with less RAM are untested; [tell us how yours does](https://github.com/artsaraiva/yomu/issues/new?template=bug_report.yml).
-> - **About 1.1 GB of models download on first launch, over Wi-Fi or mobile data.** Keep about 1.5 GB free. Reading Chinese adds a 22 MB reader, downloaded when you first pick it. After that, Yomu uses the network only if you point it at your own server.
-> - **A page takes seconds, not milliseconds:** about 15 s on a Galaxy S23 with the default model.
+> - **Android 8.0 or newer on a 64-bit ARM phone.** Yomu recommends Index-Translate 2B when it fits comfortably and a smaller Qwen model on lower-memory phones. [Tell us how yours does](https://github.com/artsaraiva/yomu/issues/new?template=bug_report.yml).
+> - **Setup downloads about 1.5 GB with Index-Translate 2B** over Wi-Fi or mobile data. Allow about 2 GB of free storage. Reading Chinese adds a 22 MB reader, downloaded when you first pick it. After that, Yomu uses the network only if you point it at your own server.
+> - **Speed depends on your phone and model.** On a Galaxy S23, Qwen2.5 1.5B took about 15 seconds per page and peaked at about 2 GB of RAM.
 > - **Japanese, Korean or Chinese source**, read from the screen and chosen in *Read from*. Machine translation from a small on-device model makes mistakes, and the smallest models can garble dense Korean dialogue.
 
 ---
@@ -44,7 +44,7 @@ Tap once over any page, in any app, and read it in your language. Translation st
   </tr>
 </table>
 
-<sub>Unedited output from the default model (Qwen2.5 1.5B), recorded in real time on an Android emulator. The emulator runs on a desktop CPU, so a phone takes longer. Manga: ブラックジャックによろしく 佐藤秀峰 (Give My Regards to Black Jack, SHUHO SATO), used under the author's free secondary-use licence.</sub>
+<sub>Unedited output from Qwen2.5 1.5B, recorded in real time on an Android emulator. The emulator runs on a desktop CPU, so a phone takes longer. Manga: ブラックジャックによろしく 佐藤秀峰 (Give My Regards to Black Jack, SHUHO SATO), used under the author's free secondary-use licence.</sub>
 
 ## Table of contents
 
@@ -68,7 +68,7 @@ Tap once over any page, in any app, and read it in your language. Translation st
 - **Your own server, if you want one.** Point Yomu at an OpenAI-compatible server you run, or a hosted API you have a key for, to translate with a model too big for a phone. Only the page's text is sent, and only after you agree to it.
 - **Page-level context.** Every bubble on the page goes to the LLM in one call, in reading order, so pronouns and tone hold across a conversation.
 - **Manga-aware typesetting.** Font size and line wrapping are fitted to each bubble's bounds.
-- **Choice of model.** Pick from a curated list of GGUF translation models. Models that won't fit your device's RAM, or don't read the source language you picked, are hidden.
+- **Choice of model.** Pick from a curated list of GGUF translation models. Yomu checks each model against your phone’s memory and the languages you choose.
 - **Cancel any time.** Tap the floating button again to stop a translation that's still running.
 - **Tunable.** Bubble confidence threshold, font scale, generation profile, resource limits, and a live resource readout.
 
@@ -97,18 +97,20 @@ flowchart LR
 
 ## Models
 
-Yomu downloads every model on first launch. Each download is pinned to an exact Hugging Face revision.
+Setup downloads the detector, reader and one translation model. Each download is pinned to an exact Hugging Face revision. Existing installations keep their selected model. To switch, open **Settings → Translator** and select **Use recommended settings** or pick a model yourself.
 
 | Slot | Model | Licence |
 |---|---|---|
 | Bubble detection | [`ogkalu/comic-text-and-bubble-detector`](https://huggingface.co/ogkalu/comic-text-and-bubble-detector/tree/16e8a622f91fabc6b5b65c96d32d1183f8843546) (RT-DETR v4-s, int8 ONNX) | Apache-2.0; see [ADR-0020](docs/adr/0020-rtdetr-text-detector.md) |
 | OCR | [`artsaraiva/hayai-ocr-v2.7-onnx`](https://huggingface.co/artsaraiva/hayai-ocr-v2.7-onnx/tree/faa0433c8d5150f1745ea1e3b711ecc674498fdc) (Hayai v2.7, int4 prefill and int8 decode; Yomu's export of the weights) | Apache-2.0; see [ADR-0024](docs/adr/0024-hayai-ocr-reader.md) |
-| Translation (default) | **Qwen2.5 1.5B Instruct** Q4_K_M | Apache-2.0 |
+| Translation (recommended when it fits comfortably) | [Index-Translate 2B](https://huggingface.co/IndexTeam/Index-Translate-2B-GGUF/tree/3a0eca6ce931d88d00614d427ab3ed8ff0743902) Q4_K_M | Apache-2.0 |
+| Translation (lower memory) | Qwen2.5 1.5B Instruct Q4_K_M | Apache-2.0 |
+| Translation (lowest memory) | Qwen3.5 0.8B Q4_K_M | Apache-2.0 |
 | Translation | CAT-Translate 1.4B Q4_K_M | MIT |
 | Translation (low storage) | CAT-Translate 0.8B Q4_K_M | MIT |
 | Translation (custom) | Any GGUF you provide. Allowed but unsupported. | Its own |
 
-Why these models were picked: [ADR-0010](docs/adr/0010-qwen-default-cat-demoted-to-floor.md), [ADR-0016](docs/adr/0016-llm-is-the-only-translator.md), [ADR-0001](docs/adr/0001-custom-model-permissiveness.md).
+See [how Yomu recommends a model](docs/adr/0026-recommend-a-model-from-a-curated-ladder.md), [ADR-0010](docs/adr/0010-qwen-default-cat-demoted-to-floor.md), [ADR-0016](docs/adr/0016-llm-is-the-only-translator.md), [ADR-0001](docs/adr/0001-custom-model-permissiveness.md).
 
 ## Getting started
 
@@ -127,7 +129,7 @@ To get automatic updates directly from GitHub releases, install it with [Obtaini
 | Android device | Android 8.0 (API 26) or newer, `arm64-v8a` or `x86_64` |
 | JDK | 17 |
 | Android SDK | compileSdk 36, plus NDK and CMake 3.22.1 (for llama.cpp) |
-| Storage | about 1.5 GB free for the default models |
+| Storage | about 2 GB free for setup with Index-Translate 2B |
 
 #### Build
 

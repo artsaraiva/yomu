@@ -33,6 +33,7 @@ class ChineseSourceSwitchTest {
     private val eightGb = 8L * 1024 * 1024 * 1024
     private val cat = Constants.CAT_TRANSLATION_MODEL_ID
     private val qwen = LlmModelCatalog.DEFAULT.id
+    private val index = Constants.INDEX_TRANSLATE_2B_MODEL_ID
     private val zhOcr = Constants.PP_OCRV6_ZH_MODEL_ID
     private val zhOcrSize = 23_014_915L
     private var storedSource = SourceLanguage.JAPANESE
@@ -89,11 +90,11 @@ class ChineseSourceSwitchTest {
 
         assertEquals(SourceLanguage.CHINESE, offer.language)
         assertEquals(cat, offer.current?.id)
-        assertEquals(qwen, offer.model?.id)
-        assertEquals(LlmModelCatalog.DEFAULT.sizeBytes, offer.llmDownloadBytes)
+        assertEquals(index, offer.model?.id)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_SIZE, offer.llmDownloadBytes)
         assertEquals(zhOcr, offer.ocrModelId)
         assertEquals(zhOcrSize, offer.ocrDownloadBytes)
-        assertEquals(LlmModelCatalog.DEFAULT.sizeBytes + zhOcrSize, offer.downloadBytes)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_SIZE + zhOcrSize, offer.downloadBytes)
         assertTrue(offer.switchesModel)
         assertTrue(offer.downloadsOcr)
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
@@ -146,9 +147,9 @@ class ChineseSourceSwitchTest {
 
         assertTrue(offer.switchesModel)
         assertFalse(offer.downloadsOcr)
-        assertEquals(qwen, offer.model?.id)
+        assertEquals(index, offer.model?.id)
         assertNull(offer.ocrModelId)
-        assertEquals(LlmModelCatalog.DEFAULT.sizeBytes, offer.downloadBytes)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_SIZE, offer.downloadBytes)
     }
 
     @Test
@@ -167,17 +168,17 @@ class ChineseSourceSwitchTest {
         val offer = selection.switchSourceLanguage(SourceLanguage.CHINESE) as LanguageSwitch.SourceOffer
 
         assertTrue(selection.accept(offer, eightGb))
-        assertEquals(listOf(zhOcr, qwen), selection.pendingOfferDownloads(offer))
+        assertEquals(listOf(zhOcr, index), selection.pendingOfferDownloads(offer))
         assertEquals(SourceLanguage.CHINESE, selection.chosenSourceLanguage())
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
         // Only OCR finishes first — must still stay Japanese.
-        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, qwen to ModelStatus.DOWNLOADING))
+        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, index to ModelStatus.DOWNLOADING))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
         // Both finish — LLM switches and Chinese commits.
-        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, qwen to ModelStatus.READY))
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, index to ModelStatus.READY))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(SourceLanguage.CHINESE, selection.sourceLanguage())
     }
 
@@ -189,11 +190,11 @@ class ChineseSourceSwitchTest {
 
         assertTrue(selection.accept(offer, eightGb))
 
-        selection.commitPending(mapOf(qwen to ModelStatus.READY, zhOcr to ModelStatus.DOWNLOADING))
-        assertEquals(qwen, selection.selectedId(ModelType.LLM))
+        selection.commitPending(mapOf(index to ModelStatus.READY, zhOcr to ModelStatus.DOWNLOADING))
+        assertEquals(index, selection.selectedId(ModelType.LLM))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
 
-        selection.commitPending(mapOf(qwen to ModelStatus.READY, zhOcr to ModelStatus.READY))
+        selection.commitPending(mapOf(index to ModelStatus.READY, zhOcr to ModelStatus.READY))
         assertEquals(SourceLanguage.CHINESE, selection.sourceLanguage())
     }
 
@@ -222,7 +223,7 @@ class ChineseSourceSwitchTest {
 
         assertNull(selection.pendingId(ModelType.LLM))
         assertEquals(SourceLanguage.JAPANESE, selection.chosenSourceLanguage())
-        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, qwen to ModelStatus.READY))
+        selection.commitPending(mapOf(zhOcr to ModelStatus.READY, index to ModelStatus.READY))
         assertEquals(SourceLanguage.JAPANESE, selection.sourceLanguage())
         assertEquals(cat, selection.selectedId(ModelType.LLM))
     }

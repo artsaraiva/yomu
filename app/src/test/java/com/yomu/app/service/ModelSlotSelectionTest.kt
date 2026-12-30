@@ -279,7 +279,6 @@ class ModelSlotSelectionTest {
         )
     }
 
-    // Stands in for a recommended model other than the default, which the one-rung ladder can't produce yet.
     private val floor = Constants.QWEN35_08B_MODEL_ID
 
     @Test
@@ -289,6 +288,18 @@ class ModelSlotSelectionTest {
 
         assertNull(selection.selectedId(ModelType.LLM))
         assertEquals(floor, selection.chosenId(ModelType.LLM, floor, emptyMap()))
+    }
+
+    @Test
+    fun `Index is preselected on a new install without displacing an installed or chosen model`() = runTest {
+        val recommended = selection.recommendedId(eightGb)
+        assertEquals(Constants.INDEX_TRANSLATE_2B_MODEL_ID, selection.chosenId(ModelType.LLM, recommended, emptyMap()))
+
+        val installed = mapOf(Constants.QWEN25_15B_MODEL_ID to ModelStatus.READY)
+        assertEquals(Constants.QWEN25_15B_MODEL_ID, selection.chosenId(ModelType.LLM, recommended, installed))
+
+        selection.pick(ModelType.LLM, floor, ModelStatus.READY, eightGb)
+        assertEquals(floor, selection.chosenId(ModelType.LLM, recommended, installed))
     }
 
     @Test
